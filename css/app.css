@@ -2997,3 +2997,13 @@ html.kb-open .modal-back:not(.mini-back) { bottom: auto; height: var(--vvh); pad
 html.kb-open .modal-back:not(.mini-back) .modal { max-height: calc(var(--vvh) - 20px); }
 html.kb-open #handy-bar { display: none !important; }
 html.kb-open #toasts { bottom: auto; top: calc(var(--vvh) - 16px); transform: translate(-50%, -100%); }
+
+/* Bonus-Karten in der Lernschlange (js/bonus-logic.js): kleine Übung mit demselben Wort */
+.bonus-badge { display: inline-flex; align-items: center; gap: 4px; margin-left: 8px; padding: 1px 9px; border-radius: 999px; background: var(--yamabuki-soft); color: var(--ink); font-size: 12px; font-weight: 700; }
+.bonus-badge .ico svg { width: 13px; height: 13px; }
+.flash .bonus-q { font-size: 14px; font-weight: 700; color: var(--muted); margin-bottom: 6px; display: inline-flex; align-items: center; gap: 6px; }
+.flash .front.bonus-sent, .flash .ans.bonus-sent { font-size: 30px; line-height: 1.9; }
+.bonus-gap { display: inline-block; min-width: 1.6em; margin: 0 4px; border-bottom: 3px solid var(--yamabuki); color: var(--yamabuki); text-align: center; }
+.bonus-word { margin-top: 8px; font-size: 18px; }
+.bonus-sum { margin: 6px 0 0; display: inline-flex; align-items: center; gap: 6px; }
+.bonus-weak { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px; margin: 4px 0 12px; }

@@ -107,7 +107,7 @@
     parked = null;
     nextRound = null;
     App.setOrigin(p.origin);
-    return r.entries.length ? Object.assign(r, { opts: p.opts, run: p.run || 0, cnt: p.cnt && RC.drop(p.cnt, unseen(p.entries) - unseen(r.entries)) }, r.open ? { suggest: p.suggest, picked: p.picked } : {}) : null;
+    return r.entries.length ? Object.assign(r, { opts: p.opts, run: p.run || 0, bonusDone: p.bonusDone || 0, cnt: p.cnt && RC.drop(p.cnt, unseen(p.entries) - unseen(r.entries)) }, r.open ? { suggest: p.suggest, picked: p.picked } : {}) : null;
   };
   const resumeCards = (view, r) => { view.querySelector('[data-setup]').hidden = true; runCards(view.querySelector('[data-stage]'), r.entries, r.opts, r); };
   // mid: weiterer Knopf zwischen „Wiederholen“ und „Neue lernen“ (Karteikarten: „Lernschlange üben“)
@@ -386,8 +386,8 @@
   const answerMode = () => { const m = App.lsGet('answerMode'); return AMODES.some(([k]) => k === m) && (m !== 'say' || canSay()) ? m : 'off'; };
   // Konjugieren mit „Schreiben“: immer ein Antwortfeld (Stift oder Tastatur, „aus“ gibt es dort nicht)
   const conjWrite = (ent) => ent.kind === 'conj' && ent.answer === 'write';
-  const answerable = (ent) => !ent.pad && (conjWrite(ent) || (ent.kind !== 'conj' && ent.dir === 'de' && (ent.it.type === 'vocab' || ent.it.type === 'phrase')));
-  const modeFor = (ent) => { const m = answerMode(); return conjWrite(ent) && m === 'off' ? 'pen' : m; };
+  const answerable = (ent) => !ent.pad && (ent.bonus ? ent.bonus === 'schreiben' : conjWrite(ent) || (ent.kind !== 'conj' && ent.dir === 'de' && (ent.it.type === 'vocab' || ent.it.type === 'phrase')));
+  const modeFor = (ent) => { const m = answerMode(); return ent.bonus && (m === 'off' || m === 'say') ? 'pen' : conjWrite(ent) && m === 'off' ? 'pen' : m; };
   // Kanji schreiben: „Auflösen“ (danach Falsch/Richtig) in die Knopfspalte neben dem Schreibfeld – so bleibt alles ohne Scrollen erreichbar
   const padButtons = (stage) => {
     const col = stage.querySelector('[data-pad] .stack'), b = stage.querySelector('[data-btns]');
@@ -427,6 +427,40 @@
     : `<div class="verdict no">✗ Nicht ganz</div><div class="ans-diff" lang="ja">${diffHtml(r.diff)}</div>`);
   App.answerVerdictHtml = verdictHtml;
 
+  // ---------- Bonus-Karten: kleine Übung mit dem Wort statt der Karteikarte (js/bonus-logic.js) ----------
+  const BL = App.bonusLogic;
+  const bonusOn = () => S.settings.bonusCards !== 'off';
+  const bonusFit = (e) => (e.kind === 'read' || e.kind === 'active') && !e.pad && e.it && e.it.type === 'vocab';
+  const bonusTypes = (it) => BL.options(it, { speak: JP.canSpeak() });
+  const bonusTag = (type) => `<span class="bonus-badge">${icon('sparkle')} Bonus · ${esc(BL.INFO[type].label)}</span>`;
+  const wordLine = (it) => `<div class="bonus-word" lang="ja">${JP.wordRuby(it)} <span lang="de">– ${App.meaningHtml(it)}</span></div>`;
+  // Kartenseiten einer Bonus-Karte; einmal gewürfelt bleibt die Aufgabe (ent.bf), auch nach „Eintrag öffnen“
+  const bonusFaces = (it, ent) => {
+    const type = ent.bonus;
+    if (ent.bf && ent.bf.type === type) return ent.bf.faces;
+    let f = null;
+    if (type === 'partikel') {
+      const tasks = BL.particleTasks(it), t = tasks[Math.floor(Math.random() * tasks.length)];
+      if (t) f = { front: `<div class="bonus-q">Welche Partikel fehlt?</div><div class="front bonus-sent" lang="ja">${JP.ruby(t.before)}<span class="bonus-gap">？</span>${JP.ruby(t.after)}</div>${t.de ? `<div class="muted">${esc(t.de)}</div>` : ''}`,
+        back: `<div class="ans jp bonus-sent" lang="ja">${JP.ruby(t.jp)}</div>${wordLine(it)}`, speak: JP.plain(t.jp), choices: BL.particleChoices(t) };
+    } else if (type === 'konj') {
+      const forms = BL.conjForms(it), id = forms[Math.floor(Math.random() * forms.length)];
+      if (id && App.conjFaces) { f = App.conjFaces(it, id, { answer: 'mc' }); f.front = `<div class="bonus-q">Bilde die Form</div>${f.front}`; }
+    } else if (type === 'sprechen' || type === 'satz') {
+      const ex = BL.sentence(it, type);
+      if (ex && type === 'sprechen') f = { front: `<div class="bonus-q">${icon('speak')} Anhören und laut nachsprechen</div><div class="front bonus-sent" lang="ja">${JP.ruby(ex.jp)}</div>${ex.de ? `<div class="muted">${esc(ex.de)}</div>` : ''}`,
+        back: `<div class="muted">Wie gut ging das Nachsprechen? Bewerte dich selbst.</div>${wordLine(it)}`, speak: JP.plain(ex.jp), autoplay: true };
+      if (ex && type === 'satz') f = { front: `<div class="bonus-q">Sag den Satz auf Japanisch – laut oder im Kopf</div><div class="front de-front">${esc(ex.de)}</div><div class="small muted">mit <span lang="ja">${JP.wordRuby(it)}</span></div>`,
+        back: `<div class="ans jp bonus-sent" lang="ja">${JP.ruby(ex.jp)}</div>`, speak: JP.plain(ex.jp) };
+    } else if (type === 'schreiben') {
+      f = { front: `<div class="bonus-q">Schreib das Wort mit Kanji</div><div class="front de-front">${App.meaningHtml(it, true)}</div><div class="muted" lang="ja">${esc(it.kana)}</div>`,
+        back: `<div class="ans jp" lang="ja">${JP.wordRuby(it)}</div>`, speak: it.kana || it.kanji };
+    }
+    if (f) ent.bf = { type, faces: f };
+    return f;
+  };
+  App.bonusKit = { bonusFit, bonusTypes };
+
   // write/active: eigener Lernstand unter „w:<Id>“ (Kanji schreiben · Vokabeln Deutsch → Japanisch)
   // cram = freies Üben: nichts wird bewertet, der Lernstand bleibt unberührt – nicht Gewusstes kommt nur in dieser Runde noch einmal
   // Gemischte Runde: Einträge { it, kind: 'read' | 'active' | 'write', dir, pad } bringen Richtung und Lernstand selbst mit; pad = Kanji mit dem Stift schreiben
@@ -440,7 +474,10 @@
     let total = resume ? resume.total : queue.length; // wächst, wenn nicht Gewusstes in derselben Runde noch einmal kommt
     // Angezeigt wird in Karten der Runde, nicht in Durchgängen: Nicht Gewusstes kommt als „Wiederholung“ zurück (js/round-count-logic.js)
     let cnt = resume && resume.cnt ? RC.copy(resume.cnt) : RC.start(queue.length);
-    if (!resume) queue.forEach((e) => { delete e.rep; delete e.wait; }); // frische Runde: Wiederholungs- und Warte-Merker einer früheren Runde gelten nicht
+    if (!resume) queue.forEach((e) => { delete e.rep; delete e.wait; if (!opts.allBonus) delete e.bonus; delete e.bf; }); // frische Runde: Wiederholungs- und Warte-Merker einer früheren Runde gelten nicht
+    // Bonus-Karten (js/bonus-logic.js): etwa jede 5. Vokabel wird zur kleinen Übung mit demselben Wort – nur Wörter, die schon keimen
+    if (!resume && !opts.allBonus && bonusOn()) BL.plan(queue, (e) => (bonusFit(e) && !W.firstShow(S.srs.get(e.kind === 'read' ? e.it.id : W.id(e.it.id))) ? bonusTypes(e.it) : []));
+    let bonusDone = resume ? resume.bonusDone || 0 : 0;
     let earlyTold = false; // Hinweis „kommt früher als geplant“ nur einmal pro Runde
     let done = resume ? resume.done : 0, right = resume ? resume.right : 0, flipped = false, cur = null, ent = null;
     let shown = null; // Karte, wie sie gezeigt wird: Platzhalter getauscht oder Verb-Muster (sonst = cur)
@@ -460,7 +497,7 @@
     const own = () => ent.kind !== 'read';
     const srsKey = () => (ent.kind === 'read' ? cur.id : W.id(cur.id));
     // „neue lernen“ bei Vokabeln und Ausdrücken: beim ersten Zeigen lässt sich Bekanntes gleich aussortieren – danach nicht mehr
-    const canSkip = () => !cram && ent.kind !== 'write' && W.direct(cur.type) && W.firstShow(S.srs.get(srsKey()));
+    const canSkip = () => !cram && !ent.bonus && ent.kind !== 'write' && W.direct(cur.type) && W.firstShow(S.srs.get(srsKey()));
     const undoBtn = () => (last ? ` <button class="btn btn-sm btn-ghost" data-undo-card title="Letzte Bewertung zurücknehmen (Strg+Z)">${icon('undo')} Rückgängig</button>` : '');
     const repBadge = () => {
       const k = RC.open(ent, queue);
@@ -468,7 +505,7 @@
       return ent.rep ? ` <span class="rep-badge" title="Diese Karte war vorhin daneben und kommt noch einmal">${icon('replay')} Wiederholung${k > 1 ? ` · noch ${k}` : ''}</span>`
         : ` <span class="rep-badge quiet" title="Nicht gewusste Karten kommen in dieser Runde noch einmal">${icon('replay')} ${k} zum Wiederholen</span>`;
     };
-    const head = () => `<div class="row between small muted" style="margin-bottom:8px"><span>${RC.head(cnt, ent)}${opts.label ? ' · ' + esc(opts.label) : cram ? ' · freies Üben' : ''}${repBadge()}${undoBtn()}</span><span>${App.srcBadge(cur)}</span></div>
+    const head = () => `<div class="row between small muted" style="margin-bottom:8px"><span>${RC.head(cnt, ent)}${ent.bonus ? ' ' + bonusTag(ent.bonus) : ''}${opts.label ? ' · ' + esc(opts.label) : cram ? ' · freies Üben' : ''}${repBadge()}${undoBtn()}</span><span>${App.srcBadge(cur)}</span></div>
         <div class="progress" style="margin-bottom:10px"><i style="width:${RC.progress(cnt) * 100}%"></i></div>`;
     // Abschluss: Karten der Runde, davon auf Anhieb gewusst bzw. erst beim Wiederholen – die danebengegangenen stehen gleich dabei
     const missLabel = opts.missLabel || ((e) => e.it.char || JP.plain(e.it.jp || '') || e.it.kana || '');
@@ -477,7 +514,22 @@
       const miss = cnt.missed.map(missLabel).filter(Boolean);
       return `<h2>${s.words} ${s.words === 1 ? 'Karte' : 'Karten'} geübt</h2>
         <div class="round-sum"><div class="ok"><b>${s.first}</b>auf Anhieb</div>${s.later ? `<div class="later"><b>${s.later}</b>mit Wiederholung</div>` : ''}</div>
-        ${miss.length ? `<p class="round-miss" lang="ja"><span class="muted" lang="de">Daneben:</span> ${miss.slice(0, 12).map(esc).join(' · ')}${miss.length > 12 ? ` <span class="muted" lang="de">und ${miss.length - 12} weitere</span>` : ''}</p>` : ''}`;
+        ${miss.length ? `<p class="round-miss" lang="ja"><span class="muted" lang="de">Daneben:</span> ${miss.slice(0, 12).map(esc).join(' · ')}${miss.length > 12 ? ` <span class="muted" lang="de">und ${miss.length - 12} weitere</span>` : ''}</p>` : ''}
+        ${bonusDone ? `<p class="small bonus-sum">${icon('sparkle')} ${bonusDone} ${bonusDone === 1 ? 'Bonus-Übung' : 'Bonus-Übungen'} geschafft</p>` : ''}`;
+    };
+    // Wackelige Wörter (beim ersten Mal daneben): auf Wunsch gleich eine kurze Übung dazu – jede Karte eine Bonus-Übung, frei geübt
+    const weakList = () => {
+      if (opts.allBonus || !bonusOn()) return [];
+      const seen = new Set();
+      return cnt.missed.filter((e) => bonusFit(e) && !seen.has(e.it.id) && seen.add(e.it.id) && bonusTypes(e.it).length);
+    };
+    const weakRound = () => {
+      const list = weakList().map((e) => ({ it: e.it, kind: e.kind, dir: e.dir, bonus: BL.choose(bonusTypes(e.it)) }));
+      if (!list.length) return;
+      // frische Bühne: Klicks und Tasten dieser (beendeten) Runde sollen die neue nicht mehr erreichen
+      document.removeEventListener('keydown', onKey);
+      const fresh = stage.cloneNode(false); stage.replaceWith(fresh);
+      runCards(fresh, App.shuffle(list), { cram: true, allBonus: true, noAgain: true, label: 'Wackelige Wörter' });
     };
     // Nicht Gewusstes wartet ~10 Min und ~10 Karten (App.roundCount.pick); sonst ist nichts mehr übrig, kommt es eben früher
     const next = () => {
@@ -493,7 +545,7 @@
         if (opts.onEnd) opts.onEnd();
         if (App.manhole) App.manhole.hold(false);
         const rest = left ? left() : 0; // Lernschlange in Häppchen: so viel ist noch nicht dran gewesen
-        stage.innerHTML = `<div class="flash-stage"><div class="flash" style="cursor:default"><div class="score-ring">お疲れ様！</div>${sumHtml()}<p class="muted">${cram ? `Frei geübt – an deinem Lernstand hat sich nichts geändert.${left && !rest ? ' Damit war alles einmal dran.' : ''}` : App.dueCount() ? App.dueCount() + ' Karten sind insgesamt noch fällig.' : 'Für heute ist alles wiederholt.'}</p>${opts.endHtml ? opts.endHtml() : ''}
+        stage.innerHTML = `<div class="flash-stage"><div class="flash" style="cursor:default"><div class="score-ring">お疲れ様！</div>${sumHtml()}<p class="muted">${cram ? `Frei geübt – an deinem Lernstand hat sich nichts geändert.${left && !rest ? ' Damit war alles einmal dran.' : ''}` : App.dueCount() ? App.dueCount() + ' Karten sind insgesamt noch fällig.' : 'Für heute ist alles wiederholt.'}</p>${opts.endHtml ? opts.endHtml() : ''}${(() => { const w = weakList().length; return w ? `<div class="bonus-weak"><span class="small muted">${w === 1 ? '1 Wort war' : `${w} Wörter waren`} heute wackelig – kurz festigen?</span><button class="btn" data-weak>${icon('sparkle')} Kurze Übung dazu (${w})</button></div>` : ''; })()}
           <div class="row" style="justify-content:center">${undoBtn()}${App.backBtn('Zur Übersicht')}${cram ? (rest ? `<button class="btn" data-again>Zur Auswahl</button><button class="btn btn-primary" data-next-chunk>${icon('play')} Nächste Runde (noch ${rest})</button>` : opts.noAgain ? '' : '<button class="btn btn-primary" data-again>Weitere Runde</button>') : roundEnd(more())}</div></div></div>`;
         const again = stage.querySelector('[data-again]');
         if (cram && again) again.onclick = () => App.render();
@@ -503,16 +555,20 @@
         return;
       }
       if (ent.pad) return padCard();
-      shown = ent.kind === 'conj' ? cur : cardShown(cur, ent);
-      const f = faces = ent.kind === 'conj' ? App.conjFaces(cur, ent.form, ent) : cardFaces(shown, ent.dir); // Konjugieren (conj.js) bringt eigene Kartenseiten mit
+      const bf = ent.bonus ? bonusFaces(cur, ent) : null;
+      if (ent.bonus && !bf) delete ent.bonus; // Aufgabe lässt sich nicht bauen (z. B. Satz inzwischen gelöscht): normale Karte
+      shown = ent.kind === 'conj' || bf ? cur : cardShown(cur, ent);
+      const f = faces = bf || (ent.kind === 'conj' ? App.conjFaces(cur, ent.form, ent) : cardFaces(shown, ent.dir)); // Konjugieren (conj.js) bringt eigene Kartenseiten mit
+      const swap = ent.bonus && bonusTypes(cur).length > 1 ? `<button class="btn btn-sm" data-bonus-swap title="Passt gerade nicht (z. B. in der Bahn)? Eine andere Übung mit demselben Wort">${icon('shuffle')} Andere Übung</button>` : '';
       const mc = f.choices;
       stage.innerHTML = `<div class="flash-stage ${App.furiClass()}">${head()}
         <div class="flash" data-flip>${f.front}<div class="back" hidden>${f.back}</div><span class="tap-hint">${mc ? 'Wähle eine Antwort (Taste 1–4) – oder tippe hier zum Aufdecken' : 'Tippen oder Leertaste zum Umdrehen'}</span></div>
         ${mc ? `<div class="conj-mc" data-mc>${mc.list.map((s, i) => `<button class="conj-opt" data-mci="${i}" lang="ja"><kbd>${i + 1}</kbd>${JP.ruby(s)}</button>`).join('')}</div>` : ''}
         ${answerable(ent) ? '<div class="ans-box" data-answer></div>' : ''}
         <div class="grade-row"${cram ? ' style="grid-template-columns:repeat(2,1fr)"' : ''} hidden>${cram ? '<button class="g0" data-g="0">Nicht gewusst<small>kommt später noch einmal</small></button><button class="g2" data-g="2">Gewusst</button>' : [['g0', 'Nochmal', 0], ['g1', 'Schwer', 1], ['g2', 'Gut', 2], ['g3', 'Leicht', 3]].map(([c, l, g]) => `<button class="${c}" data-g="${g}">${l}<small>${ivlLabel(cur.id, g, own())}</small></button>`).join('')}</div>
-        <div class="row" style="justify-content:center;margin-top:10px">${mc ? `<button class="btn btn-primary" data-g-mc hidden>Weiter ${icon('next')}</button>` : ''}${canSkip() ? `<button class="btn btn-sm check-known" data-known hidden title="Gilt als gelernt und wird in dieser Richtung nicht mehr abgefragt">${icon('check')} Kann ich schon</button>` : ''}<a class="btn btn-sm btn-ghost" href="${App.link(cur)}" data-park>${icon('info')} Eintrag öffnen</a>${f.speak && JP.canSpeak() ? sayBtns(f.speak) : ''}${answerable(ent) ? `<span class="seg ans-mode" title="Wie möchtest du antworten?">${AMODES.filter(([k]) => (!conjWrite(ent) || k !== 'off') && (k !== 'say' || canSay())).map(([k, ic, t]) => `<button data-amode="${k}" title="${t}" aria-label="${t}">${icon(ic)}</button>`).join('')}</span>` : ''}</div></div>`;
+        <div class="row" style="justify-content:center;margin-top:10px">${mc ? `<button class="btn btn-primary" data-g-mc hidden>Weiter ${icon('next')}</button>` : ''}${swap}${canSkip() ? `<button class="btn btn-sm check-known" data-known hidden title="Gilt als gelernt und wird in dieser Richtung nicht mehr abgefragt">${icon('check')} Kann ich schon</button>` : ''}<a class="btn btn-sm btn-ghost" href="${App.link(cur)}" data-park>${icon('info')} Eintrag öffnen</a>${f.speak && JP.canSpeak() ? sayBtns(f.speak) : ''}${answerable(ent) ? `<span class="seg ans-mode" title="Wie möchtest du antworten?">${AMODES.filter(([k]) => (!(conjWrite(ent) || ent.bonus) || k !== 'off') && (k !== 'say' || (canSay() && !ent.bonus))).map(([k, ic, t]) => `<button data-amode="${k}" title="${t}" aria-label="${t}">${icon(ic)}</button>`).join('')}</span>` : ''}</div></div>`;
       if (answerable(ent)) answerBox();
+      if (f.autoplay && JP.canSpeak()) JP.speak(f.speak); // Nachsprechen: der Satz kommt gleich einmal
     };
     // Antwortfeld unter der Karte: Stift (Schreibfeld + Vorschläge) oder Tastatur (Romaji wird zu かな); Prüfen deckt die Karte auf
     const answerBox = () => {
@@ -580,14 +636,17 @@
       if (!r) return false;
       // Verb-Muster: nur das Wort ohne Partikel = halb richtig
       const half = !r.ok && shown && shown.pat && (() => { const w = AL.check(val, AL.forms(cur, readingsOf)); return w && w.ok; })();
+      // Bonus „Wort schreiben“: die Lesung steht schon auf der Karte – ohne Kanji ist es nur halb geschafft
+      const kanaOnly = ent.bonus === 'schreiben' && r.ok && !r.exact && r.missing && r.missing.length;
       ans.checked = true;
       if (r.ok && r.answer !== AL.clean(val)) ans.inp.value = r.answer;
       ans.inp.readOnly = true; ans.inp.blur();
       if (ans.pad) { ans.pad.stop(); stage.querySelector('[data-hwpad]').hidden = true; ans.cands.hidden = true; } // nach dem Prüfen zählt nur noch das Ergebnis
-      stage.querySelector('[data-averdict]').innerHTML = half ? '<div class="verdict half">◐ Das Wort stimmt – die Partikel fehlt</div>' : verdictHtml(r);
+      stage.querySelector('[data-averdict]').innerHTML = half ? '<div class="verdict half">◐ Das Wort stimmt – die Partikel fehlt</div>'
+        : kanaOnly ? `<div class="verdict half">◐ Die Lesung stimmt – mit Kanji: <span lang="ja">${r.missing.map((c) => `<b>${esc(c)}</b>`).join(' ')}</span></div>` : verdictHtml(r);
       stage.querySelector('[data-acheck]').hidden = true;
       stage.querySelector('[data-answer]').classList.add('done');
-      suggest = r.ok ? 2 : half ? 1 : 0;
+      suggest = kanaOnly ? 1 : r.ok ? 2 : half ? 1 : 0;
       flip();
       const sb = stage.querySelector(`.grade-row [data-g="${suggest}"]`); if (sb) sb.classList.add('suggest');
       return true;
@@ -704,6 +763,7 @@
       if (!cur || flipped || ent.pad) return;
       if (ans && !ans.checked && checkAnswer()) return; // etwas geschrieben: Umdrehen prüft gleich mit
       flipped = true;
+      const sw = stage.querySelector('[data-bonus-swap]'); if (sw) sw.hidden = true;
       if (quiet !== true && autoSay() && faces && faces.speak) JP.speak(faces.speak);
       stage.querySelector('.back').hidden = false;
       stage.querySelector('.tap-hint').hidden = true;
@@ -732,7 +792,9 @@
       flip();
     };
     // Eigene Zählung der Seite (onGrade, z. B. Konjugieren): onGrade gibt eine Funktion zurück, die sie wieder zurücknimmt
-    const remember = (keys, again) => { last = { ent, snap: cram ? null : App.srsSnap(keys), done, right, total, run, again, cnt: RC.copy(cnt), rep: ent.rep, wait: ent.wait }; };
+    const remember = (keys, again) => { last = { ent, snap: cram ? null : App.srsSnap(keys), done, right, total, run, again, cnt: RC.copy(cnt), rep: ent.rep, wait: ent.wait, bonus: ent.bonus, bf: ent.bf, bonusDone }; };
+    // Bonus-Karte bewertet: geschafft zählt mit, daneben kommt das Wort später als normale Karte wieder
+    const bonusGraded = (g) => { if (!ent.bonus) return; if (g > 0) bonusDone++; else { delete ent.bonus; delete ent.bf; } };
     const undo = async () => {
       if (!last || busy) return;
       busy = true;
@@ -743,7 +805,8 @@
       if (l.again) { const i = queue.indexOf(l.ent); if (i >= 0) queue.splice(i, 1); }
       if (ent && ent !== l.ent) queue.unshift(ent);
       queue.unshift(l.ent);
-      ({ done, right, total, run } = l); cnt = l.cnt; l.ent.rep = l.rep; l.ent.wait = l.wait;
+      ({ done, right, total, run, bonusDone } = l); cnt = l.cnt; l.ent.rep = l.rep; l.ent.wait = l.wait;
+      if (l.bonus) { l.ent.bonus = l.bonus; l.ent.bf = l.bf; }
       busy = false;
       if (App.manhole) App.manhole.hold(true); // Rückgängig auf dem Endbildschirm: die Runde läuft wieder
       next();
@@ -766,6 +829,7 @@
       busy = false;
       done++; if (g > 0) right++; RC.grade(cnt, ent, g > 0);
       tally(g);
+      bonusGraded(g);
       if (opts.onGrade) { const r = opts.onGrade(ent, g); if (last) { if (typeof r === 'function') last.revert = r; else last = null; } }
       if (g === 0) { RC.later(queue, 0, ent); ent.wait = Date.now() + RC.WAIT; total++; }
       next();
@@ -783,6 +847,15 @@
         if (on && flipped && faces && faces.speak) JP.speak(faces.speak);
         return;
       }
+      // Bonus: andere Übungsart mit demselben Wort (nur vor dem Aufdecken)
+      if (e.target.closest('[data-bonus-swap]')) {
+        if (flipped || !ent || !ent.bonus || busy) return;
+        ent.bonus = BL.choose(bonusTypes(cur), ent.bonus); delete ent.bf;
+        queue.unshift(ent); next();
+        return;
+      }
+      const wk = e.target.closest('[data-weak]');
+      if (wk) return weakRound();
       if (e.target.closest('[data-flip]')) flip();
       const am = e.target.closest('[data-amode]');
       if (am) { App.lsSet('answerMode', am.dataset.amode); if (!flipped) answerBox(); else stage.querySelectorAll('[data-amode]').forEach((b) => b.classList.toggle('on', b === am)); return; }
@@ -825,7 +898,7 @@
       document.removeEventListener('keydown', onKey);
       if (ans && ans.pad) ans.pad.stop();
       if (ans && ans.rec) ans.rec.stop(true);
-      if (wantPark && cur) parked = { hash: home, origin: from, opts, entries: [ent].concat(queue).map((e) => Object.assign({}, e, { known: cardKnown(e) })), done, right, total, run, cnt: RC.copy(cnt), open: flipped, suggest: flipped ? suggest : null, picked };
+      if (wantPark && cur) parked = { hash: home, origin: from, opts, entries: [ent].concat(queue).map((e) => Object.assign({}, e, { known: cardKnown(e) })), done, right, total, run, bonusDone, cnt: RC.copy(cnt), open: flipped, suggest: flipped ? suggest : null, picked };
       if (App.manhole) App.manhole.hold(false); // Runde verlassen (auch geparkt): Gesammeltes nicht länger zurückhalten
     });
     next();
