@@ -417,7 +417,8 @@
     let total = resume ? resume.total : queue.length; // wächst, wenn nicht Gewusstes in derselben Runde noch einmal kommt
     // Angezeigt wird in Karten der Runde, nicht in Durchgängen: Nicht Gewusstes kommt als „Wiederholung“ zurück (js/round-count-logic.js)
     let cnt = resume && resume.cnt ? RC.copy(resume.cnt) : RC.start(queue.length);
-    if (!resume) queue.forEach((e) => { delete e.rep; }); // frische Runde: Wiederholungs-Merker einer früheren Runde gelten nicht
+    if (!resume) queue.forEach((e) => { delete e.rep; delete e.wait; }); // frische Runde: Wiederholungs- und Warte-Merker einer früheren Runde gelten nicht
+    let earlyTold = false; // Hinweis „kommt früher als geplant“ nur einmal pro Runde
     let done = resume ? resume.done : 0, right = resume ? resume.right : 0, flipped = false, cur = null, ent = null;
     let shown = null; // Karte, wie sie gezeigt wird: Platzhalter getauscht oder Verb-Muster (sonst = cur)
     let wantPark = false; // „Eintrag öffnen“ angetippt: beim Verlassen der Seite wird die Runde geparkt
@@ -455,7 +456,9 @@
         <div class="round-sum"><div class="ok"><b>${s.first}</b>auf Anhieb</div>${s.later ? `<div class="later"><b>${s.later}</b>mit Wiederholung</div>` : ''}</div>
         ${miss.length ? `<p class="round-miss" lang="ja"><span class="muted" lang="de">Daneben:</span> ${miss.slice(0, 12).map(esc).join(' · ')}${miss.length > 12 ? ` <span class="muted" lang="de">und ${miss.length - 12} weitere</span>` : ''}</p>` : ''}`;
     };
+    // Nicht Gewusstes wartet ~10 Min und ~10 Karten (App.roundCount.pick); sonst ist nichts mehr übrig, kommt es eben früher
     const next = () => {
+      if (RC.pick(queue, 0, (e) => e.wait, Date.now()).early && !earlyTold) { earlyTold = true; App.toast('Kommt etwas früher als geplant – sonst wäre die Runde schon zu Ende'); }
       ent = queue.shift();
       cur = ent ? ent.it : null;
       flipped = false;
@@ -484,7 +487,7 @@
         <div class="flash" data-flip>${f.front}<div class="back" hidden>${f.back}</div><span class="tap-hint">${mc ? 'Wähle eine Antwort (Taste 1–4) – oder tippe hier zum Aufdecken' : 'Tippen oder Leertaste zum Umdrehen'}</span></div>
         ${mc ? `<div class="conj-mc" data-mc>${mc.list.map((s, i) => `<button class="conj-opt" data-mci="${i}" lang="ja"><kbd>${i + 1}</kbd>${JP.ruby(s)}</button>`).join('')}</div>` : ''}
         ${answerable(ent) ? '<div class="ans-box" data-answer></div>' : ''}
-        <div class="grade-row"${cram ? ' style="grid-template-columns:repeat(2,1fr)"' : ''} hidden>${cram ? '<button class="g0" data-g="0">Nicht gewusst<small>kommt gleich noch einmal</small></button><button class="g2" data-g="2">Gewusst</button>' : [['g0', 'Nochmal', 0], ['g1', 'Schwer', 1], ['g2', 'Gut', 2], ['g3', 'Leicht', 3]].map(([c, l, g]) => `<button class="${c}" data-g="${g}">${l}<small>${ivlLabel(cur.id, g, own())}</small></button>`).join('')}</div>
+        <div class="grade-row"${cram ? ' style="grid-template-columns:repeat(2,1fr)"' : ''} hidden>${cram ? '<button class="g0" data-g="0">Nicht gewusst<small>kommt später noch einmal</small></button><button class="g2" data-g="2">Gewusst</button>' : [['g0', 'Nochmal', 0], ['g1', 'Schwer', 1], ['g2', 'Gut', 2], ['g3', 'Leicht', 3]].map(([c, l, g]) => `<button class="${c}" data-g="${g}">${l}<small>${ivlLabel(cur.id, g, own())}</small></button>`).join('')}</div>
         <div class="row" style="justify-content:center;margin-top:10px">${mc ? `<button class="btn btn-primary" data-g-mc hidden>Weiter ${icon('next')}</button>` : ''}${canSkip() ? `<button class="btn btn-sm check-known" data-known hidden title="Gilt als gelernt und wird in dieser Richtung nicht mehr abgefragt">${icon('check')} Kann ich schon</button>` : ''}<a class="btn btn-sm btn-ghost" href="${App.link(cur)}" data-park>${icon('info')} Eintrag öffnen</a>${f.speak && JP.canSpeak() ? sayBtns(f.speak) : ''}${answerable(ent) ? `<span class="seg ans-mode" title="Wie möchtest du antworten?">${AMODES.filter(([k]) => (!conjWrite(ent) || k !== 'off') && (k !== 'say' || canSay())).map(([k, ic, t]) => `<button data-amode="${k}" title="${t}" aria-label="${t}">${icon(ic)}</button>`).join('')}</span>` : ''}</div></div>`;
       if (answerable(ent)) answerBox();
     };
@@ -649,7 +652,7 @@
         flipped = true;
         pad.then((p) => p.reveal());
         App.stroke.animator(stage.querySelector('[data-sol]'), cur.char);
-        stage.querySelector('[data-btns]').innerHTML = `<button class="btn" style="background:var(--shu-soft)" data-r="0">✗ Falsch · ${cram ? 'kommt gleich noch einmal' : againTxt(cur.id, 0)}</button><button class="btn" style="background:var(--matcha-soft)" data-r="2">✓ Richtig${cram ? '' : ' · ' + againTxt(cur.id, 2)}</button>${kana ? '' : `<a class="btn btn-ghost" href="${App.link(cur)}" data-park>Kanji öffnen</a>`}`;
+        stage.querySelector('[data-btns]').innerHTML = `<button class="btn" style="background:var(--shu-soft)" data-r="0">✗ Falsch · ${cram ? 'kommt später noch einmal' : againTxt(cur.id, 0)}</button><button class="btn" style="background:var(--matcha-soft)" data-r="2">✓ Richtig${cram ? '' : ' · ' + againTxt(cur.id, 2)}</button>${kana ? '' : `<a class="btn btn-ghost" href="${App.link(cur)}" data-park>Kanji öffnen</a>`}`;
       };
     };
     let busy = false;
@@ -661,7 +664,7 @@
       busy = false;
       done++; if (g > 0) right++; RC.grade(cnt, ent, g > 0);
       tally(g);
-      if (g === 0) { queue.splice(Math.min(3, queue.length), 0, ent); total++; }
+      if (g === 0) { RC.later(queue, 0, ent); ent.wait = Date.now() + RC.WAIT; total++; }
       next();
     };
     const flip = (quiet) => {
@@ -694,7 +697,7 @@
       flip();
     };
     // Eigene Zählung der Seite (onGrade, z. B. Konjugieren): onGrade gibt eine Funktion zurück, die sie wieder zurücknimmt
-    const remember = (keys, again) => { last = { ent, snap: cram ? null : App.srsSnap(keys), done, right, total, run, again, cnt: RC.copy(cnt), rep: ent.rep }; };
+    const remember = (keys, again) => { last = { ent, snap: cram ? null : App.srsSnap(keys), done, right, total, run, again, cnt: RC.copy(cnt), rep: ent.rep, wait: ent.wait }; };
     const undo = async () => {
       if (!last || busy) return;
       busy = true;
@@ -705,7 +708,7 @@
       if (l.again) { const i = queue.indexOf(l.ent); if (i >= 0) queue.splice(i, 1); }
       if (ent && ent !== l.ent) queue.unshift(ent);
       queue.unshift(l.ent);
-      ({ done, right, total, run } = l); cnt = l.cnt; l.ent.rep = l.rep;
+      ({ done, right, total, run } = l); cnt = l.cnt; l.ent.rep = l.rep; l.ent.wait = l.wait;
       busy = false;
       if (App.manhole) App.manhole.hold(true); // Rückgängig auf dem Endbildschirm: die Runde läuft wieder
       next();
@@ -729,7 +732,7 @@
       done++; if (g > 0) right++; RC.grade(cnt, ent, g > 0);
       tally(g);
       if (opts.onGrade) { const r = opts.onGrade(ent, g); if (last) { if (typeof r === 'function') last.revert = r; else last = null; } }
-      if (g === 0) { queue.splice(Math.min(3, queue.length), 0, ent); total++; }
+      if (g === 0) { RC.later(queue, 0, ent); ent.wait = Date.now() + RC.WAIT; total++; }
       next();
     };
     stage.addEventListener('click', (e) => {
@@ -1045,13 +1048,15 @@
     const qs = queue ? queue.slice() : free ? App.shuffle(free) : mode === 'reading' ? App.shuffle(words).slice(0, 10) : App.shuffle(pool).slice(0, 10);
     let i = 0, score = 0;
     let pending = null; // Bewertungs-Klick des offenen Kanji
-    let last = null; // { i, score, snap, again } – „Rückgängig“ holt das zuletzt bewertete Kanji zurück
+    let last = null; // { i, score, snap, order, waits } – „Rückgängig“ holt das zuletzt bewertete Kanji zurück
+    const waits = new Map(); // falsch Geschriebenes: ab wann es wieder dran sein darf (App.roundCount.pick)
+    let earlyTold = false;
     const undoBtn = () => (last ? `<button class="btn btn-sm btn-ghost" data-kundo title="Letzte Bewertung zurücknehmen">${icon('undo')} Rückgängig</button>` : '');
     const undo = async () => {
       const l = last;
       last = null;
       if (l.snap) await App.srsRestore(l.snap);
-      if (l.again) qs.splice(l.again, 1);
+      qs.splice(0, qs.length, ...l.order); waits.clear(); l.waits.forEach((v, k) => waits.set(k, v));
       ({ i, score } = l);
       next();
     };
@@ -1060,11 +1065,12 @@
     App.onLeave(() => { App.screenItem = null; });
     const next = () => {
       if (i >= qs.length) {
-        stage.innerHTML = `<div class="card pad-lg" style="text-align:center;max-width:640px;margin:0 auto"><div class="score-ring">${score} / ${qs.length}</div><h2>${score >= qs.length * 0.8 ? 'すごい！' : 'がんばって！'}</h2>${queue || free ? `<p class="muted">${qs.length > (queue || free).length ? 'Falsch Geschriebenes kam in dieser Runde gleich noch einmal dran.' : 'Alles auf Anhieb richtig geschrieben.'}</p>` : ''}<div class="row" style="justify-content:center">${undoBtn()}${App.backBtn('Zur Übersicht')}${queue ? roundEnd(more()) : nextChunk ? '<button class="btn btn-primary" data-again>Nächste Runde</button>' : '<button class="btn btn-primary" data-again>Nochmal</button>'}</div></div>`;
+        stage.innerHTML = `<div class="card pad-lg" style="text-align:center;max-width:640px;margin:0 auto"><div class="score-ring">${score} / ${qs.length}</div><h2>${score >= qs.length * 0.8 ? 'すごい！' : 'がんばって！'}</h2>${queue || free ? `<p class="muted">${qs.length > (queue || free).length ? 'Falsch Geschriebenes kam in dieser Runde später noch einmal dran.' : 'Alles auf Anhieb richtig geschrieben.'}</p>` : ''}<div class="row" style="justify-content:center">${undoBtn()}${App.backBtn('Zur Übersicht')}${queue ? roundEnd(more()) : nextChunk ? '<button class="btn btn-primary" data-again>Nächste Runde</button>' : '<button class="btn btn-primary" data-again>Nochmal</button>'}</div></div>`;
         if (!queue) stage.querySelector('[data-again]').onclick = () => (nextChunk ? nextChunk() : App.render());
         bindRoundEnd(stage);
         return;
       }
+      if (RC.pick(qs, i, (x) => waits.get(x), Date.now()).early && !earlyTold) { earlyTold = true; App.toast('Kommt etwas früher als geplant – sonst wäre die Runde schon zu Ende'); }
       const cur = qs[i];
       if (mode === 'write') {
         stage.innerHTML = `<div class="card pad-lg"><div class="row between"><div><div class="small muted">${undoBtn()} Kanji ${i + 1} / ${qs.length}${queue ? '' : ' · freies Üben'} – schreibe:${queue && W.isFirst(S.srs, cur.id) ?' <span class="badge">erster Versuch</span>' : ''}</div><div class="ex-prompt">${App.meaningHtml(cur, true)}</div>
@@ -1103,10 +1109,10 @@
         pending = null;
         const known = b.dataset.r === 'known'; // Einstufung beim ersten Versuch: gilt als gelernt
         const g = known ? 2 : +b.dataset.r;
-        last = { i, score, snap: queue ? App.srsSnap([W.id(cur.id)]) : null, again: 0 };
+        last = { i, score, snap: queue ? App.srsSnap([W.id(cur.id)]) : null, order: qs.slice(), waits: new Map(waits) };
         if (g) score++;
         if (queue) await (known ? App.markWriteKnown(cur.id) : App.gradeWrite(cur.id, g));
-        if ((queue || free) && !g) { last.again = Math.min(i + 4, qs.length); qs.splice(last.again, 0, cur); }
+        if ((queue || free) && !g) { RC.later(qs, i + 1, cur); waits.set(cur, Date.now() + RC.WAIT); }
         i++; next();
       });
     };

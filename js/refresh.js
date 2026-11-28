@@ -15,7 +15,7 @@
   };
   App.refresh = { button };
 
-  // Die vorhandene Kartenrunde im freien Modus: nicht Gewusstes kommt gleich noch einmal, der Lernstand bleibt unberührt.
+  // Die vorhandene Kartenrunde im freien Modus: nicht Gewusstes kommt später noch einmal, der Lernstand bleibt unberührt.
   // Gemerkt wird nur die erste Antwort je Begriff (ent.again), damit „nicht gewusst“ nächstes Mal vorn steht.
   const opts = {
     cram: true,

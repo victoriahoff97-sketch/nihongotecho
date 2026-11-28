@@ -61,6 +61,7 @@
     const graded = mode !== 'free';
     const qs = list.map((it) => ({ it, learn: mode === 'new' }));
     let i = 0, score = 0, last = null, pending = null;
+    let earlyTold = false; // falsch Geschriebenes wartet ~10 Min und ~10 Karten (App.roundCount.pick), Hinweis nur einmal
     // Gullideckel: neue Deckel (z. B. Uhrzeit-Deckel bei der ersten Bewertung) warten bis zum Rundenende oder Verlassen
     const hold = (on) => { try { if (App.manhole) App.manhole.hold(on); } catch (e) { console.error('Gullideckel:', e); } };
     hold(true);
@@ -70,7 +71,7 @@
       if (!e.target.closest('[data-kundo]') || !last) return;
       const l = last; last = null;
       if (l.snap) await App.srsRestore(l.snap);
-      if (l.again) qs.splice(l.again, 1);
+      qs.splice(0, qs.length, ...l.order);
       ({ i, score } = l);
       hold(true); // Rückgängig auf dem Endbildschirm: die Karte ist wieder da
       next();
@@ -79,6 +80,7 @@
     const next = () => {
       if (pending) { stage.removeEventListener('click', pending); pending = null; }
       if (i >= qs.length) return end();
+      if (App.roundCount.pick(qs, i, (x) => x.wait, Date.now()).early && !earlyTold) { earlyTold = true; App.toast('Kommt etwas früher als geplant – sonst wäre die Runde schon zu Ende'); }
       const cur = qs[i];
       if (cur.learn) return learnStep(cur);
       quizStep(cur);
@@ -113,10 +115,10 @@
         const b = e.target.closest('[data-r]'); if (!b) return;
         stage.removeEventListener('click', h); pending = null;
         const known = b.dataset.r === 'known', g = known ? 2 : +b.dataset.r;
-        last = { i, score, snap: graded ? App.srsSnap([W.id(it.id)]) : null, again: 0 };
+        last = { i, score, snap: graded ? App.srsSnap([W.id(it.id)]) : null, order: qs.slice() };
         if (g) score++;
         if (graded) await (known ? App.markWriteKnown(it.id) : App.gradeWrite(it.id, g));
-        if (!g) { last.again = Math.min(i + 4, qs.length); qs.splice(last.again, 0, { it, learn: false }); }
+        if (!g) App.roundCount.later(qs, i + 1, { it, learn: false, wait: Date.now() + App.roundCount.WAIT });
         i++; next();
       });
     };
@@ -124,7 +126,7 @@
       hold(false);
       const q = kQueue(script), fresh = newOf(q);
       stage.innerHTML = `<div class="card pad-lg" style="text-align:center;max-width:640px;margin:0 auto"><div class="score-ring">${score} / ${qs.length}</div><h2>${score >= qs.length * 0.8 ? 'すごい！' : 'がんばって！'}</h2>
-        <p class="muted">${qs.length > list.length ? 'Falsch Geschriebenes kam in dieser Runde gleich noch einmal dran.' : 'Alles auf Anhieb richtig geschrieben.'}${graded ? '' : ' Frei geübt – dein Lernstand bleibt, wie er ist.'}</p>
+        <p class="muted">${qs.length > list.length ? 'Falsch Geschriebenes kam in dieser Runde später noch einmal dran.' : 'Alles auf Anhieb richtig geschrieben.'}${graded ? '' : ' Frei geübt – dein Lernstand bleibt, wie er ist.'}</p>
         <div class="row" style="justify-content:center">${undoBtn()}<button class="btn" data-home>Zur Übersicht</button>
         ${q.due.length ? `<button class="btn btn-primary" data-again="due">${icon('play')} Weiter wiederholen (${q.due.length})</button>` : ''}
         ${fresh.length ? `<button class="btn ${q.due.length ? '' : 'btn-primary'}" data-again="new">${icon('plus')} Nächste lernen <span lang="ja">${fresh.map((x) => esc(x.char)).join('')}</span></button>` : ''}</div></div>`;
