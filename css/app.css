@@ -2935,3 +2935,14 @@ a.etym-part:hover { outline: 2px solid var(--sec, var(--momo)); }
 .kp-level > b { font-size: 18px; }
 .kp-level.on { border-color: var(--matcha); box-shadow: 0 0 0 1px var(--matcha); }
 .kp-level .kp-bar { margin-top: 6px; height: 8px; }
+
+/* iPad/iPhone: Tastatur-Modus (js/core.js) – App passt sich dem sichtbaren Bereich über der Bildschirmtastatur an,
+   Seitenleiste + obere Leiste bleiben stehen, nur der Inhalt rollt. */
+html.kb-open, html.kb-open body { height: var(--vvh, 100%); overflow: hidden; }
+html.kb-open #app { height: var(--vvh); min-height: 0; }
+html.kb-open #sidebar { height: var(--vvh); }
+html.kb-open #main { height: var(--vvh); overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+html.kb-open .modal-back:not(.mini-back) { bottom: auto; height: var(--vvh); padding: 10px 20px; }
+html.kb-open .modal-back:not(.mini-back) .modal { max-height: calc(var(--vvh) - 20px); }
+html.kb-open #handy-bar { display: none !important; }
+html.kb-open #toasts { bottom: auto; top: calc(var(--vvh) - 16px); transform: translate(-50%, -100%); }

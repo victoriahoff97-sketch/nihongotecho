@@ -25,25 +25,61 @@ if (window.AbortController && window.AbortSignal && !AbortSignal.timeout) {
   Object.assign(App, { $, $$, esc, uid, debounce, clamp, fmtDate, fmtSize, shuffle, pick, today });
 
   // ---------- iPad/iPhone: Bildschirmtastatur ----------
-  // Safari schiebt beim Antwortfeld die ganze Seite für die Tastatur nach oben und lässt sie danach oft so stehen –
-  // Bild und Eingabezeile rutschen weg, die Seite lässt sich weiter scrollen als sie lang ist. Daher: kein automatisches
-  // Antippen des Felds auf iPad/iPhone (Tastatur kommt erst beim eigenen Tippen) und nach dem Schließen zurückrücken.
+  // Safari schiebt beim Tippen die ganze Seite für die Tastatur nach oben (samt Seitenleiste und oberer Leiste) und
+  // lässt sie danach oft so stehen. Daher auf iPad/iPhone: kein automatisches Antippen von Feldern (Tastatur kommt erst
+  // beim eigenen Tippen) und ein „Tastatur-Modus“, solange die Bildschirmtastatur offen ist: die App wird auf den
+  // sichtbaren Bereich über der Tastatur verkleinert, Safaris Verschieben sofort zurückgenommen, nur der Inhalt rollt
+  // (gerade so weit, dass das Feld sichtbar ist). Beim Schließen steht alles wieder da, wo es vorher war.
   const nav = typeof navigator === 'undefined' ? {} : navigator, ua = nav.userAgent || '';
   const isIOS = /iPad|iPhone|iPod/.test(ua) || (/Macintosh/.test(ua) && nav.maxTouchPoints > 1);
   const autoFocus = (el) => { if (el && el.isConnected && !isIOS) el.focus({ preventScroll: true }); };
-  Object.assign(App, { isIOS, autoFocus });
-  if (isIOS && typeof document !== 'undefined') {
-    const typing = () => { const a = document.activeElement; return !!a && (a.matches('input, textarea, select') || a.isContentEditable); };
-    const settle = () => {
-      if (typing()) return;
-      const se = document.scrollingElement || document.documentElement;
-      const max = Math.max(0, se.scrollHeight - window.innerHeight);
-      if (window.scrollY > max) window.scrollTo(window.scrollX, max);
-      else window.scrollTo(window.scrollX, window.scrollY); // stößt Safari an, die verschobene Ansicht neu auszurichten
+  const kb = { on: false };
+  Object.assign(App, { isIOS, autoFocus, kb });
+  if (isIOS && typeof document !== 'undefined' && window.visualViewport) {
+    const vv = window.visualViewport, root = document.documentElement;
+    const typing = () => { const a = document.activeElement; return !!a && (a.matches('input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=button]), textarea, select') || a.isContentEditable); };
+    const kbUp = () => window.innerHeight - vv.height > 120; // Hardware-Tastatur (nur Leiste unten) zählt nicht
+    let lastY = window.scrollY, exitT = 0, ownAt = 0, moved = false; // moved: selbst gerollt, während die Tastatur offen war
+    const main = () => document.getElementById('main');
+    const scroller = (a) => (a && a.closest('.modal-body')) || main();
+    // Feld nur minimal in Sicht holen (unter der oberen Leiste, über der Tastatur)
+    const keepInView = () => {
+      const a = document.activeElement, sc = scroller(a);
+      if (!kb.on || !a || !sc || a === document.body) return;
+      const r = a.getBoundingClientRect(), box = sc.getBoundingClientRect();
+      const tb = sc === main() ? (document.getElementById('topbar') || { offsetHeight: 0 }).offsetHeight : 0;
+      const top = Math.max(box.top, 0) + tb + 8, bottom = Math.min(box.bottom, vv.height) - 12;
+      ownAt = Date.now();
+      if (r.bottom > bottom && r.height < bottom - top) sc.scrollTop += r.bottom - bottom;
+      else if (r.top < top || r.bottom > bottom) sc.scrollTop += r.top - top;
     };
-    document.addEventListener('focusout', () => setTimeout(settle, 150));
-    const vv = window.visualViewport;
-    if (vv) vv.addEventListener('resize', () => { if (vv.height >= window.innerHeight - 2) setTimeout(settle, 50); });
+    const pin = () => { if (window.scrollY || window.scrollX) window.scrollTo(0, 0); };
+    const setH = () => root.style.setProperty('--vvh', Math.round(vv.height) + 'px');
+    const enter = () => {
+      const m = main(); if (!m) return;
+      kb.on = true; moved = false; ownAt = Date.now(); setH(); root.classList.add('kb-open');
+      if (!m.dataset.kbWatch) { m.dataset.kbWatch = 1; m.addEventListener('scroll', () => { if (kb.on && Date.now() - ownAt > 300) moved = true; }, { passive: true }); }
+      m.scrollTop = lastY; pin();
+      requestAnimationFrame(() => { pin(); keepInView(); });
+    };
+    const exit = () => {
+      if (!kb.on) return;
+      const m = main(), y = moved && m ? m.scrollTop : lastY; // nicht selbst gerollt → genau an die alte Stelle zurück
+      kb.on = false; root.classList.remove('kb-open'); root.style.removeProperty('--vvh');
+      const back = () => { const se = document.scrollingElement || root; window.scrollTo(0, Math.min(y, Math.max(0, se.scrollHeight - window.innerHeight))); };
+      back(); requestAnimationFrame(back); setTimeout(back, 120); lastY = y;
+    };
+    const check = () => {
+      clearTimeout(exitT);
+      if (typing() && kbUp()) { if (kb.on) { setH(); pin(); keepInView(); } else enter(); }
+      else if (kb.on) exitT = setTimeout(() => { if (!(typing() && kbUp())) exit(); }, 180); // Feldwechsel nicht als Schließen werten
+    };
+    window.addEventListener('scroll', () => { if (kb.on) pin(); else if (!typing() || !kbUp()) lastY = window.scrollY; }, { passive: true });
+    document.addEventListener('focusin', () => { if (!kb.on && !kbUp()) lastY = window.scrollY; setTimeout(check, 60); }, true);
+    document.addEventListener('focusout', () => setTimeout(check, 150), true);
+    vv.addEventListener('resize', check);
+    vv.addEventListener('scroll', () => { if (kb.on) pin(); });
+    window.addEventListener('hashchange', () => { if (kb.on) { const m = main(); if (m) m.scrollTop = 0; lastY = 0; moved = false; } });
   }
 
   // ---------- Icons (Linien-Icons, 24er Raster) ----------

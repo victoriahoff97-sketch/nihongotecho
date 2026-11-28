@@ -7,6 +7,12 @@
 (function (App) {
   App.NEWS = [
     {
+      id: '2026-11-28-ipad-tastatur', date: '28. November',
+      items: [
+        { t: 'iPad: Seite bleibt beim Tippen ruhig', d: 'Wenn auf dem iPad die Tastatur aufgeht, rutschen Seitenleiste und obere Leiste nicht mehr weg. Nur der Inhalt rollt kurz zum Feld, danach steht alles wieder da.' },
+      ],
+    },
+    {
       id: '2026-11-28-falsch-abstand', date: '28. November',
       items: [
         { t: 'Falsche Karten kommen später wieder', d: 'Was du nicht wusstest, kommt in derselben Runde erst nach 10 anderen Karten und etwa 10 Minuten wieder. Ist vorher alles durch, kommt es eben etwas früher.' },
@@ -15,7 +21,7 @@
     {
       id: '2026-11-28-mikro-tippen', date: '28. November',
       items: [
-        { t: 'Antwort sprechen: erst überlegen, dann tippen', d: 'Bei den Karteikarten hört das Mikro nicht mehr sofort zu. Es erscheint ein großes Mikro-Zeichen – antippen, wenn du so weit bist, dann sprechen.' },
+        { t: 'Antwort sprechen: erst überlegen', d: 'Bei den Karteikarten hört das Mikro nicht mehr sofort zu. Es erscheint ein großes Mikro-Zeichen – antippen, wenn du so weit bist, dann sprechen.' },
       ],
     },
     {
