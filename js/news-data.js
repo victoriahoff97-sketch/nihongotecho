@@ -19,13 +19,6 @@
       ],
     },
     {
-      id: '2026-11-28-bonus-karten', date: '28. November',
-      items: [
-        { t: 'Bonus-Karten beim Wiederholen', d: 'Etwa jede 5. Vokabel ist eine kleine Übung mit dem Wort: Partikel, Form, Nachsprechen, Schreiben oder Satz. Passt sie gerade nicht, tippe „Andere Übung“.' },
-        { t: 'Wackelige Wörter festigen', d: 'Am Ende einer Runde gibt es für Wörter, die daneben waren, eine kurze Übung dazu. Bonus-Karten ausschalten: Einstellungen › Lernen.' },
-      ],
-    },
-    {
       id: '2026-11-28-neu-bremse', date: '28. November',
       items: [
         { t: 'Nicht zu viel Neues auf einmal', d: 'Neue Karten und Einstufen → „Lernen“ haben jetzt eine Tagesgrenze (15). Der Rest kommt an den nächsten Tagen dran. Eigene Wörter und Importe kommen immer sofort.' },
