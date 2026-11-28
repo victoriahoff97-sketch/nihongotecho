@@ -7,8 +7,11 @@
   const SHADOW_N = 3;      // so oft hintereinander beim Mitsprechen
   const SHADOW_GAP = 1200; // Pause zwischen den Durchgängen (ms)
 
-  // Knopf neben einem Beispielsatz
-  App.readAloudBtn = (jp, de) => (JP.canSpeak() || App.dictate.supported()
+  // Nur Sätze mit echter VOICEVOX-Aufnahme (Genki): dort stimmt die Tonhöhe. Browser-Stimmen betonen oft falsch –
+  // damit soll niemand die Aussprache einüben (Wunsch 2026-11-28).
+  const voiced = (jp) => !!(jp && JP.sentenceAudio(jp));
+  // Knopf neben einem Beispielsatz – nur bei vertonten Sätzen
+  App.readAloudBtn = (jp, de) => (voiced(jp)
     ? `<button class="icon-btn sm" data-readaloud="${esc(jp)}" data-de="${esc(de || '')}" title="Nachsprechen: anhören, mitsprechen, vorlesen prüfen">${icon('mic')}</button>` : '');
 
   // Mitsprechen-Tempo (pro Gerät): steigernd = sehr langsam → langsam → normal
@@ -17,7 +20,21 @@
   const setTempo = (t) => { try { localStorage.setItem('nt-raTempo', t); } catch { /* egal */ } };
   const ratesOf = (t) => (t === 'up' ? [0.6, 0.8, 1] : Array(SHADOW_N).fill(+t));
   const rateName = (r) => (r >= 1 ? 'normal' : r >= 0.8 ? 'langsam' : 'sehr langsam');
-  const MS_MORA = 190; // Browser-Stimme ohne Wortmarken: geschätzte Dauer je Silbe bei Tempo 1
+  // Wo in einer Tondatei gesprochen wird (je Datei einmal gemessen); geht das nicht (file://, alter Browser): Erfahrungswert
+  const spans = new Map();
+  const spanOf = (url, done) => {
+    if (spans.has(url)) return spans.get(url);
+    spans.set(url, R.SPAN_DEFAULT);
+    const Ctx = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+    if (Ctx && !/^file:/.test(url)) {
+      fetch(url).then((r) => r.arrayBuffer())
+        .then((buf) => new Promise((ok, no) => { const p = new Ctx(1, 1, 24000).decodeAudioData(buf, ok, no); if (p && p.catch) p.catch(no); }))
+        .then((ab) => { const s = R.speechSpan(ab.getChannelData(0), ab.sampleRate); if (s) { spans.set(url, s); done(s); } })
+        .catch(() => {});
+    }
+    return R.SPAN_DEFAULT;
+  };
+  const MS_MORA =190; // Browser-Stimme ohne Wortmarken: geschätzte Dauer je Silbe bei Tempo 1
 
   // Satz als Wörter (Karaoke); mit Prüf-Ergebnis farbig je Block
   const sentHtml = (jp, res) => {
@@ -105,8 +122,9 @@
       const step = () => {
         let f = -1;
         if (src.kind === 'audio') {
-          const a = src.el; // VOICEVOX: 0,05 s Stille vorn und hinten
-          if (a.currentTime > 0 && isFinite(a.duration) && a.duration > 0) f = Math.max(0, (a.currentTime - 0.05) / Math.max(0.1, a.duration - 0.1));
+          const a = src.el; // VOICEVOX-Datei: Stille vorn/hinten einmal ausmessen, bis dahin Erfahrungswert
+          if (a.src && !me.span) me.span = spanOf(a.src, (s) => { if (kara === me) me.span = s; });
+          if (a.currentTime > 0 && isFinite(a.duration) && a.duration > 0) f = R.audioFrac(a.currentTime, a.duration, me.span);
         } else if (me.t0) f = (performance.now() - me.t0) / me.est;
         const n = me.mark != null ? me.mark : f < 0 ? -1 : R.wordAt(k, Math.min(f, 0.999));
         if (n !== me.idx) { me.idx = n; paint(); }
@@ -194,7 +212,7 @@
     const out = [], seen = new Set();
     App.itemsOf('vocab').forEach((it) => {
       if (!/^Genki/.test(it.source || '') || it.lesson !== lesson) return;
-      (it.examples || []).forEach((ex) => { const k = JP.plain(ex.jp || ''); if (ex.jp && !seen.has(k)) { seen.add(k); out.push({ jp: ex.jp, de: App.exMeaning ? App.exMeaning(ex) : ex.de }); } });
+      (it.examples || []).forEach((ex) => { const k = JP.plain(ex.jp || ''); if (voiced(ex.jp) && !seen.has(k)) { seen.add(k); out.push({ jp: ex.jp, de: App.exMeaning ? App.exMeaning(ex) : ex.de }); } });
     });
     return out;
   };

@@ -128,6 +128,27 @@
     const starts = words.map((w) => { const f = acc / total; acc += w.mora + w.pause; return f; });
     return { blocks, words, starts, total };
   };
+  // Wo in einer Tondatei gesprochen wird: Stille vorn/hinten in Sekunden (VOICEVOX-MP3s: je ~0,3 s)
+  // samples: Float32Array (Mono), sr: Abtastrate; leise = unter thr (Effektivwert je 10 ms)
+  R.SPAN_DEFAULT = { lead: 0.28, tail: 0.27 };
+  R.speechSpan = (samples, sr, thr = 0.01) => {
+    const win = Math.max(1, Math.round(sr * 0.01)), n = Math.ceil(samples.length / win);
+    let first = -1, last = -1;
+    for (let f = 0; f < n; f++) {
+      let s = 0;
+      const a = f * win, b = Math.min(a + win, samples.length);
+      for (let j = a; j < b; j++) s += samples[j] * samples[j];
+      if (Math.sqrt(s / (b - a)) > thr) { if (first < 0) first = f; last = f; }
+    }
+    if (first < 0) return null;
+    return { lead: first * win / sr, tail: Math.max(0, samples.length - (last + 1) * win) / sr };
+  };
+  // Anteil der Sprechzeit bei Abspielzeit t (Sekunden) einer Datei der Länge dur mit Stille span
+  R.audioFrac = (t, dur, span) => {
+    const sp = span || R.SPAN_DEFAULT;
+    const len = dur - sp.lead - sp.tail;
+    return len > 0.1 ? Math.max(0, (t - sp.lead) / len) : t / dur;
+  };
   // Welches Wort bei Anteil f (0..1) der Sprechzeit
   R.wordAt = (k, f) => {
     let i = 0;

@@ -2946,7 +2946,7 @@ a.etym-part:hover { outline: 2px solid var(--sec, var(--momo)); }
 .ra-w { white-space: nowrap; border-radius: 6px; transition: color .15s, background-color .15s; }
 .ra-w.on { color: var(--sora); background: var(--sora-soft); }
 .ra-w.past { color: var(--ink-2); }
-.ra-ball { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; opacity: 0; transition: transform .22s ease-out, opacity .2s; }
+.ra-ball { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; opacity: 0; transition: transform .14s ease-out, opacity .2s; }
 .ra-ball.show { opacity: 1; }
 .ra-ball i { position: absolute; left: -7px; top: -16px; width: 14px; height: 14px; border-radius: 50%; background: var(--shu); box-shadow: 0 2px 0 rgba(0,0,0,.12); }
 .ra-ball i.hop { animation: ra-hop .26s ease-out; }

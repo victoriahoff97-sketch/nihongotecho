@@ -7,6 +7,18 @@
 (function (App) {
   App.NEWS = [
     {
+      id: '2026-11-28-karaoke-takt', date: '28. November',
+      items: [
+        { t: 'Karaoke-Ball im Takt', d: 'Bei den vertonten Genki-Sätzen sprang der Ball zu früh weiter. Jetzt misst die App, wann im Ton wirklich gesprochen wird – der Ball bleibt beim richtigen Wort.' },
+      ],
+    },
+    {
+      id: '2026-11-28-nachsprechen-genki', date: '28. November',
+      items: [
+        { t: 'Nachsprechen nur mit echter Stimme', d: 'Den Mikro-Knopf zum Nachsprechen gibt es nur noch bei Genki-Sätzen. Nur die sind mit richtiger Betonung aufgenommen, damit du keine falsche Aussprache übst.' },
+      ],
+    },
+    {
       id: '2026-11-28-bonus-karten', date: '28. November',
       items: [
         { t: 'Bonus-Karten beim Wiederholen', d: 'Etwa jede 5. Vokabel ist eine kleine Übung mit dem Wort: Partikel, Form, Nachsprechen, Schreiben oder Satz. Passt sie gerade nicht, tippe „Andere Übung“.' },
