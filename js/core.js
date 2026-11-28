@@ -346,7 +346,7 @@ if (window.AbortController && window.AbortSignal && !AbortSignal.timeout) {
   ];
   const DEFAULT_SETTINGS = {
     name: '', theme: 'auto', furigana: 'on', course: 'VHS Japanisch A1', level: 12,
-    sources: App.DEFAULT_SOURCES, penOnly: true, ttsRate: 0.9, newPerDay: 15, checkBatch: 15, sidebarCollapsed: false,
+    sources: App.DEFAULT_SOURCES, penOnly: true, ttsRate: 0.9, newPerDay: 15, reviewBrake: 80, checkBatch: 15, sidebarCollapsed: false,
     tourAsked: false,   // Frage „Rundgang?“ beim ersten Start schon gestellt
     vacation: null, // Urlaubsmodus { since, until, upTo } (js/pause-logic.js)
     srsAnchor: 0, // bis zu diesem Tag sind verpasste Tage schon übersprungen (Rückspul-Symbol, Urlaub)
@@ -515,7 +515,11 @@ if (window.AbortController && window.AbortSignal && !AbortSignal.timeout) {
     const wasNew = App.dayCheckLogic ? App.dayCheckLogic.isNewCard(S.srs.get(id)) : false; // Tagesliste: „Neue Wörter gelernt“
     const now = Date.now();
     const DAY = 864e5;
-    const s = S.srs.get(id) || { id, ivl: 0, ease: 2.5, reps: 0, lapses: 0, due: now };
+    const prev = S.srs.get(id);
+    const s = prev || { id, ivl: 0, ease: 2.5, reps: 0, lapses: 0, due: now };
+    // Neues bremsen: über „neue lernen“ dazugekommen (noch nie in der Lernschlange) – zählt fürs heutige Budget.
+    // Was schon in der Lernschlange war (Einstufen, eigene Einträge, Importe) oder ein nd trägt, zählt hier nicht (noch einmal).
+    if (!s.nd && !s.queued && !s.reps && !s.lapses && s.check !== 'known' && !String(id).startsWith('w:kana:')) s.nd = App.writeLogic.dayStart(now);
     if (s.check === 'unchecked') delete s.check; // wer eine Karte übt, prüft sie damit
     if (g === 0 && s.check === 'known') s.check = 'learn'; // als gelernt eingestuft, aber nicht gewusst: wird wieder gelernt
     if (g === 0) { s.lapses++; s.reps = 0; s.ivl = 0; s.ease = Math.max(1.3, s.ease - 0.2); s.due = now + 10 * 60e3; }

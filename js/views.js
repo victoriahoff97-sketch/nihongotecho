@@ -165,9 +165,9 @@
     // Neues lernen
     const fq = (type) => (sets[type] && (type !== 'kanji' || App.writeLogic.focus(S.settings) !== 'write') ? App.cardQueue(Object.assign({ type, dir: 'jp' }, qsObj(qs))).fresh.length : 0);
     // Der Knopf sagt, wie viele die Runde hat und wie viele insgesamt noch warten („5 von 19 neuen“)
-    const newN = (n) => `${icon('plus')} ${n > S.settings.newPerDay ? `${S.settings.newPerDay} von ${n} neuen` : `${n} neue`}`;
+    const newLeft = App.newLeft(), newN = (n) => `${icon('plus')} ${n > newLeft ? `${newLeft} von ${n} neuen` : `${n} neue`}`;
     const aFresh = sets.vocab ? App.activeQueue(qsObj(qs)).fresh.length : 0;
-    const fresh = fq('vocab') ? btn('btn-sec', `#/ueben/karten?${and}round=new`, `${newN(fq('vocab'))}${many ? ' Vokabeln' : ''} lernen`)
+    const fresh = !newLeft ? '' : fq('vocab') ? btn('btn-sec', `#/ueben/karten?${and}round=new`, `${newN(fq('vocab'))}${many ? ' Vokabeln' : ''} lernen`)
       : fq('kanji') ? btn('btn-sec', `#/ueben/karten?type=kanji&dir=jp&${and}round=new`, `${newN(fq('kanji'))} Kanji lernen`)
       : aFresh ? btn('btn-sec', `#/ueben/karten?dir=de&${and}round=new`, `${newN(aFresh)} lernen`, deTip) : '';
     // Einstufen
@@ -544,7 +544,7 @@
         ${App.checkOn() ? `<a class="small muted" href="#/kanji?st=unchecked" style="text-decoration:none"><b style="font-size:16px">${c.unchecked}</b> ungeprüft</a>` : ''}</div>
         <div class="row">${focus === 'write' ? '' : repeatBtn('play', App.cardQueue({ type: 'kanji', dir: 'jp' }).due.length, '#/ueben/karten?type=kanji&dir=jp&round=due')}${c.unchecked ? `<a class="btn" href="#/ueben/einstufen?type=kanji&auto=1">${icon('check')} Nächste ${Math.min(c.unchecked, S.settings.checkBatch || 15)} einstufen</a>` : ''}</div></div>
         <div class="progress" style="display:flex;height:10px;margin-top:12px"><i style="width:${pc(c.known)}%;background:var(--matcha);border-radius:0"></i><i style="width:${pc(c.learn)}%;background:var(--ai);border-radius:0"></i></div>
-        ${(() => { if (focus === 'read') return ''; const w = App.writeLogic.counts(wq.items, S.srs, wq.unlocked); const newN = Math.min(wq.fresh.length, S.settings.newPerDay); return `<div class="row between" style="margin-top:14px;padding-top:12px;border-top:1px solid var(--line)"><div class="row" style="gap:22px"><b>Schreiben</b>
+        ${(() => { if (focus === 'read') return ''; const w = App.writeLogic.counts(wq.items, S.srs, wq.unlocked); const newN = Math.min(wq.fresh.length, App.newLeft()); return `<div class="row between" style="margin-top:14px;padding-top:12px;border-top:1px solid var(--line)"><div class="row" style="gap:22px"><b>Schreiben</b>
           <span><b style="font-size:20px;color:var(--matcha)">${w.known}</b> kann ich</span>
           <span><b style="font-size:20px;color:var(--ai)">${w.learn}</b> in der Lernschlange</span>
           <span><b style="font-size:20px;color:var(--muted)">${w.new}</b> noch nie geschrieben</span></div>

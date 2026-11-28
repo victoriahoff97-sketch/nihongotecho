@@ -571,7 +571,7 @@
         <div class="lw-col">${box('lw-src', 'Selbst angelegt', 'das willst du lernen')}${arrow('direkt, heute fällig')}</div>
         <div class="lw-col">${box('lw-src', 'Aus Paket oder Import', 'Genki, JLPT, Listen')}${arrow()}
           ${box('lw-wait', 'Ungeprüft', 'liegt hier, so lange du willst')}${arrow()}
-          <div class="lw-pair">${box('lw-step', 'Einstufen', '„Kann ich“ → fertig<br>„Lernen“ → Lernschlange')}<span class="lw-or">oder</span>${box('lw-step', 'Neue lernen', `die nächsten ${+S.settings.newPerDay || 15} als Karten,<br>beim ersten Mal auch „Kann ich schon“`)}</div>${arrow()}</div>
+          <div class="lw-pair">${box('lw-step', 'Einstufen', '„Kann ich“ → fertig<br>„Lernen“ → Lernschlange')}<span class="lw-or">oder</span>${box('lw-step', 'Neue lernen', `bis zu ${+S.settings.newPerDay || 15} am Tag als Karten,<br>beim ersten Mal auch „Kann ich schon“`)}</div>${arrow()}</div>
         <div class="lw-wide">${box('lw-queue', 'Lernschlange', 'kommt von selbst in „Jetzt wiederholen“ – „Nochmal“ lässt es hier')}${arrow('ab 2 Monaten Abstand')}
           ${box('lw-known', 'Kann ich', 'wird nicht mehr abgefragt')}</div></div>
         <div class="lw-legend small muted"><span><i class="lw-wait"></i> wartet auf dich</span><span><i class="lw-queue"></i> läuft von selbst</span><span><i class="lw-known"></i> geschafft</span></div></div>
@@ -604,7 +604,8 @@
         ${setRow('Beim Aufdecken vorlesen', setTgl('ttsAuto', st.ttsAuto === 'on', 'on', '', 'Beim Aufdecken vorlesen'), 'Karteikarten lesen das Wort beim Umdrehen einmal vor – wie bei WaniKani. Auch in der Runde mit „Auto“ umschaltbar')}
       </div></div>
       <div class="card"><h3 class="row between">Lernen <a class="btn btn-sm btn-ghost" href="#/lernweg" title="Wo neue Einträge landen und wann etwas als „kann ich“ gilt">${icon('map')} So läuft das Lernen</a></h3><div class="set-list">
-        ${setRow('Neue Karten pro Sitzung', `<input class="input" type="number" min="1" max="100" data-s="newPerDay" value="${st.newPerDay}">`)}
+        ${setRow('Neue Karten pro Tag', `<input class="input" type="number" min="1" max="100" data-s="newPerDay" value="${st.newPerDay}">`, 'Gilt für „Neue lernen“ und Einstufen → „Lernen“ zusammen. Was darüber hinausgeht, kommt an den nächsten Tagen dran. Eigene Wörter und Importe kommen immer sofort dazu')}
+        ${setRow('Keine neuen ab … offenen Wiederholungen', `<input class="input" type="number" min="0" max="999" data-s="reviewBrake" value="${st.reviewBrake == null ? 80 : st.reviewBrake}">`, 'Stauen sich so viele fällige Karten, gibt es erst wieder Neues, wenn du aufgeholt hast. 0 = aus')}
         ${App.checkOn() ? setRow('Wörter pro Einstufen-Runde', `<input class="input" type="number" min="3" max="100" data-s="checkBatch" value="${st.checkBatch || 15}">`) : ''}
         ${setRow('Neues erst einstufen', setTgl('check', App.checkOn(), 'on', 'off', 'Neues erst einstufen'), 'Bekanntes aus Paketen aussortieren, bevor du es lernst. Aus: kein Einstufen-Knopf, Kanji liegen direkt in der Lernschlange')}
         ${setRow('Verben mit Partikel abfragen', setTgl('verbPattern', !!st.verbPattern, 'on', '', 'Verben mit Partikel abfragen'), 'Deutsch → Japanisch: „jemanden treffen → 人に会う“ statt „treffen → 会う“. Nur das Wort gilt dann als halb richtig')}

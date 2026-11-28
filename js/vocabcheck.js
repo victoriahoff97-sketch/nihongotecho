@@ -311,7 +311,7 @@
           <button class="btn btn-primary" data-go ${open ? '' : 'disabled'}>${icon('play')} Runde starten (${Math.min(batch, open)})</button>
           ${perLesson && !open && c.total ? `<span class="verdict ok">✓ Lektion ${esc(q.l)} ist eingestuft</span>${nextLesson !== undefined ? `<button class="btn btn-sec" data-lmode="${esc(nextLesson)}">${icon('next')} Lektion ${esc(nextLesson)}</button>` : ''}` : !open && c.total ? `<span class="verdict ok">✓ ${active && !(c.learn + c.known) ? 'Noch nichts einzustufen' : 'Alles in dieser Auswahl ist eingestuft'}</span>` : ''}</div>
           <label class="small muted row" style="gap:6px">pro Runde <input class="input" type="number" min="3" max="100" value="${batch}" data-batch style="width:80px"></label></div>
-        <div class="small muted">${tip} „Kann ich“ wird nicht mehr abgefragt, „Lernen“ kommt in die Lernschlange und ist heute bei „Jetzt wiederholen“ dabei.${locked ? ` ${locked} ${locked === 1 ? 'Wort kommt' : 'Wörter kommen'} für DE → JP dazu, sobald du ${locked === 1 ? 'es' : 'sie'} lesen kannst.` : ''}</div>
+        <div class="small muted">${tip} „Kann ich“ wird nicht mehr abgefragt, „Lernen“ kommt in die Lernschlange und ist heute bei „Jetzt wiederholen“ dabei – bis zu ${+S.settings.newPerDay || 15} neue am Tag, der Rest an den nächsten Tagen.${locked ? ` ${locked} ${locked === 1 ? 'Wort kommt' : 'Wörter kommen'} für DE → JP dazu, sobald du ${locked === 1 ? 'es' : 'sie'} lesen kannst.` : ''}</div>
       </div></div>
       <div data-stage style="margin-top:18px"></div></div>`;
     const bi = view.querySelector('[data-batch]');
@@ -340,6 +340,7 @@
     const decided = new Map();
     const shown = new Set();
     const pre = new Set();
+    let toldLater = false;
     const isK = type === 'kanji';
     const key = (e) => (e.de ? W.id(e.item.id) : e.item.id);
     const setRow = async (e, st) => {
@@ -351,8 +352,20 @@
         return;
       }
       decided.set(key(e), st);
-      // „Lernen“ heißt hier: gleich in die Lernschlange (queued) – heute fällig, ohne den Umweg über „neue lernen“
-      await App.setCheck(key(e), st, st === 'learn' ? { queued: 1 } : undefined);
+      // „Lernen“ heißt hier: gleich in die Lernschlange (queued) – heute fällig, ohne den Umweg über „neue lernen“.
+      // Neues bremsen: zählt fürs Tagesbudget; ist es voll (oder stauen sich Wiederholungen), kommt das Wort an einem der nächsten Tage dran.
+      let slot = null;
+      if (st === 'learn') {
+        const cur = S.srs.get(key(e));
+        slot = cur && cur.nd && cur.check === 'learn' ? { nd: cur.nd, due: cur.due } : W.newSlot(S.srs, Date.now(), S.settings.newPerDay, App.newLeft());
+        if (slot.nd > W.dayStart(Date.now()) && !toldLater) {
+          toldLater = true;
+          const b = App.newBudget();
+          App.toast(b.braked ? '🌱 Viele Wiederholungen sind offen – was du jetzt auf „Lernen“ setzt, kommt in den nächsten Tagen dran.'
+            : `🌱 Heute sind schon ${b.perDay} neue dabei – weitere „Lernen“-Wörter kommen in den nächsten Tagen dran.`, { label: 'OK', fn: () => {}, ms: 9000 });
+        }
+      }
+      await App.setCheck(key(e), st, st === 'learn' ? Object.assign({ queued: 1 }, slot) : undefined);
       if (mixed && !e.de && st === 'learn' && !S.srs.has(W.id(id))) { pre.add(id); await App.setCheck(W.id(id), 'learn', { pre: 1, queued: 1 }); }
     };
     const answer = (e) => {

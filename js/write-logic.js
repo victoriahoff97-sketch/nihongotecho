@@ -77,6 +77,29 @@
   // So stimmt „heute“ schon morgens, und im Lauf des Tages kommt nichts Unerwartetes dazu.
   W.dayEnd = (now) => { const d = new Date(now); d.setHours(24, 0, 0, 0); return d.getTime() - 1; };
 
+  // ---------- Neues bremsen: Tagesgrenze für neue Karten + Stopp bei vielen offenen Wiederholungen ----------
+  // Zählt nur, was über „neue lernen“ oder Einstufen → „Lernen“ hereinkommt (Feld nd = Tagesbeginn, an dem die Karte dazukam).
+  // Eigene Einträge und Importe tragen kein nd: sie kommen immer sofort in die Lernschlange und verbrauchen nichts.
+  W.dayStart = (now) => { const d = new Date(now); d.setHours(0, 0, 0, 0); return d.getTime(); };
+  W.newUsed = (srs, day) => { let n = 0; srs.forEach((s) => { if (s && s.nd === day) n++; }); return n; };
+  // Wie viele neue heute noch gehen. dueNow = heute fällige Wiederholungen; ab brake (0 = aus) gibt es heute nichts Neues.
+  W.newBudget = (srs, now, perDay, dueNow, brake) => {
+    const per = Math.max(1, +perDay || 15), used = W.newUsed(srs, W.dayStart(now));
+    const braked = +brake > 0 && dueNow >= +brake;
+    return { perDay: per, used, braked, left: braked ? 0 : Math.max(0, per - used) };
+  };
+  // Platz für eine Karte aus Einstufen → „Lernen“: heute, solange das Budget reicht, sonst der erste Tag mit freiem Platz.
+  // Liefert { nd, due } – heute gleich fällig (due = now), später ab Tagesbeginn.
+  W.newSlot = (srs, now, perDay, leftToday) => {
+    const per = Math.max(1, +perDay || 15), today = W.dayStart(now);
+    if (leftToday > 0) return { nd: today, due: now };
+    for (let d = 1; d < 3650; d++) {
+      const day = W.dayStart(today + d * 864e5 + 3 * 36e5); // +3 h: Sommerzeit-Wechsel
+      if (W.newUsed(srs, day) < per) return { nd: day, due: day };
+    }
+    return { nd: today, due: now };
+  };
+
   // Gemischte Runde („Jetzt wiederholen“): alles Fällige durcheinander. entries: { it, kind: 'read' | 'active' | 'write' }.
   // Dasselbe Wort (lesen + aktiv, lesen + schreiben) kommt nie kurz hintereinander – die eine Karte verriete die andere.
   W.mixRound = (entries, shuffle, gap = 4) => {

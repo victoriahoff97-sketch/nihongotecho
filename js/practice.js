@@ -10,6 +10,17 @@
   const RC = App.roundCount;
   const kanjiFocus = () => W.focus(S.settings);
   App.dueCount = () => W.dueCount(S.srs, S.items, kanjiFocus(), W.dayEnd(Date.now()));
+  // Neues bremsen (write-logic.js): Tagesgrenze für alle neuen Karten zusammen + Stopp ab vielen offenen Wiederholungen
+  const brakeAt = () => (S.settings.reviewBrake == null ? 80 : +S.settings.reviewBrake);
+  App.newBudget = () => W.newBudget(S.srs, Date.now(), S.settings.newPerDay, App.dueCount(), brakeAt());
+  App.newLeft = () => App.newBudget().left;
+  // Kurzer Hinweis, warum gerade nichts Neues kommt (leer, wenn Neues geht oder ohnehin nichts wartet)
+  App.newHint = (waiting) => {
+    const b = App.newBudget();
+    if (!waiting || b.left) return '';
+    return b.braked ? `🌱 Erst aufholen: ${App.dueCount()} Wiederholungen sind offen. Neues gibt es wieder, sobald es weniger als ${brakeAt()} sind.`
+      : `🌱 Heute sind schon ${b.used} neue Karten dazugekommen – morgen geht es weiter.`;
+  };
   const lessonNum = (it) => (it.lesson === '' || it.lesson == null || isNaN(+it.lesson)) ? null : +it.lesson;
   const maxLessonOptions = (cur) => Array.from({ length: 12 }, (_, i) => i + 1).map((l) => `<option value="${l}" ${+cur === l ? 'selected' : ''}>bis Lektion ${l}</option>`).join('');
 
@@ -78,8 +89,8 @@
     return items;
   };
   // Lernrunde einer Auswahl: fällige Karten (älteste zuerst) oder neue Karten in Lernreihenfolge – nie beides in einer Runde. Auch für die Kacheln der Startseite.
-  const newMax = (q) => Math.min(q.fresh.length, S.settings.newPerDay);
-  App.roundSize = (q) => W.round(q, S.settings.newPerDay).length;
+  const newMax = (q) => Math.min(q.fresh.length, App.newLeft());
+  App.roundSize = (q) => W.round(q, App.newLeft()).length;
   // Neues kommt nur auf ausdrücklichen Klick: eigener Knopf vor der Runde und auf dem Abschlussbildschirm
   let nextRound = null;
   // Geparkte Kartenrunde (nur im Speicher): über „Eintrag öffnen“ verlassen, die Leiste oben führt zurück (main.js)
@@ -101,15 +112,15 @@
   const resumeCards = (view, r) => { view.querySelector('[data-setup]').hidden = true; runCards(view.querySelector('[data-stage]'), r.entries, r.opts, r); };
   // mid: weiterer Knopf zwischen „Wiederholen“ und „Neue lernen“ (Karteikarten: „Lernschlange üben“)
   const roundStart = (q, dueLabel, mid = '') => `<button class="btn ${q.due.length || !newMax(q) ? 'btn-primary' : ''}" data-round="due" ${q.due.length ? '' : 'disabled'}>${icon('play')} ${dueLabel} (${q.due.length} fällig)</button>${mid}
-          <button class="btn ${q.due.length || !newMax(q) ? '' : 'btn-primary'}" data-round="new" ${newMax(q) ? '' : 'disabled'}>${icon('plus')} Neue lernen (${newMax(q)} neu)</button>`;
-  const roundEnd = (q) => `${q.due.length ? `<button class="btn btn-primary" data-round="due">${icon('play')} Weiter wiederholen (${q.due.length})</button>` : ''}${newMax(q) ? `<button class="btn ${q.due.length ? '' : 'btn-primary'}" data-round="new">${icon('plus')} Jetzt ${newMax(q)} neue lernen</button>` : ''}`;
+          <button class="btn ${q.due.length || !newMax(q) ? '' : 'btn-primary'}" data-round="new" ${newMax(q) ? '' : 'disabled'}>${icon('plus')} Neue lernen (${newMax(q)} neu)</button>${App.newHint(q.fresh.length) ? `<div class="small muted" data-new-hint style="flex-basis:100%">${App.newHint(q.fresh.length)}</div>` : ''}`;
+  const roundEnd = (q) => `${q.due.length ? `<button class="btn btn-primary" data-round="due">${icon('play')} Weiter wiederholen (${q.due.length})</button>` : ''}${newMax(q) ? `<button class="btn ${q.due.length ? '' : 'btn-primary'}" data-round="new">${icon('plus')} Jetzt ${newMax(q)} neue lernen</button>` : App.newHint(q.fresh.length) ? `<div class="small muted" data-new-hint>${App.newHint(q.fresh.length)}</div>` : ''}`;
   const bindRoundEnd = (stage) => stage.querySelectorAll('[data-round]').forEach((b) => (b.onclick = () => { nextRound = b.dataset.round; App.render(); }));
   // Knöpfe der Auswahl verdrahten; Direktstart (Startseite) oder Wunsch vom Abschlussbildschirm löst gleich aus
   // auto: 'due' | 'new' = genau diese Runde (ist dafür nichts da, startet nichts) · sonst wahr = Fälliges, ohne Fälliges Neues
   const bindRoundStart = (view, q, auto, run) => {
     const kind = nextRound || (['due', 'new'].includes(auto) ? auto : auto ? (q.due.length ? 'due' : 'new') : '');
     nextRound = null;
-    view.querySelectorAll('[data-setup] [data-round]').forEach((b) => (b.onclick = () => run(W.round(q, S.settings.newPerDay, b.dataset.round))));
+    view.querySelectorAll('[data-setup] [data-round]').forEach((b) => (b.onclick = () => run(W.round(q, App.newLeft(), b.dataset.round))));
     const b = kind && view.querySelector(`[data-setup] [data-round="${kind}"]`);
     if (b && !b.disabled) b.click();
   };

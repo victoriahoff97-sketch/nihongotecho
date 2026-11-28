@@ -7,6 +7,13 @@
 (function (App) {
   App.NEWS = [
     {
+      id: '2026-11-28-neu-bremse', date: '28. November',
+      items: [
+        { t: 'Nicht zu viel Neues auf einmal', d: 'Neue Karten und Einstufen → „Lernen“ haben jetzt eine Tagesgrenze (15). Der Rest kommt an den nächsten Tagen dran. Eigene Wörter und Importe kommen immer sofort.' },
+        { t: 'Erst aufholen', d: 'Sind 80 oder mehr Wiederholungen offen, gibt es erst einmal nichts Neues, bis du aufgeholt hast. Beide Zahlen stellst du unter Einstellungen › Lernen ein.' },
+      ],
+    },
+    {
       id: '2026-11-28-karaoke', date: '28. November',
       items: [
         { t: 'Nachsprechen wie Karaoke', d: 'Beim Anhören und Mitsprechen leuchtet das Wort, das gerade gesprochen wird, und ein kleiner Ball hüpft darüber. Zu finden am Mikro-Knopf neben jedem Beispielsatz.' },
