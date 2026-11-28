@@ -1093,6 +1093,10 @@ body.ink-fit #view { padding-bottom: 16px; }
 .say-heard { font-size: 20px; }
 .say-heard b { font-family: var(--font-kanji); color: var(--ink); }
 .ans-box.done .say-line { flex: 1 1 220px; justify-content: flex-start; }
+/* großes Mikro: erst überlegen, dann antippen */
+.say-line:has(.say-btn:not([hidden])) { flex-direction: column; gap: 6px; }
+.btn.say-btn { flex-direction: column; gap: 4px; min-width: 160px; padding: 12px 20px; border-radius: 22px; font-size: 14px; }
+.btn.say-btn .ico { width: 40px; height: 40px; }
 .ans-box.done .ans-line { flex: 1 1 220px; }
 .ans-line .ans-in { flex: 1; min-width: 0; font-size: 20px; }
 .ans-cands { display: flex; gap: 6px; align-items: center; overflow-x: auto; scrollbar-width: thin; }

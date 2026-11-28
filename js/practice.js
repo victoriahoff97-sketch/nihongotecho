@@ -500,10 +500,9 @@
       if (box.hidden) { box.innerHTML = ''; return; }
       loadKanjiIndex();
       if (mode === 'say') {
-        box.innerHTML = `<div class="say-line"><button class="btn mic say-btn" data-asay>${icon('mic')} <span class="mic-label">Sprechen</span></button><span class="say-heard muted" lang="ja"></span></div><div data-averdict></div>`;
+        // Erst überlegen, dann antippen: das Mikro startet nicht von selbst
+        box.innerHTML = `<div class="say-line"><button class="btn mic say-btn" data-asay title="Antippen und auf Japanisch antworten" aria-label="Antippen und sprechen">${icon('mic')}<span class="mic-label">Antippen und sprechen</span></button><span class="say-heard muted" lang="ja"></span></div><div data-averdict></div>`;
         ans = { mode, tries: 0, checked: false, rec: null };
-        const a = ans;
-        setTimeout(() => { if (ans === a && !flipped && !a.rec && !a.tries) sayListen(); }, 250); // gleich zuhören
         return;
       }
       box.innerHTML = `${mode === 'pen' ? '<div data-hwpad></div>' : ''}
@@ -583,14 +582,14 @@
       return (c) => map.get(c) || [];
     };
     const sayUi = () => { const box = stage.querySelector('[data-answer]'); return { btn: box.querySelector('[data-asay]'), heard: box.querySelector('.say-heard'), verdict: box.querySelector('[data-averdict]') }; };
-    const sayIdle = (u) => { if (!u.btn) return; u.btn.classList.remove('active'); u.btn.querySelector('.mic-label').textContent = 'Sprechen'; };
+    const sayIdle = (u) => { if (!u.btn) return; u.btn.classList.remove('active'); u.btn.querySelector('.mic-label').textContent = 'Antippen und sprechen'; };
     // Antippen startet das Zuhören, noch einmal antippen = fertig gesprochen
     const sayListen = () => {
       const a = ans;
       if (!a || a.mode !== 'say' || a.checked || flipped) return;
       if (a.rec) { a.rec.stop(); return; }
       const u = sayUi();
-      u.btn.classList.add('active'); u.btn.querySelector('.mic-label').textContent = 'Fertig';
+      u.btn.classList.add('active'); u.btn.querySelector('.mic-label').textContent = 'Fertig gesprochen';
       u.heard.textContent = 'Ich höre zu …'; u.verdict.innerHTML = '';
       a.rec = App.dictate.listen({
         onInterim: (t) => { if (ans === a) u.heard.textContent = t; },
@@ -599,7 +598,7 @@
           a.rec = null;
           if (ans !== a || flipped) return;
           sayIdle(u);
-          if (!list.length) { u.heard.textContent = 'Nichts gehört – tippe auf „Sprechen“.'; return; }
+          if (!list.length) { u.heard.textContent = 'Nichts gehört – tippe noch einmal aufs Mikro.'; return; }
           sayCheck(a, list.map(AL.clean).filter(Boolean), u);
         },
       });

@@ -7,6 +7,12 @@
 (function (App) {
   App.NEWS = [
     {
+      id: '2026-11-28-mikro-tippen', date: '28. November',
+      items: [
+        { t: 'Antwort sprechen: erst überlegen, dann tippen', d: 'Bei den Karteikarten hört das Mikro nicht mehr sofort zu. Es erscheint ein großes Mikro-Zeichen – antippen, wenn du so weit bist, dann sprechen.' },
+      ],
+    },
+    {
       id: '2026-11-23-waage-ehrlich', date: '23. November',
       items: [
         { t: 'Wochen-Waage zählt ehrlicher', d: 'Schreiben zählt nur noch, wenn du selbst Japanisch tippst oder mit Stift schreibst – nicht beim Diktieren oder Durchlesen. Hören zählt nur, solange etwas läuft.' },
