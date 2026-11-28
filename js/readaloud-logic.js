@@ -74,6 +74,73 @@
     return list.map((a) => R.compareOne(target, a)).reduce((best, r) => (r.score > best.score ? r : best));
   };
 
+  // ---------- Karaoke: Satz in Wörter, jedes Wort mit Silbenzahl → Zeitplan ----------
+  const SMALL = /[ゃゅょぁぃぅぇぉゎ]/g;
+  const PAUSE = { '、': 1.5, '，': 1.5, ',': 1.5, '。': 1, '．': 1, '！': 1, '!': 1, '？': 1, '?': 1, '…': 1.5 };
+  const KEEP = new Set(['は', 'が', 'を', 'に', 'へ', 'で', 'と', 'も', 'の', 'か', 'ね', 'よ', 'や', 'から', 'まで', 'より', 'です', 'でした', 'でしょう', 'だ', 'では', 'には', 'とは', 'でも']);
+  const scriptOf =(c) => (reKanji.test(c) ? 'k' : /[぀-ゟ]/.test(c) ? 'h' : /[゠-ヿー]/.test(c) ? 't' : 'o');
+  // Wortgrenzen (Zeichen-Positionen im Klartext): Intl.Segmenter, sonst nach Schriftwechsel (Kanji + Okurigana bleiben zusammen)
+  R.wordCuts = (plain, seg) => {
+    const cuts = new Set();
+    if (seg === undefined && typeof Intl !== 'undefined' && Intl.Segmenter) { try { seg = new Intl.Segmenter('ja', { granularity: 'word' }); } catch { seg = null; } }
+    if (seg) {
+      // Segmenter trennt Okurigana ab (飲|み|ます) – nach Kanji nur vor Partikeln/です trennen
+      for (const s of seg.segment(plain)) {
+        const before = plain[s.index - 1] || '';
+        if (s.index && reKanji.test(before) && scriptOf(s.segment[0]) === 'h' && !KEEP.has(s.segment)) continue;
+        cuts.add(s.index);
+      }
+      return cuts;
+    }
+    let prev = '';
+    Array.from(plain).reduce((pos, c) => {
+      const sc = scriptOf(c);
+      if (prev && sc !== prev && !(prev === 'k' && sc === 'h')) cuts.add(pos);
+      prev = sc;
+      return pos + c.length;
+    }, 0);
+    return cuts;
+  };
+  // s: Satz mit Furigana → { blocks, words: [{ a, b (Block-Bereich, b exklusiv), mora, sp (Position im gesprochenen Kana-Text) }], starts (Anteile 0..1), total }
+  // Satzzeichen gehören zu keinem Wort, verlängern aber die Pause davor
+  R.karaoke = (s, seg) => {
+    const blocks = R.blocks(s);
+    const plain = blocks.map((b) => b.k).join('');
+    const cuts = R.wordCuts(plain, seg);
+    const words = [];
+    let pos = 0, sp = 0, cur = null;
+    blocks.forEach((b, i) => {
+      if (b.p) {
+        cur = null;
+        if (words.length) words[words.length - 1].pause += PAUSE[b.k] || 0;
+      } else {
+        if (!cur || cuts.has(pos)) { cur = { a: i, b: i, mora: 0, pause: 0, sp }; words.push(cur); }
+        cur.b = i + 1;
+        cur.mora += b.r.replace(SMALL, '').length || 1;
+      }
+      pos += b.k.length;
+      sp += b.p ? b.k.length : b.r.length; // gesprochen wird JP.kana(s): Lesung statt Kanji
+    });
+    const last = words[words.length - 1];
+    if (last) last.pause = 0; // nach dem letzten Wort zählt keine Pause mehr
+    const total = words.reduce((n, w) => n + w.mora + w.pause, 0) || 1;
+    let acc = 0;
+    const starts = words.map((w) => { const f = acc / total; acc += w.mora + w.pause; return f; });
+    return { blocks, words, starts, total };
+  };
+  // Welches Wort bei Anteil f (0..1) der Sprechzeit
+  R.wordAt = (k, f) => {
+    let i = 0;
+    while (i + 1 < k.starts.length && k.starts[i + 1] <= f) i++;
+    return i;
+  };
+  // Welches Wort an Zeichen-Position ch des gesprochenen Textes (onboundary der Browser-Stimme)
+  R.wordAtChar = (k, ch) => {
+    let i = 0;
+    while (i + 1 < k.words.length && k.words[i + 1].sp <= ch) i++;
+    return i;
+  };
+
   // Urteil in Worten
   R.verdict = (r) => (r.score >= 0.95 ? { cls: 'ok', t: 'Sehr gut verstanden' } : r.score >= 0.75 ? { cls: 'half', t: 'Fast alles verstanden' } : { cls: 'no', t: 'Noch schwer zu verstehen' });
 })(window.App);

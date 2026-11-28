@@ -1052,11 +1052,49 @@ body.ink-fit #view { padding-bottom: 16px; }
 .flash .front.de-front { font-family: var(--font-ui); font-size: 34px; font-weight: 800; }
 .flash .back { border-top: 1px dashed var(--line-2); padding-top: 10px; margin-top: 2px; width: 100%; }
 .flash .example { padding: 8px 14px; }
+.flash.flash-wide .back { columns: 2; column-gap: 28px; column-rule: 1px dashed var(--line); } /* js/practice.js fitFlash: nur wenn sonst gescrollt werden müsste */
+.flash.flash-wide .back > * { break-inside: avoid; }
+.flash.flash-wide { padding-top: 10px; padding-bottom: 10px; gap: 2px; }
+.flash.flash-wide .front { line-height: 1.3; }
 .flash .back > .badge.lvl { position: absolute; top: 14px; left: 18px; } /* Niveau in die Kartenecke statt eigener Zeile */
 #view:has(.flash[data-flip], .quiz-stage) .page-head { margin-bottom: 12px; } /* während einer Runde: Unterzeile („… fällig“) weg, Platz für die Karte */
 #view:has(.flash[data-flip], .quiz-stage) .page-head p { display: none; }
 /* Kanji schreiben: Schreibfeld richtet sich nach der Bildschirmhöhe, Auflösen/Bewerten steht in der Spalte daneben */
 .quiz-stage .pad-wrap { width: min(100%, clamp(260px, calc(100dvh - 420px), 420px)); }
+/* Auf Tablets (iPad, Surface, Android – auch hochkant) bleiben Lösung | Schreibfeld | Knöpfe immer nebeneinander:
+   Breite und Höhe des Schreibfelds richten sich nach dem Bildschirm, damit Auflösen/Bewerten ohne Scrollen sichtbar ist */
+@media (min-width: 601px) {
+  .kanji-stage.quiz-stage { --qpad: clamp(200px, calc(100dvh - 300px), 440px); display: flex; gap: 14px; align-items: flex-start; }
+  .kanji-stage.quiz-stage > :first-child { flex: 0 1 185px; min-width: 150px; max-width: none; }
+  .qs-side > [data-sol]:has(.stroke-box) { border: 0; padding: 0; background: none; box-shadow: none; } /* Lösung bringt eigenen Rahmen mit – sonst doppelt */
+  .qs-side .stroke-ctrl { flex-wrap: nowrap; gap: 2px; }
+  .qs-side .stroke-ctrl .btn-sm { padding-left: 6px; padding-right: 6px; }
+  .kanji-stage.quiz-stage > [data-pad] { flex: 1 1 0; min-width: 0; }
+  .qs-side { display: flex; flex-direction: column; }
+  .qs-side .ex-prompt { margin: 2px 0 4px; overflow-wrap: anywhere; }
+  .qs-side > [data-sol], .qs-side > [data-anim] { margin-top: 10px; width: 100%; max-width: max(140px, calc(var(--qpad) - 170px)); }
+  .qs-side > [data-sol].stroke-box:not(:has(svg)) { min-height: 0 !important; aspect-ratio: 1; }
+  .qs-side .kana-ask { flex-wrap: wrap; }
+  .quiz-stage .pad-row { flex-wrap: nowrap; gap: 14px; }
+  .quiz-stage .pad-wrap { flex: 0 1 var(--qpad); width: auto; min-width: 160px; }
+  /* Knopfspalte: Löschen | Strich zurück und Vorlage | Vergleichen paarweise nebeneinander, Auflösen/Bewerten über die ganze Breite */
+  .quiz-stage .pad-row > .stack { flex: 0 1 250px; min-width: 156px !important; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; align-content: start; }
+  .quiz-stage .pad-row > .stack > .pad-btns, .quiz-stage .pad-row > .stack > [data-msg] { grid-column: 1 / -1; }
+  .quiz-stage .pad-row > .stack .btn { min-height: 0; padding: 8px 6px; }
+  .quiz-stage .pad-row > .stack > .btn { flex-direction: column; gap: 2px; font-size: 13px; line-height: 1.2; white-space: normal; text-align: center; }
+  .quiz-stage .pad-row > .stack > .btn[hidden] { display: none; }
+  .quiz-stage .stroke-box { padding: 8px; }
+}
+/* Niedrige Tablet-Fenster (Android/iPad quer mit Browserleisten): während einer Runde die Brotkrumen weg (Zurück bleibt oben in der Leiste)
+   und die Karteikarte nicht künstlich hoch – so bleiben Bewerten und „Eintrag öffnen“ ohne Scrollen sichtbar */
+@media (min-width: 601px) and (max-height: 760px) {
+  #view:has(.flash[data-flip], .quiz-stage) .crumbs { display: none; }
+  .flash { min-height: clamp(240px, calc(100dvh - 330px), 330px); }
+}
+@media (min-width: 601px) and (max-height: 700px) {
+  #view:has(.flash[data-flip], .quiz-stage) .page-head { display: none; } /* ganz niedrig: auch die Überschrift weg, „Karte 3 von 20“ bleibt */
+  .quiz-stage .stroke-ctrl { margin-top: 4px; }
+}
 .pad-btns .btn { white-space: normal; text-align: left; justify-content: flex-start; } /* auf der Karte knapper als auf der Eintragsseite – die Bewertung soll ohne Scrollen sichtbar bleiben */
 .flash .back .ans { font-size: 26px; font-weight: 800; }
 .flash .back .ans.jp { font-family: var(--font-jp); font-weight: 500; font-size: 32px; }
@@ -2903,6 +2941,19 @@ a.etym-part:hover { outline: 2px solid var(--sec, var(--momo)); }
 .ra { display: flex; flex-direction: column; gap: 12px; }
 .ra-sent { font-size: 28px; line-height: 2.1; text-align: center; font-family: var(--font-kanji); }
 .ra-sent.ra-hidden { filter: blur(9px); cursor: pointer; user-select: none; }
+/* Karaoke: aktuelles Wort + hüpfender Ball (über dem verschwommenen Text bleibt der Ball scharf) */
+.ra-stage { position: relative; padding-top: 10px; }
+.ra-w { white-space: nowrap; border-radius: 6px; transition: color .15s, background-color .15s; }
+.ra-w.on { color: var(--sora); background: var(--sora-soft); }
+.ra-w.past { color: var(--ink-2); }
+.ra-ball { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; opacity: 0; transition: transform .22s ease-out, opacity .2s; }
+.ra-ball.show { opacity: 1; }
+.ra-ball i { position: absolute; left: -7px; top: -16px; width: 14px; height: 14px; border-radius: 50%; background: var(--shu); box-shadow: 0 2px 0 rgba(0,0,0,.12); }
+.ra-ball i.hop { animation: ra-hop .26s ease-out; }
+@keyframes ra-hop { 0% { transform: translateY(0) scale(1, .85); } 45% { transform: translateY(-11px) scale(.95, 1.05); } 100% { transform: translateY(0) scale(1); } }
+.ra-tempo { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; justify-content: center; }
+.ra-tempo .chip { min-height: 30px; padding: 4px 11px; font-size: 13px; }
+@media (prefers-reduced-motion: reduce) { .ra-ball { transition: opacity .2s; } .ra-ball i.hop { animation: none; } }
 .ra-de { text-align: center; }
 .ra-tools { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
 .ra-tools .btn.active { background: var(--sora-soft, #dff3f1); }

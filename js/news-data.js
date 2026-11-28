@@ -7,6 +7,20 @@
 (function (App) {
   App.NEWS = [
     {
+      id: '2026-11-28-karaoke', date: '28. November',
+      items: [
+        { t: 'Nachsprechen wie Karaoke', d: 'Beim Anhören und Mitsprechen leuchtet das Wort, das gerade gesprochen wird, und ein kleiner Ball hüpft darüber. Zu finden am Mikro-Knopf neben jedem Beispielsatz.' },
+        { t: 'Mitsprechen langsamer', d: 'Unter den Knöpfen wählst du das Tempo. „Steigernd“ fängt sehr langsam an und wird mit jeder Runde schneller; das Gerät merkt sich deine Wahl.' },
+      ],
+    },
+    {
+      id: '2026-11-28-ohne-scrollen', date: '28. November',
+      items: [
+        { t: 'Üben ohne Scrollen auf jedem Tablet', d: 'Beim Kanji-Schreiben (auch im Kimon 鬼門) stehen Aufgabe, Lösung, Schreibfeld und Knöpfe nebeneinander – Auflösen und Bewerten ohne Scrollen sichtbar.' },
+        { t: 'Lange Karteikarten passen aufs Bild', d: 'Ist eine aufgedeckte Karte zu lang, rückt der Beispielsatz neben die Bedeutung – die Bewerten-Knöpfe bleiben sichtbar.' },
+      ],
+    },
+    {
       id: '2026-11-28-ipad-tastatur', date: '28. November',
       items: [
         { t: 'iPad: Seite bleibt beim Tippen ruhig', d: 'Wenn auf dem iPad die Tastatur aufgeht, rutschen Seitenleiste und obere Leiste nicht mehr weg. Nur der Inhalt rollt kurz zum Feld, danach steht alles wieder da.' },

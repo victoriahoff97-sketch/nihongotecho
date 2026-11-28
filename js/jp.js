@@ -388,10 +388,10 @@
     const a = App.voiceAudio && JP.sentenceAudio(text);
     if (a) setTimeout(() => App.voiceAudio.preload(a.url, a.enc), 0);
   };
-  // opts: { rate: Tempo-Faktor (0.7 = langsam), onEnd: wenn fertig gesprochen }
+  // opts: { rate: Tempo-Faktor (0.7 = langsam), onEnd: wenn fertig gesprochen, onSource: was gerade spielt (Karaoke) }
   JP.speak = (text, opts = {}) => {
     const audio = App.voiceAudio && JP.sentenceAudio(text);
-    if (audio) return App.voiceAudio.play(audio.url, { enc: audio.enc, rate: opts.rate || 1, onEnd: opts.onEnd, onFail: () => speakTts(text, opts) });
+    if (audio) return App.voiceAudio.play(audio.url, { enc: audio.enc, rate: opts.rate || 1, onEnd: opts.onEnd, onSource: opts.onSource, onFail: () => speakTts(text, opts) });
     speakTts(text, opts);
   };
   const speakTts = (text, opts = {}) => {
@@ -405,6 +405,7 @@
     if (voice) u.voice = voice;
     u.rate = ((App.store.settings && App.store.settings.ttsRate) || 0.9) * (opts.rate || 1);
     if (opts.onEnd) u.onend = opts.onEnd;
+    if (opts.onSource) opts.onSource({ kind: 'tts', u, rate: u.rate }); // fürs Karaoke: onstart/onboundary
     speechSynthesis.speak(u);
     if (!voice) setTimeout(() => { if (!JP.voice()) App.toast('Tipp: Installiere in Windows eine japanische Stimme (Einstellungen › Zeit & Sprache › Sprache).'); }, 400);
   };

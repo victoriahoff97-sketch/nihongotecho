@@ -34,7 +34,8 @@
   V.preload = (url, enc) => { if (url && !isFile()) blobOf(url, enc); };
   // Vorgeladenes startet sofort (iPad-Safari lässt Ton nur direkt nach dem Tippen zu), sonst nach dem Laden
   // rate: Tempo (0.7 = langsamer, gleiche Tonhöhe) · onEnd: nach dem letzten Ton (Mitsprechen: nächste Runde)
-  V.play = (url, { enc = false, onFail = () => {}, rate = 1, onEnd } = {}) => {
+  // onSource({ kind: 'audio', el }): fürs Mitlesen (Karaoke) – das Audio-Element mit currentTime/duration
+  V.play = (url, { enc = false, onFail = () => {}, rate = 1, onEnd, onSource } = {}) => {
     V.stop();
     if (window.speechSynthesis) speechSynthesis.cancel();
     const a = new Audio();
@@ -42,6 +43,7 @@
     let failed = false;
     const fail = () => { if (playing === a && !failed) { failed = true; playing = null; onFail(); } };
     a.onerror = fail;
+    if (onSource) onSource({ kind: 'audio', el: a });
     a.onended = () => { if (playing === a) playing = null; if (onEnd) onEnd(); };
     const start = (src) => {
       if (playing !== a) return;

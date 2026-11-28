@@ -383,6 +383,18 @@
     if (!col || !b) return;
     b.className = 'stack pad-btns'; b.style.marginTop = '';
     col.insertBefore(b, col.querySelector('[data-p="tpl"]')); // vor „Vorlage“/„Vergleichen“, die erst nach dem Auflösen erscheinen
+    // Aufgabe („Schreibe das Kanji: …“) links über das Lösungsfeld statt über die ganze Breite – spart auf Tablets die Höhe,
+    // die sonst Auflösen/Bewerten unter den Bildschirmrand schiebt. Das Lösungsfeld selbst bleibt eigenes Element (animator ersetzt nur dessen Inhalt).
+    const qs = stage.querySelector('.quiz-stage');
+    if (qs && qs.firstElementChild && !qs.querySelector(':scope > .qs-side')) {
+      const side = document.createElement('div');
+      side.className = 'qs-side';
+      let n;
+      while ((n = qs.previousElementSibling)) side.prepend(n);
+      side.append(qs.firstElementChild);
+      qs.prepend(side);
+      qs.style.marginTop = '0';
+    }
   };
   App.writeKit = { padButtons, againTxt }; // auch für Kana schreiben (js/kana.js)
   // Lesungen der Kanji aus der Sammlung und dem Kanji-Index (wird beim ersten Antwortfeld geladen), um Mischungen wie 勉きょう zu erkennen
@@ -667,6 +679,16 @@
       if (g === 0) { RC.later(queue, 0, ent); ent.wait = Date.now() + RC.WAIT; total++; }
       next();
     };
+    // Niedrige Tablet-Fenster: passt die aufgedeckte Karte samt Bewerten nicht auf den Bildschirm, kommt die Rückseite in zwei Spalten
+    // (Bedeutung links, Gebrauch/Beispielsatz rechts) – so muss man auf iPad, Surface und Android-Tablet nicht scrollen
+    // Beispielsätze/Lesungen kommen teils erst nach dem Umdrehen dazu – darum beobachtet ein ResizeObserver die Karte weiter (nur hinzufügen)
+    const fitFlash = (onlyAdd) => {
+      const f = stage.querySelector('.flash');
+      if (!f || !flipped || innerWidth < 700) return;
+      if (onlyAdd !== true) f.classList.remove('flash-wide');
+      if (!f.classList.contains('flash-wide') && stage.getBoundingClientRect().bottom > innerHeight) f.classList.add('flash-wide');
+    };
+    if (window.ResizeObserver) new ResizeObserver(() => fitFlash(true)).observe(stage);
     const flip = (quiet) => {
       if (!cur || flipped || ent.pad) return;
       if (ans && !ans.checked && checkAnswer()) return; // etwas geschrieben: Umdrehen prüft gleich mit
@@ -680,12 +702,14 @@
         stage.querySelectorAll('[data-mci]').forEach((b) => { b.disabled = true; if (faces.choices.list[+b.dataset.mci] === faces.choices.answer) b.classList.add('ok'); });
         const go = stage.querySelector('[data-g-mc]');
         go.hidden = false; go.focus({ preventScroll: true });
+        fitFlash();
         return;
       }
       stage.querySelector('.grade-row').hidden = false;
       const kb = stage.querySelector('[data-known]'); if (kb) kb.hidden = false;
       // ohne Antwort aufgedeckt: kein leeres Schreibfeld unter der Karte
       if (ans && !ans.checked) { stage.querySelector('[data-answer]').hidden = true; if (ans.pad) ans.pad.stop(); }
+      fitFlash();
     };
     // Auswahl-Antwort angetippt: gewählte rot, wenn falsch; flip() färbt die richtige grün
     const choose = (i) => {
