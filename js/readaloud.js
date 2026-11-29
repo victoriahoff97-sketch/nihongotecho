@@ -68,7 +68,11 @@
     const render = (res) => {
       const s = list[i];
       JP.preloadSentence(s.jp);
+      // Betonung: Linie nur bei geprüften Sätzen (js/sentence-pitch.js), sonst ein ehrlicher Hinweis
+      const pitch = App.sentencePitchHtml ? App.sentencePitchHtml(s.jp) : '';
       box.innerHTML = `<div class="ra-stage"><div class="ra-sent${hide ? ' ra-hidden' : ''}" lang="ja" data-ra-sent title="${hide ? 'Antippen zum Zeigen' : ''}">${sentHtml(s.jp, res)}</div><span class="ra-ball" aria-hidden="true"><i></i></span></div>
+        ${pitch ? `<div class="ra-pitch${hide ? ' ra-hidden' : ''}">${pitch}<span class="ra-pitch-ok" title="Jedes Wort gegen ein Betonungswörterbuch geprüft – so spricht auch die Aufnahme.">✓ Betonung geprüft</span></div>`
+          : '<div class="ra-pitch-no muted small" title="Für diesen Satz gibt es noch keine geprüfte Betonung (z. B. wegen Namen oder Zahlen).">Betonung dieses Satzes noch nicht geprüft</div>'}
         ${s.de ? `<div class="ra-de muted">${esc(s.de)}</div>` : ''}
         <div class="ra-tools">
           ${JP.canSpeak() ? `<button class="btn" data-ra-play="1">${icon('speak')} Anhören</button>
@@ -79,7 +83,7 @@
         ${JP.canSpeak() ? `<div class="ra-tempo"><span class="muted small">Tempo beim Mitsprechen</span><div class="chips">${TEMPI.map(([v, l, t]) => `<button type="button" class="chip${tempo === v ? ' on' : ''}" data-ra-tempo="${v}"${t ? ` title="${t}"` : ''}>${l}</button>`).join('')}</div></div>` : ''}
         ${canSay ? `<div class="ra-say"><button class="btn btn-primary mic" data-ra-rec>${icon('mic')} <span class="mic-label">Vorlesen prüfen</span></button><span class="ra-heard muted" lang="ja"></span></div><div class="ra-verdict"></div>`
           : '<p class="muted small">Vorlesen prüfen geht in Chrome oder Edge (Spracherkennung mit Internet).</p>'}
-        <p class="muted small ra-tip">Erst anhören, dann mitsprechen, dann selbst vorlesen. Die App prüft, ob man dich versteht – nicht die Betonung.</p>`;
+        <p class="muted small ra-tip">Erst anhören, dann mitsprechen, dann selbst vorlesen. Die App prüft, ob man dich versteht – nicht die Betonung.${pitch ? ' Die Linie zeigt, wo die Stimme hoch und tief ist.' : ''}</p>`;
       nav.innerHTML = list.length > 1 ? `<button class="btn btn-sm" data-ra-go="-1"${i ? '' : ' disabled'}>‹ Vorheriger</button><span class="muted small">Satz ${i + 1} von ${list.length}</span><button class="btn btn-sm" data-ra-go="1"${i < list.length - 1 ? '' : ' disabled'}>Nächster ›</button>` : '';
       if (res) {
         const v = R.verdict(res);

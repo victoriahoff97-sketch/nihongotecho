@@ -2961,6 +2961,13 @@ a.etym-part:hover { outline: 2px solid var(--sec, var(--momo)); }
 .ra-tempo { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; justify-content: center; }
 .ra-tempo .chip { min-height: 30px; padding: 4px 11px; font-size: 13px; }
 @media (prefers-reduced-motion: reduce) { .ra-ball { transition: opacity .2s; } .ra-ball i.hop { animation: none; } }
+/* Geprüfte Betonung: eine Kurve je Phrase (js/accent.js App.sentencePitchHtml) */
+.ra-pitch { display: flex; flex-direction: column; align-items: center; gap: 2px; margin-top: -6px; }
+.ra-pitch.ra-hidden .sent-pitch { filter: blur(7px); user-select: none; }
+.sent-pitch { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 14px; }
+.sent-pitch .pitch-svg text { font-size: 13px; }
+.ra-pitch-ok { font-size: 12px; color: var(--matcha); }
+.ra-pitch-no { text-align: center; margin-top: -6px; }
 .ra-de { text-align: center; }
 .ra-tools { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
 .ra-tools .btn.active { background: var(--sora-soft, #dff3f1); }

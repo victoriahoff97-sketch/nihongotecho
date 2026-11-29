@@ -7,6 +7,12 @@
 (function (App) {
   App.NEWS = [
     {
+      id: '2026-11-29-betonung', date: '29. November',
+      items: [
+        { t: 'Betonung geprüft', d: 'Beim Nachsprechen (声) der Genki-Sätze aus Lektion 1–3 zeigt eine Linie, wo die Stimme hoch und tief ist. 17 falsch betonte Sätze sind neu aufgenommen.' },
+      ],
+    },
+    {
       id: '2026-11-29-smalltalk-frage', date: '29. November',
       items: [
         { t: 'Smalltalk-Frage beim Schreiben', d: 'Schreibst du eine Smalltalk-Antwort mit dem Stift, steht die Frage jetzt oben über dem Blatt. Mit „Deutsch“ klappst du die Übersetzung auf.' },

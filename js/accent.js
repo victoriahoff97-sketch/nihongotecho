@@ -71,6 +71,41 @@
     return +s;
   };
 
+  // ---------- Geprüfte Betonung ganzer Sätze (VOICEVOX-Genki-Sätze, js/sentence-pitch.js) ----------
+  // window.SENTENCE_PITCH: Datei-ID → "4.4 7.4" (je Phrase: Moren.More nach der die Stimme fällt; = Morenzahl: kein Abfall).
+  // → [{ morae:[…], hi:[true/false …] }] oder null (nicht geprüft / passt nicht)
+  App.sentencePitch = (jp) => {
+    const L = App.sentenceAudioLogic, map = window.SENTENCE_PITCH;
+    if (!L || !map || !window.SENTENCE_AUDIO) return null;
+    const spec = map[L.lookup(window.SENTENCE_AUDIO, jp)];
+    if (!spec) return null;
+    const morae = App.morae(L.kana(jp).replace(/[^ぁ-ゖァ-ヺー]/g, ''));
+    const out = [];
+    let at = 0;
+    for (const p of spec.split(' ')) {
+      const [n, a] = p.split('.').map(Number);
+      if (!(n > 0) || !(a >= 1 && a <= n)) return null;
+      out.push({ morae: morae.slice(at, at + n), hi: App.pitchPattern(n, a).slice(0, n) });
+      at += n;
+    }
+    return at === morae.length ? out : null;
+  };
+  // Eine Kurve je Phrase (umbricht zwischen Phrasen), dazu der Vermerk „geprüft“
+  App.sentencePitchHtml = (jp) => {
+    const ph = App.sentencePitch(jp);
+    if (!ph) return '';
+    const step = 24, x0 = 12, yH = 8, yL = 22;
+    const svgs = ph.map((p) => {
+      const pts = p.hi.map((h, i) => [x0 + i * step, h ? yH : yL]);
+      return `<svg class="pitch-svg" width="${x0 * 2 + (pts.length - 1) * step}" height="44" aria-hidden="true">`
+        + `<polyline points="${pts.map((q) => q.join(',')).join(' ')}"/>`
+        + pts.map((q) => `<circle cx="${q[0]}" cy="${q[1]}" r="3.5"/>`).join('')
+        + pts.map((q, i) => `<text x="${q[0]}" y="40">${App.esc(p.morae[i])}</text>`).join('')
+        + '</svg>';
+    }).join('');
+    return `<div class="sent-pitch" lang="ja" role="img" aria-label="Betonung des Satzes (geprüft)">${svgs}</div>`;
+  };
+
   // Kurve: ein Punkt je More, Linie dazwischen, hohler Punkt für die Partikel (が)
   App.accentHtml = (it) => {
     const a = App.accentOf(it);
