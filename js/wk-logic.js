@@ -253,6 +253,14 @@
     if (it._de !== 'own') return false;
     it.de = ''; delete it._de; return true;
   });
+  // Von Hand korrigiertes Deutsch für Wörter, deren englische WaniKani-Bedeutung falsch übersetzt wird
+  // (水星: „Mercury“ → Google „Quecksilber“). Geht vor Paket und Übersetzung, nur eigene Bedeutung und Bearbeitetes gehen vor.
+  K.FIX_DE = { '水星|すいせい': 'Merkur (Planet)' };
+  K.applyFix = (items) => items.filter((it) => wkVocab(it) && !it._edited && it._de !== 'own').filter((it) => {
+    const de = K.FIX_DE[App.vocabKey(it)];
+    if (!de || (it.de === de && it._de === 'fix')) return false;
+    it.de = de; it._de = 'fix'; return true;
+  });
   // Was zum Übersetzen geht: die ersten zwei englischen Bedeutungen
   K.enQuery = (it) => String(it.en || '').split(/;\s*/).filter(Boolean).slice(0, 2).join('; ');
 

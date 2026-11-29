@@ -7,6 +7,12 @@
 (function (App) {
   App.NEWS = [
     {
+      id: '2026-11-29-merkur', date: '29. November',
+      items: [
+        { t: '水星 heißt jetzt Merkur', d: 'Bei den WaniKani-Vokabeln stand für 水星 (すいせい) „Quecksilber“ – gemeint ist aber der Planet Merkur. Das wird beim nächsten WaniKani-Abgleich von selbst korrigiert.' },
+      ],
+    },
+    {
       id: '2026-11-29-forum-furi-korr', date: '29. November',
       items: [
         { t: 'Furigana im Forum korrigieren', d: 'Stimmt eine Lesung in einem Beitrag oder einer Antwort nicht, tippe darunter auf „Furigana korrigieren“. Deine Korrektur sehen alle in der Gruppe.' },

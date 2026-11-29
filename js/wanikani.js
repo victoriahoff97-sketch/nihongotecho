@@ -138,6 +138,7 @@
     await loadAlts(K.vMissing(wk.state, level, { hasKey: () => false, hasId }));
     const adds = K.vMissing(wk.state, level, { hasKey: (k) => keys.has(k), hasId, alts: altsOf });
     K.applyOwn(wk.state, adds);
+    K.applyFix(adds);
     packGerman(await App.exampleIndex(), adds);
     const now = Date.now();
     adds.forEach((it, i) => { it.created = it.updated = now + i; if (App.levelFor) it.level = App.levelFor(it); S.items.set(it.id, it); }); // + i: WaniKani-Reihenfolge bleibt die Lernreihenfolge
@@ -182,6 +183,7 @@
     const has = haveKeys(false);
     if (await dropVocab((items, ctx) => K.vDupes(items, (k) => has.has(k), altsOf, ctx))) App.emit('items');
     await put(K.applyOwn(wk.state, wkItems()));
+    await put(K.applyFix(wkItems()));
     await put(packGerman(idx, wkItems()));
     await put(wkItems().filter((it) => needsEx(it) && App.exampleLogic.fill(idx, it)));
     let batch = [];
