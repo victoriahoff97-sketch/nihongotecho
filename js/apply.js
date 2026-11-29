@@ -663,6 +663,8 @@
         onSelect: () => App.render(true),
         newDefaults: sheetDefaults(item),
         onLinked, onUnlinked: (id) => unlink(id, true), newPhrase: true,
+        // Smalltalk: die Frage bleibt beim Schreiben im Vollbild oben sichtbar
+        prompt: prompt ? { html: promptHtml(prompt), de: prompt.de || '', cls: App.furiClass() } : null,
       });
     } else {
       typedEd = App.typedArea(body, {

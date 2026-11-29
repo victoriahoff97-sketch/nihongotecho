@@ -7,6 +7,12 @@
 (function (App) {
   App.NEWS = [
     {
+      id: '2026-11-29-smalltalk-frage', date: '29. November',
+      items: [
+        { t: 'Smalltalk-Frage beim Schreiben', d: 'Schreibst du eine Smalltalk-Antwort mit dem Stift, steht die Frage jetzt oben über dem Blatt. Mit „Deutsch“ klappst du die Übersetzung auf.' },
+      ],
+    },
+    {
       id: '2026-11-28-karaoke-takt', date: '28. November',
       items: [
         { t: 'Karaoke-Ball im Takt', d: 'Bei den vertonten Genki-Sätzen sprang der Ball zu früh weiter. Jetzt misst die App, wann im Ton wirklich gesprochen wird – der Ball bleibt beim richtigen Wort.' },

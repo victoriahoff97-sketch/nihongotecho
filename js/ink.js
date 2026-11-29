@@ -232,6 +232,7 @@
 
   // ---------- Schreibfläche (eingebettet oder Vollbild) ----------
   // opts.typed: Buchaufgabe mit dem Antwortfeld (true) oder dem Schreibblatt (false) öffnen; ohne Angabe wie zuletzt
+  // opts.promptHtml (+ promptDe, promptCls): Smalltalk-Frage als feste Leiste unter der Stiftleiste, damit sie beim Schreiben sichtbar bleibt
   // opts: { embedded, extraTools: [{ id, label, menuLabel, icon, onClick }], extraInMenu (extraTools ins „⋯“-Menü statt in die Leiste), onFullscreen, onClose, onLinkWord, onUnlinkWord }
   // onLinkWord(r) → Eintrag: Treffer aus dem Nachschlagen-Fenster mit dem eingekreisten Wort verknüpfen (ohne: kein „Verknüpfen“)
   // onUnlinkWord(itemId): die letzte Markierung eines Wortes wurde auf diesem Blatt gelöst
@@ -311,6 +312,7 @@
         <button class="more-item" data-v="help">${icon('help')}<span>Hilfe</span></button>
         ${embedded || f.bookId ? '' : `<button class="more-item danger" data-v="delete">${icon('trash')}<span>${kind === 'notebook' ? 'Blatt' : 'Datei'} löschen</span></button>`}
       </div></div>
+      ${opts.promptHtml ? `<div class="viewer-prompt ${esc(opts.promptCls || '')}" title="${esc(opts.promptDe || '')}"><span class="vp-lbl">Frage</span><span class="vp-jp" lang="ja">${opts.promptHtml}</span>${opts.promptDe ? `<details class="vp-de"><summary>Deutsch</summary><span>${esc(opts.promptDe)}</span></details>` : ''}</div>` : ''}
       <div class="viewer-scroll">${embedded ? '' : `<div class="viewer-name" data-title>${esc(f.name)}</div>`}<div class="viewer-pages"></div></div>`;
     root.style.setProperty('--sec', 'var(--budo)'); // Datei-Betrachter gehört zur Bibliothek
     if (!embedded) document.body.style.overflow = 'hidden';

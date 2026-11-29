@@ -981,6 +981,13 @@ a.ref[href^="#/ausdruecke/"] { --sec: var(--matcha); --sec-soft: var(--matcha-so
 .viewer-bar {display: flex; align-items: center; gap: 4px; padding: 8px 12px; background: var(--card); border-bottom: 1px solid var(--line); flex-wrap: wrap; box-shadow: var(--shadow); z-index: 2; }
 .viewer-bar { position: relative; }
 .viewer-bar .grp-end { margin-left: auto; }
+/* Smalltalk-Frage beim Schreiben: feste, schmale Leiste unter der Stiftleiste (scrollt nicht mit) */
+.viewer-prompt { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; padding: 6px 16px; background: var(--paper-2); border-bottom: 1px solid var(--line); border-left: 4px solid var(--yamabuki, var(--sec)); z-index: 1; }
+.viewer-prompt .vp-lbl { font-size: 11px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+.viewer-prompt .vp-jp { font-family: var(--font-jp); font-size: 19px; line-height: 1.7; color: var(--ink); flex: 1 1 auto; min-width: 0; }
+.viewer-prompt .vp-de { font-size: 13px; color: var(--muted); }
+.viewer-prompt .vp-de summary { cursor: pointer; font-weight: 700; }
+.viewer-prompt .vp-de[open] summary { display: inline; margin-right: 6px; }
 /* „Mehr“-Menü der Leiste: selten Gebrauchtes (Zoom, Nur Stift, Tauschen, Drucken) und der Name des Blatts */
 .more-pop { position: absolute; z-index: 5; right: 8px; top: 100%; margin-top: 6px; width: 270px; max-width: calc(100% - 16px); padding: 6px; display: flex; flex-direction: column; }
 .more-pop[hidden], .more-item[hidden] { display: none; }

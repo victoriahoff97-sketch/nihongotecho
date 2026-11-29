@@ -104,14 +104,15 @@
   };
 
   // ---------- Handschrift ----------
-  // opts: { sheets, activeId, page (Seite ab 1, auf der das Blatt aufgeht), sheetMeta(paper, n), multiSheet, onSelect(fileId), newDefaults (Objekt oder (type) => Objekt), onLinked, onUnlinked, newPhrase }
+  // opts: { sheets, activeId, page (Seite ab 1, auf der das Blatt aufgeht), sheetMeta(paper, n), multiSheet, onSelect(fileId), newDefaults (Objekt oder (type) => Objekt), onLinked, onUnlinked, newPhrase, prompt }
+  // prompt: { html, de, cls } – Smalltalk-Frage, die im Vollbild oben stehen bleibt
   // newPhrase: zusätzlich „＋ Ausdruck“ in der Stiftleiste (nur wo onLinked Ausdrücke verknüpft, z. B. Unterricht)
   // onUnlinked(itemId): die letzte Markierung eines Wortes wurde auf dem Blatt gelöst
   // Liefert { dropLinks(itemId) }: Markierungen eines Wortes vom Blatt nehmen (Verknüpfung wurde woanders entfernt)
   // Erste Ansicht = Blätter-Übersicht: große Vorschau je Blatt (Seite 1 mit Schrift), darunter „Blatt n · x S.“ und Hochkant/Quer.
   // Antippen öffnet das Blatt im Vollbild – geschrieben wird dort (die eingebettete Stiftleiste war zu voll).
   // page + activeId (aus dem Kurs-Notizbuch): dieses Blatt gleich auf dieser Seite im Vollbild öffnen
-  App.inkArea = (host, { sheets = [], activeId, page, sheetMeta, multiSheet = true, onSelect, newDefaults = {}, onLinked, onUnlinked, newPhrase = false } = {}) => {
+  App.inkArea = (host, { sheets = [], activeId, page, sheetMeta, multiSheet = true, onSelect, newDefaults = {}, onLinked, onUnlinked, newPhrase = false, prompt = null } = {}) => {
     const defaultsFor = (type) => (typeof newDefaults === 'function' ? newDefaults(type) : newDefaults);
     const linkWord = App.wordLinker(defaultsFor, onLinked);
     const UL = App.uLogic;
@@ -120,6 +121,7 @@
     // Vollbild mit denselben Werkzeugen wie früher aus der eingebetteten Fläche: „+ Vokabel …“ im „⋯“-Menü, Erkennen → verknüpfen
     const open = (id, pg) => App.ink.open(id, {
       extraTools, extraInMenu: true, onLinkWord: linkWord, onUnlinkWord: onUnlinked, ...(pg > 1 ? { page: pg } : {}),
+      ...(prompt ? { promptHtml: prompt.html, promptDe: prompt.de, promptCls: prompt.cls } : {}),
       afterClose: () => (onSelect ? onSelect(id) : App.render(true)),
     });
     if (!sheets.length) {
