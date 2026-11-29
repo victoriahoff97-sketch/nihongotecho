@@ -63,6 +63,24 @@
   // Der gemeinsame Lernweg (ungeprüft → Lernschlange → kann ich) gilt für Vokabeln (beide Richtungen) und Ausdrücke:
   // alles, was dort „lernen“ sagt, setzt queued – Einstufen, eigene Einträge, jede Bewertung. Kanji laufen wie bisher über die Lernschlange.
   W.direct = (type) => type === 'vocab' || type === 'phrase';
+  // Von Hand auf „Lernschlange“ gesetzt (Eintragsseite, Markierung in der Stunde, eigenes neues Kanji …): steckt gleich drin, heute fällig.
+  // Bei Kanji gilt das fürs Lesen; Schreiben kommt weiter erst, wenn das Kanji lesbar ist.
+  W.queueOnLearn = (type, id) => W.direct(type) || (type === 'kanji' && !W.isId(id));
+  // Einmalig: Kanji, die schon auf „Lernschlange“ standen, aber noch auf „neue lernen“ warteten, kommen hinein –
+  // höchstens perDay pro Tag ab heute. WaniKani-Kanji nicht (Lesen lernt man dort).
+  W.kanjiQueuePlan = (items, srs, now, perDay) => {
+    const start = new Date(now); start.setHours(0, 0, 0, 0);
+    const per = Math.max(1, +perDay || 15);
+    const out = [];
+    items.forEach((it) => {
+      if (it.type !== 'kanji' || it._wk) return;
+      const s = srs.get(it.id);
+      if (!s || s.check !== 'learn' || W.inQueue(s) || W.isKnown(s)) return;
+      const n = out.length;
+      out.push(Object.assign({}, s, { queued: 1, due: n < per ? now : start.getTime() + Math.floor(n / per) * 864e5 }));
+    });
+    return out;
+  };
   // Lese-Runde (Japanisch → Deutsch): fällig ist, was in der Lernschlange steckt und noch nicht „Kann ich“ ist.
   // In der Lernschlange: schon einmal gewusst – oder auf „Lernen“ gesetzt (queued): gleich fällig, ohne „neue lernen“.
   // Lesbar (W.unlocked) wird es dadurch nicht – das bleibt an „schon gewusst“ gebunden.

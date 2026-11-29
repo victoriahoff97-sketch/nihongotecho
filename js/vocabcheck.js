@@ -73,7 +73,7 @@
       s = { id, check: 'known', ivl, ease: 2.6, reps: 3, lapses: 0, due: now + ivl * DAY, last: now, checked: now };
     } else {
       const it = itemOf(id);
-      s = Object.assign({ id, check: 'learn', ivl: 0, ease: 2.5, reps: 0, lapses: 0, due: now, last: 0, checked: now }, it && W.direct(it.type) ? { queued: 1 } : null, extra);
+      s = Object.assign({ id, check: 'learn', ivl: 0, ease: 2.5, reps: 0, lapses: 0, due: now, last: 0, checked: now }, it && W.queueOnLearn(it.type, id) ? { queued: 1 } : null, extra);
     }
     S.srs.set(id, s);
     await App.db.put('srs', s);
@@ -109,6 +109,16 @@
     plan.forEach((s) => S.srs.set(s.id, s));
     if (plan.length) await App.db.putMany('srs', plan);
     await App.saveSettings({ lernweg: 1 });
+    return plan.length;
+  };
+  // Einmalig: Kanji, die auf „Lernschlange“ standen, aber noch auf „neue lernen“ warteten, kommen wirklich hinein (write-logic.js: kanjiQueuePlan)
+  App.kanjiQueueMigrate = async () => {
+    if (S.settings.kanjiQueue === 1) return 0;
+    const plan = W.kanjiQueuePlan(Array.from(S.items.values()), S.srs, Date.now(), +S.settings.newPerDay || 15);
+    plan.forEach((s) => S.srs.set(s.id, s));
+    if (plan.length) await App.db.putMany('srs', plan);
+    await App.saveSettings({ kanjiQueue: 1 });
+    if (plan.length && App.backup && App.backup.noteChange) App.backup.noteChange();
     return plan.length;
   };
   // Einmalig: Lese-Karten von WaniKani-Kanji wieder heraus – sie kamen versehentlich über „neue lernen“ dazu (Lesen lernt man bei WaniKani).

@@ -141,7 +141,7 @@
             <div class="row" style="margin-top:6px">${App.levelBadge(it)}${App.srcBadge(it)}<span class="badge">${esc(it.strokes || '?')} Striche</span></div></div>
             <div class="row">${`<button class="icon-btn ${it.star ? 'active' : ''}" data-star="${it.id}">${icon(it.star ? 'starFill' : 'star')}</button><button class="btn btn-sm" data-edit="${it.id}">${icon('edit')} Bearbeiten</button>`}</div></div>
           <div class="stack" style="gap:8px">
-            <div class="row" style="align-items:center"><span class="small muted" style="min-width:70px">Lesen</span><div class="seg" data-vst>${App.statusChoices(it).map(([k, s]) => `<button class="${App.vocabStatus(it.id) === k ? 'on' : ''}" data-v="${k}" style="color:${s.color}">${s.dot} ${s.label}</button>`).join('')}</div>${it._wk ? '<span class="small muted">lernst du bei WaniKani – hier nur Schreiben</span>' : ''}</div>
+            <div class="row" style="align-items:center"><span class="small muted" style="min-width:70px">Lesen</span><div class="seg" data-vst>${App.statusChoices(it).map(([k, s]) => `<button class="${App.vocabStatus(it.id) === k ? 'on' : ''}" data-v="${k}" style="color:${s.color}">${s.dot} ${s.label}</button>`).join('')}</div>${it._wk ? '<span class="small muted">lernst du bei WaniKani – hier nur Schreiben</span>' : '<span class="small muted" data-rnote></span>'}</div>
             <div class="row" style="align-items:center"><span class="small muted" style="min-width:70px">Schreiben</span><span data-wst></span></div>
             ${App.marksChips(it)}</div>
           <div class="readings">
@@ -171,11 +171,18 @@
       if (rs) rs.onclick = async () => { const snap = App.srsSnap([App.writeLogic.id(it.id)]); await App.resetWrite(it.id); wst(); App.undoToast('Schreib-Stand zurückgesetzt', snap, () => App.render(true)); };
     };
     wst();
+    // Lesen: wann das Kanji wieder drankommt (wie bei Vokabeln)
+    const rnote = () => {
+      const el = view.querySelector('[data-rnote]'); if (!el) return;
+      const s = S.srs.get(it.id);
+      el.textContent = App.writeLogic.inQueue(s) ? App.srsNote(s) : App.vocabStatus(it.id) === 'learn' ? 'kommt mit „neue lernen“ in die Lernschlange' : '';
+    };
+    rnote();
     view.querySelector('[data-vst]').onclick = async (e) => {
       const b = e.target.closest('[data-v]'); if (!b) return;
       const snap = App.srsSnap([it.id]);
       await App.setCheck(it.id, b.dataset.v);
-      wst();
+      wst(); rnote();
       view.querySelectorAll('[data-vst] [data-v]').forEach((x) => x.classList.toggle('on', x === b));
       App.undoToast('Lernstand: ' + App.STATUS[b.dataset.v].label, snap, () => App.render(true));
     };
@@ -579,7 +586,7 @@
         ${row('sec-vocab', 'Vokabeln lesen', 'Der Weg oben, Japanisch → Deutsch.')}
         ${row('sec-vocab', 'Vokabeln Deutsch → Japanisch', 'Derselbe Weg noch einmal. Er beginnt, sobald du das Wort lesen kannst. Erst wenn beide Richtungen sitzen, zählt die Vokabel als „kann ich“.')}
         ${row('sec-phrase', 'Ausdrücke', 'Genau wie Vokabeln: beide Richtungen. Deutsch → Japanisch beginnt, sobald du den Ausdruck lesen kannst.')}
-        ${row('sec-kanji', 'Kanji', 'Eigener Weg: Sie warten in der Lernschlange auf „neue lernen“. Schreiben kommt dazu, sobald du ein Kanji lesen kannst – der erste Schreibversuch ist die Einstufung.')}
+        ${row('sec-kanji', 'Kanji', 'Ungeprüfte holst du mit Einstufen oder „neue lernen“; setzt du ein Kanji selbst auf „Lernschlange“, ist es gleich heute dran. Schreiben kommt dazu, sobald du ein Kanji lesen kannst – der erste Schreibversuch ist die Einstufung.')}
         ${row('sec-grammar', 'Grammatik', 'Wird nicht abgefragt. Den Haken „Kann ich“ setzt du selbst auf der Seite des Grammatikpunkts; er zählt für Genki und JLPT.')}</div></div>
       <div class="card"><h3>Frei üben</h3><p class="small" style="margin:0">Geht jederzeit und ändert nichts an Lernstand und Terminen: „Meine Lernschlange üben“ nimmt alles, was du gerade lernst, auch wenn heute nichts fällig ist. „Frei üben“ bei den <a href="#/ueben/karten">Karteikarten</a> geht eine beliebige Auswahl durch – auch Grammatik.</p></div></div>`;
   });

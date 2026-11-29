@@ -7,6 +7,12 @@
 (function (App) {
   App.NEWS = [
     {
+      id: '2026-11-29-kanji-schlange', date: '29. November',
+      items: [
+        { t: 'Kanji gleich in die Lernschlange', d: 'Setzt du ein Kanji selbst auf „Lernschlange“ (Kanji-Seite oder Markieren in der Stunde), ist es gleich heute dran. Die Kanji-Seite zeigt jetzt, wann es wieder kommt.' },
+      ],
+    },
+    {
       id: '2026-11-29-merkur', date: '29. November',
       items: [
         { t: '水星 heißt jetzt Merkur', d: 'Bei den WaniKani-Vokabeln stand für 水星 (すいせい) „Quecksilber“ – gemeint ist aber der Planet Merkur. Das wird beim nächsten WaniKani-Abgleich von selbst korrigiert.' },
