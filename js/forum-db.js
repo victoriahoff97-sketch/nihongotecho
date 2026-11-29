@@ -195,6 +195,9 @@
   // Archiv: die Sätze eines früheren Tages einmal lesen (kein Listener)
   D.getDaily = async (code, date) => (await dailyCol(code, date).get()).docs.map(dailyItem);
   // Lesung von Hand korrigiert (jedes Mitglied, für alle sichtbar); null = wieder automatisch
+  // Furigana eines Beitrags/einer Antwort von Hand korrigiert (jedes Mitglied) – null = wieder automatisch
+  D.setPostFuri = (code, id, furi) => posts(code).doc(id).update({ furi: furi || null });
+  D.setReplyFuri = (code, postId, rid, furi) => replies(code, postId).doc(rid).update({ furi: furi || null });
   D.setDailyFuri = (code, date, uid, furi) => dailyCol(code, date).doc(uid).update({ furi: furi || null });
   D.likeDaily = (code, date, uid, on) => dailyCol(code, date).doc(uid).update({ likes: likeOp(on) });
   // Serie { n, hold, days } am eigenen Mitglied-Eintrag

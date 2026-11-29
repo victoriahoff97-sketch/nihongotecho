@@ -9,6 +9,7 @@
   // 32 gut lesbare Zeichen: ohne 0/o und 1/i
   F.ALPHABET = '23456789abcdefghjklmnpqrstuvwxyz';
   F.MAX_TEXT = 4000;
+  F.MAX_FURI = 16000; // von Hand korrigierte Lesung eines Beitrags/einer Antwort (Notation, länger als der Text)
   F.MAX_NAME = 30;
   F.MAX_IMAGE = 450000;
   // bis zu 4 Bilder pro Beitrag bzw. Antwort, jedes in einem eigenen Dokument (bei Antworten steht das erste in der Antwort selbst)
@@ -190,6 +191,7 @@
     createdAt: num(d.createdAt), editedAt: num(d.editedAt), lastActivityAt: num(d.lastActivityAt),
     lastActivityUid: str(d.lastActivityUid, 128), refs: F.cleanRefs(d.refs),
     likes: uids(d.likes, F.MAX_LIKES), mentions: uids(d.mentions, F.MAX_MENTIONS), lastMentions: uids(d.lastMentions, F.MAX_MENTIONS),
+    furi: str(d.furi, F.MAX_FURI) || null,
   });
   F.cleanImage = (v) => (typeof v === 'string' && v.startsWith(JPEG) && v.length <= F.MAX_IMAGE ? v : null);
   F.cleanReply = (d) => ({
@@ -199,6 +201,7 @@
     moreImages: Math.max(0, Math.min(F.MAX_IMAGES - 1, Math.floor(num(d.moreImages) || 0))),
     createdAt: num(d.createdAt), editedAt: num(d.editedAt), refs: F.cleanRefs(d.refs),
     likes: uids(d.likes, F.MAX_LIKES), mentions: uids(d.mentions, F.MAX_MENTIONS),
+    furi: str(d.furi, F.MAX_FURI) || null,
   });
   // „@ dich“ in der Liste: im Beitrag selbst erwähnt, oder in der letzten, noch ungelesenen Antwort
   F.mentionsMe = (post, seen, myUid) => hasMe(myUid) && (post.mentions.some((u) => isMe(u, myUid))

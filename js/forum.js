@@ -638,28 +638,47 @@
   // Furigana in Beiträgen und Antworten wie beim Satz des Tages: Lesung aus eigenen Vokabeln + Offline-Wörterbuch
   // (App.sentenceReading), auf jedem Gerät selbst berechnet und gemerkt. Bis sie da ist, steht der Text ohne; dann ruft
   // sie redraw. Wörter ohne bekannte Lesung bleiben ohne Furigana.
-  const furiSegs = new Map(); // Klartext → [{ t, r }] · '' = nichts gefunden · null = wird berechnet
+  // Von Hand korrigiert (Feld furi am Beitrag/an der Antwort, Notation 食[た]べる zum Klartext): gilt für alle,
+  // solange sie zum Text passt – nach dem Bearbeiten des Texts wieder automatisch.
+  const furiNotes = new Map(); // Klartext → Notation · '' = nichts gefunden · null = wird berechnet
   const furiWait = new Map(); // Klartext → Set(redraw)
+  const fixedFits = (fixed, text) => !!App.dailyLogic && App.dailyLogic.furiFits(fixed, F.plainText(text), F.MAX_FURI);
   const furiOf = (text, redraw) => {
     const plain = F.plainText(text);
     if (!App.jp.hasKanji(plain) || !App.sentenceReading || !App.dailyLogic) return null;
-    const v = furiSegs.get(plain);
-    if (v) return F.rubyMap(text, v);
+    const v = furiNotes.get(plain);
+    if (v) return F.rubyMap(text, App.dailyLogic.furiSegments(v));
     if (redraw) { if (!furiWait.has(plain)) furiWait.set(plain, new Set()); furiWait.get(plain).add(redraw); }
     if (v === undefined) {
-      furiSegs.set(plain, null);
+      furiNotes.set(plain, null);
       const Y = App.dailyLogic;
       Promise.resolve().then(() => App.sentenceReading(plain)).then((r) => {
-        furiSegs.set(plain, r && Y.furiFits(r.furi, plain) && r.furi !== plain ? Y.furiSegments(r.furi) : '');
-      }, (e) => { console.error(e); furiSegs.set(plain, ''); }).then(() => {
+        furiNotes.set(plain, r && Y.furiFits(r.furi, plain, F.MAX_FURI) && r.furi !== plain ? r.furi : '');
+      }, (e) => { console.error(e); furiNotes.set(plain, ''); }).then(() => {
         const fns = furiWait.get(plain);
         furiWait.delete(plain);
-        if (furiSegs.get(plain)) (fns || []).forEach((fn) => fn());
+        if (furiNotes.get(plain)) (fns || []).forEach((fn) => fn());
       });
     }
     return null;
   };
-  const textHtml = (text, redraw) => F.linkify(text, atNames(), redraw ? furiOf(text, redraw) : null);
+  const textHtml = (text, redraw, fixed) => F.linkify(text, atNames(),
+    fixedFits(fixed, text) ? F.rubyMap(text, App.dailyLogic.furiSegments(fixed)) : redraw ? furiOf(text, redraw) : null);
+  // Korrektur wie beim Satz des Tages: über jedem Kanji-Stück ein Feld mit der jetzigen Lesung, leer = ohne Furigana
+  const furiEditorHtml = (x, key) => {
+    const plain = F.plainText(x.text);
+    const note = fixedFits(x.furi, x.text) ? x.furi : (furiNotes.get(plain) || plain);
+    const txt = (t) => t.split('\n').map((p) => (p ? `<span class="fd-furied-txt">${esc(p)}</span>` : '')).join('<span class="fd-furied-br"></span>');
+    return `<div class="fd-furied" data-ffuried="${esc(key)}"><div class="fd-furied-row" lang="ja">${App.dailyLogic.furiSegments(note).map((s, i) => (s.edit
+      ? `<label class="fd-furied-seg"><input class="input" data-fseg="${i}" value="${esc(s.r)}" size="${Math.max(2, s.r.length + 1)}" lang="ja" autocomplete="off" aria-label="Lesung von ${esc(s.t)}"><span>${esc(s.t)}</span></label>`
+      : txt(s.t))).join('')}</div>
+      <p class="muted small">Lesung in Hiragana über das Kanji schreiben. Leer lassen = keine Furigana. Alle in der Gruppe sehen deine Korrektur.</p>
+      <div class="fd-under"><span class="forum-err" hidden></span><span class="grow"></span>${fixedFits(x.furi, x.text) ? '<button type="button" class="btn btn-sm btn-ghost" data-ffuriauto>Wieder automatisch</button>' : ''}<button type="button" class="btn btn-sm" data-ffuricancel>Abbrechen</button><button type="button" class="btn btn-sm btn-primary" data-ffurisave>Speichern</button></div></div>`;
+  };
+  // Text eines Beitrags/einer Antwort samt leisem „Furigana korrigieren“ – oder das Korrekturfeld, wenn es offen ist
+  const textBlock = (x, key, redraw, furiEd) => (furiEd === key ? furiEditorHtml(x, key)
+    : `<div class="forum-text">${textHtml(x.text, redraw, x.furi)}</div>`
+      + (App.dailyLogic && App.jp.hasKanji(F.plainText(x.text)) ? `<button type="button" class="fd-furilink is-quiet" data-ffuri="${esc(key)}">Furigana korrigieren</button>` : ''));
   const avatarOf = (x, ms = members) => avatarHtml(F.parseAvatar(ms[x.uid] && ms[x.uid].avatar), x.name);
   // Forum-Flamme (Satz des Tages) ab dem ersten Tag – leise, ohne Meldung, wenn sie ausgeht
   const flameOf = (uid, ms = members) => {
@@ -1042,8 +1061,9 @@
     let editing = null; // null · 'post' · Antwort-id
     let replies = [];
     // Furigana fertig berechnet: neu zeichnen, solange der Beitrag offen ist und nichts bearbeitet wird
-    const furiHead = () => { if (head.isConnected && !editing) { drawHead(); App.hydrateIcons(head); } };
-    const furiReplies = () => { if (repEl.isConnected && !editing) { drawReplies(); App.hydrateIcons(repEl); } };
+    let furiEd = null; // offenes Furigana-Korrekturfeld: 'post' oder Antwort-id
+    const furiHead = () => { if (head.isConnected && !editing && furiEd !== 'post') { drawHead(); App.hydrateIcons(head); } };
+    const furiReplies = () => { if (repEl.isConnected && !editing && (!furiEd || furiEd === 'post')) { drawReplies(); App.hydrateIcons(repEl); } };
     const me = () => D.uid();
     const own = (x) => x.uid === me();
     // Herz: Zahl daneben, Namen beim Darüberfahren
@@ -1086,14 +1106,14 @@
       const done = `${p.done ? `<span class="badge">Besprochen · von ${esc(p.doneBy)}${p.doneAt ? ', ' + dayMonth(p.doneAt) : ''}</span>` : ''}
             ${F.canSetDone(p, me(), adminUid) ? `<button class="btn btn-sm" data-done>${p.done ? 'Wieder öffnen' : `${icon('check')} Als besprochen markieren`}</button>` : ''}`;
       head.innerHTML = `<div class="forum-post-top">${dateCol(p.createdAt)}<div class="forum-item-head"><span class="forum-kind k-${esc(p.kind)}">${KIND[p.kind] || ''}</span> ${meta(p)}</div></div>
-        ${withKanji(`<div class="forum-text">${textHtml(p.text, furiHead)}</div>${p.hasImage ? imgsHtml(pics[id] || [], !(id in pics)) : ''}${refsHtml(p.refs, 'post', own(p))}
+        ${withKanji(`${textBlock(p, 'post', furiHead, furiEd)}${p.hasImage ? imgsHtml(pics[id] || [], !(id in pics)) : ''}${refsHtml(p.refs, 'post', own(p))}
           <div class="forum-row forum-acts">${likeBtn(p, 'post')}${done}<span class="grow"></span>${tools(p, 'post')}</div>`, p.refs, 'post')}`;
     };
     const drawReplies = () => {
       replies.forEach(loadMore);
       repEl.innerHTML = replies.map((x) => (editing === x.id ? `<div class="forum-reply" data-rid="${esc(x.id)}" data-editing></div>`
         : `<div class="forum-reply ${isFreshReply(x) ? 'is-new' : ''}" data-rid="${esc(x.id)}"><div class="forum-item-head">${meta(x)}</div>
-          ${withKanji(`<div class="forum-text">${textHtml(x.text, furiReplies)}</div>${imgsHtml(replyImages(x), replyLoading(x))}${refsHtml(x.refs, x.id, own(x))}
+          ${withKanji(`${textBlock(x, x.id, furiReplies, furiEd)}${imgsHtml(replyImages(x), replyLoading(x))}${refsHtml(x.refs, x.id, own(x))}
           <div class="forum-row forum-acts">${likeBtn(x, x.id)}<span class="grow"></span>${tools(x, x.id)}</div>`, x.refs, x.id)}</div>`)).join('');
       const slot = repEl.querySelector('[data-editing]');
       if (slot) {
@@ -1136,6 +1156,47 @@
         const refs = F.cleanRefs(x.refs);
         refs[Number(i)].vocab.examples = [{ jp: pickd.jp, de: pickd.de || '' }];
         try { if (o === 'post') await D.setPostRefs(st.code, id, refs); else await D.setReplyRefs(st.code, id, o, refs); } catch (y) { App.toast(OFFLINE); }
+        return;
+      }
+      // Furigana korrigieren: Feld auf/zu, speichern oder wieder automatisch – für alle in der Gruppe
+      const redrawOf = (key) => { if (key === 'post') { drawHead(); App.hydrateIcons(head); } else { drawReplies(); App.hydrateIcons(repEl); } };
+      const ff = e.target.closest('[data-ffuri]');
+      if (ff) {
+        const before = furiEd;
+        furiEd = furiEd === ff.dataset.ffuri ? null : ff.dataset.ffuri;
+        if (before && before !== furiEd) redrawOf(before);
+        if (furiEd) redrawOf(furiEd);
+        const inp = r.querySelector('[data-ffuried] input'); if (inp) inp.focus();
+        return;
+      }
+      if (e.target.closest('[data-ffuricancel]')) { const key = furiEd; furiEd = null; if (key) redrawOf(key); return; }
+      const fsave = e.target.closest('[data-ffurisave], [data-ffuriauto]');
+      if (fsave) {
+        const box = fsave.closest('[data-ffuried]');
+        const key = box.dataset.ffuried;
+        const x = key === 'post' ? posts.find((y) => y.id === id) : replies.find((y) => y.id === key);
+        if (!x) return;
+        const Y = App.dailyLogic;
+        const plain = F.plainText(x.text);
+        let note = null;
+        if (fsave.matches('[data-ffurisave]')) {
+          const segs = Y.furiSegments(fixedFits(x.furi, x.text) ? x.furi : (furiNotes.get(plain) || plain));
+          box.querySelectorAll('[data-fseg]').forEach((inp) => { segs[Number(inp.dataset.fseg)].r = App.jp.toHira(inp.value.trim()); });
+          note = Y.furiBuild(segs);
+          // alles leer: als Korrektur „ohne Furigana“ merken (der Klartext selbst passt als Notation)
+          if (!Y.furiFits(note, plain, F.MAX_FURI)) return;
+        }
+        fsave.disabled = true;
+        try {
+          if (key === 'post') await D.setPostFuri(st.code, id, note); else await D.setReplyFuri(st.code, id, key, note);
+          x.furi = note; furiEd = null; redrawOf(key);
+          App.toast(note ? 'Lesung gespeichert – alle sehen sie jetzt so.' : 'Lesung wieder automatisch.');
+        } catch (y) {
+          fsave.disabled = false;
+          const err = box.querySelector('.forum-err');
+          err.hidden = false;
+          err.textContent = y && y.code === 'permission-denied' ? 'Das Korrigieren geht erst, wenn die Forum-Regeln aktualisiert sind.' : OFFLINE;
+        }
         return;
       }
       const lk = e.target.closest('[data-like]');

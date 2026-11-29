@@ -175,7 +175,7 @@
     return reAllK.test(x.t) ? `${x.t}[${r}]` : `{${x.t}}[${r}]`;
   }).join('');
   // Gilt die gespeicherte Notation noch für diesen Satz? (nach dem Bearbeiten nicht mehr)
-  Y.furiFits = (note, text) => typeof note === 'string' && !!note && note.length <= 400
+  Y.furiFits = (note, text, max = 400) => typeof note === 'string' && !!note && note.length <= max
     && Y.furiSegments(note).map((x) => x.t).join('') === String(text || '');
   // Satz bearbeitet: von Hand gesetzte Lesungen (oldNote zum alten Text) auf den neuen Text übertragen – überall, wo
   // dasselbe Kanji-Stück wieder vorkommt; der Rest kommt aus der automatischen Lesung (autoNote, falls sie passt).

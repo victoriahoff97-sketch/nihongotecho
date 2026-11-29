@@ -7,6 +7,12 @@
 (function (App) {
   App.NEWS = [
     {
+      id: '2026-11-29-forum-furi-korr', date: '29. November',
+      items: [
+        { t: 'Furigana im Forum korrigieren', d: 'Stimmt eine Lesung in einem Beitrag oder einer Antwort nicht, tippe darunter auf „Furigana korrigieren“. Deine Korrektur sehen alle in der Gruppe.' },
+      ],
+    },
+    {
       id: '2026-11-29-forum-furigana', date: '29. November',
       items: [
         { t: 'Furigana im Forum', d: 'Beiträge und Antworten in der Gruppe zeigen jetzt die Lesung über den Kanji – wie schon beim Satz des Tages. Ein Wort ohne bekannte Lesung bleibt ohne.' },
