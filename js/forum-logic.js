@@ -328,37 +328,71 @@
     }
   };
   // Erwähnungen (@Name der Mitglieder in names) bekommen eine Markierung – nur im Text, nie in Links
-  const textPart = (s, names) => {
+  // Furigana: fu = { at: Map(Stelle im Klartext → { t, r }) } aus F.rubyMap; off = Stelle von x im Klartext (ohne Marker-Klammern)
+  const rubyEsc = (x, off, fu) => {
+    if (!fu) return esc(x);
+    let out = '';
+    for (let i = 0; i < x.length;) {
+      const g = fu.at.get(off + i);
+      if (g && x.startsWith(g.t, i)) { out += `<ruby>${esc(g.t)}<rt>${esc(g.r)}</rt></ruby>`; i += g.t.length; }
+      else { out += esc(x[i]); i += 1; }
+    }
+    return out;
+  };
+  const textPart = (s, names, off = 0, fu = null) => {
     const hits = [];
     for (const n of names) for (const i of atHits(s, n)) if (!hits.some((h) => i < h.end && h.i < i + n.length + 1)) hits.push({ i, end: i + n.length + 1 });
     hits.sort((a, b) => a.i - b.i);
-    const br = (x) => esc(x).replace(/\r?\n/g, '<br>');
+    const br = (x, o) => rubyEsc(x, o, fu).replace(/\r?\n/g, '<br>');
     let out = '', pos = 0;
-    for (const h of hits) { out += br(s.slice(pos, h.i)) + `<span class="forum-at">${esc(s.slice(h.i, h.end))}</span>`; pos = h.end; }
-    return out + br(s.slice(pos));
+    for (const h of hits) { out += br(s.slice(pos, h.i), off + pos) + `<span class="forum-at">${esc(s.slice(h.i, h.end))}</span>`; pos = h.end; }
+    return out + br(s.slice(pos), off + pos);
   };
-  const linkPart = (s, ns) => {
+  const linkPart = (s, ns, off = 0, fu = null) => {
     let out = '';
     let pos = 0;
     for (const m of s.matchAll(URL_RE)) {
       const url = trimUrl(m[0]);
-      out += textPart(s.slice(pos, m.index), ns);
+      out += textPart(s.slice(pos, m.index), ns, off + pos, fu);
       out += `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(url)}</a>`;
       pos = m.index + url.length;
     }
-    return out + textPart(s.slice(pos), ns);
+    return out + textPart(s.slice(pos), ns, off + pos, fu);
   };
-  const markHtml = (m) => {
-    const mk = `<span class="forum-mk${m.c ? ' mk-' + m.c : ''}">${esc(m.text)}</span>`;
+  const markHtml = (m, off = 0, fu = null) => {
+    const mk = `<span class="forum-mk${m.c ? ' mk-' + m.c : ''}">${rubyEsc(m.text, off, fu)}</span>`;
     return m.label ? `<span class="forum-tag"><span class="forum-tag-lab">${esc(m.label)}</span>${mk}</span>` : mk;
   };
-  F.linkify = (text, names = []) => {
+  // segs: Lesung zum Klartext (F.plainText) als [{ t, r }] – nur Stücke mit Kanji und Lesung bekommen Furigana.
+  // Passt sie nicht (mehr) zum Text, kommt null zurück und der Text steht ohne Furigana.
+  const reKanjiF = /[㐀-鿿豈-﫿々〆ヵヶ]/;
+  F.rubyMap = (text, segs) => {
+    if (!Array.isArray(segs) || !segs.length) return null;
+    const plain = F.plainText(text);
+    const at = new Map();
+    let pos = 0;
+    for (const g of segs) {
+      const t = String((g && g.t) || '');
+      if (plain.slice(pos, pos + t.length) !== t) return null;
+      if (g.r && reKanjiF.test(t) && !t.includes('\n')) at.set(pos, { t, r: String(g.r) });
+      pos += t.length;
+    }
+    return pos === plain.length && at.size ? { at } : null;
+  };
+  // furi = Ergebnis von F.rubyMap (oder null): Furigana über den Kanji, auch in Textmarkern; Links und @-Namen ohne
+  F.linkify = (text, names = [], furi = null) => {
     const s = String(text ?? '');
     const ns = names.filter((n) => typeof n === 'string' && n.trim()).sort((a, b) => b.length - a.length);
     let out = '';
-    let pos = 0;
-    for (const m of F.parseMarks(s)) { out += linkPart(s.slice(pos, m.i), ns) + markHtml(m); pos = m.end; }
-    return out + linkPart(s.slice(pos), ns);
+    let pos = 0, off = 0;
+    for (const m of F.parseMarks(s)) {
+      out += linkPart(s.slice(pos, m.i), ns, off, furi);
+      off += m.i - pos;
+      out += markHtml(m, off, furi);
+      off += m.text.length;
+      pos = m.end;
+    }
+    return out + linkPart(s.slice(pos), ns, off, furi);
   };
 
   // ---------- Textmarker und Labels ----------

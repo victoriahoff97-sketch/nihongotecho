@@ -7,6 +7,12 @@
 (function (App) {
   App.NEWS = [
     {
+      id: '2026-11-29-forum-furigana', date: '29. November',
+      items: [
+        { t: 'Furigana im Forum', d: 'Beiträge und Antworten in der Gruppe zeigen jetzt die Lesung über den Kanji – wie schon beim Satz des Tages. Ein Wort ohne bekannte Lesung bleibt ohne.' },
+      ],
+    },
+    {
       id: '2026-11-29-betonung', date: '29. November',
       items: [
         { t: 'Betonung geprüft', d: 'Beim Nachsprechen (声) der Genki-Sätze aus Lektion 1–3 zeigt eine Linie, wo die Stimme hoch und tief ist. 17 falsch betonte Sätze sind neu aufgenommen.' },

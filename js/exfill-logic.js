@@ -125,7 +125,7 @@
     .filter((c) => (c.type === 'v1' || c.type === 'any') && c.base.endsWith('る') && POT_U[c.base.slice(-2, -1)])
     .map((c) => ({ base: c.base.slice(0, -2) + POT_U[c.base.slice(-2, -1)], type: 'v5', rules: c.rules })));
   // Grußformeln, die sonst das Wort davor verschlucken: 今日は meint fast immer きょう + は
-  const SKIP = new Set(['今日は', '今晩は']);
+  const SKIP = new Set(['今日は', '今晩は', '何の']); // 何の = なんの (nicht das seltene どの)
 
   const AFFIX = new Set(['suf', 'n-suf', 'pref', 'n-pref', 'ctr']);
   const affixOnly = (p) => Array.isArray(p) && p.length > 0 && p.every((t) => AFFIX.has(t));

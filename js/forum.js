@@ -635,7 +635,31 @@
     return `<span class="forum-av ${cls}" aria-hidden="true">${esc(Array.from(String(name || '?').trim())[0] || '?')}</span>`;
   };
   const atNames = () => Object.values(members).map((m) => m.name);
-  const textHtml = (text) => F.linkify(text, atNames());
+  // Furigana in Beiträgen und Antworten wie beim Satz des Tages: Lesung aus eigenen Vokabeln + Offline-Wörterbuch
+  // (App.sentenceReading), auf jedem Gerät selbst berechnet und gemerkt. Bis sie da ist, steht der Text ohne; dann ruft
+  // sie redraw. Wörter ohne bekannte Lesung bleiben ohne Furigana.
+  const furiSegs = new Map(); // Klartext → [{ t, r }] · '' = nichts gefunden · null = wird berechnet
+  const furiWait = new Map(); // Klartext → Set(redraw)
+  const furiOf = (text, redraw) => {
+    const plain = F.plainText(text);
+    if (!App.jp.hasKanji(plain) || !App.sentenceReading || !App.dailyLogic) return null;
+    const v = furiSegs.get(plain);
+    if (v) return F.rubyMap(text, v);
+    if (redraw) { if (!furiWait.has(plain)) furiWait.set(plain, new Set()); furiWait.get(plain).add(redraw); }
+    if (v === undefined) {
+      furiSegs.set(plain, null);
+      const Y = App.dailyLogic;
+      Promise.resolve().then(() => App.sentenceReading(plain)).then((r) => {
+        furiSegs.set(plain, r && Y.furiFits(r.furi, plain) && r.furi !== plain ? Y.furiSegments(r.furi) : '');
+      }, (e) => { console.error(e); furiSegs.set(plain, ''); }).then(() => {
+        const fns = furiWait.get(plain);
+        furiWait.delete(plain);
+        if (furiSegs.get(plain)) (fns || []).forEach((fn) => fn());
+      });
+    }
+    return null;
+  };
+  const textHtml = (text, redraw) => F.linkify(text, atNames(), redraw ? furiOf(text, redraw) : null);
   const avatarOf = (x, ms = members) => avatarHtml(F.parseAvatar(ms[x.uid] && ms[x.uid].avatar), x.name);
   // Forum-Flamme (Satz des Tages) ab dem ersten Tag – leise, ohne Meldung, wenn sie ausgeht
   const flameOf = (uid, ms = members) => {
@@ -1017,6 +1041,9 @@
     const repEl = r.querySelector('[data-replies]');
     let editing = null; // null · 'post' · Antwort-id
     let replies = [];
+    // Furigana fertig berechnet: neu zeichnen, solange der Beitrag offen ist und nichts bearbeitet wird
+    const furiHead = () => { if (head.isConnected && !editing) { drawHead(); App.hydrateIcons(head); } };
+    const furiReplies = () => { if (repEl.isConnected && !editing) { drawReplies(); App.hydrateIcons(repEl); } };
     const me = () => D.uid();
     const own = (x) => x.uid === me();
     // Herz: Zahl daneben, Namen beim Darüberfahren
@@ -1059,14 +1086,14 @@
       const done = `${p.done ? `<span class="badge">Besprochen · von ${esc(p.doneBy)}${p.doneAt ? ', ' + dayMonth(p.doneAt) : ''}</span>` : ''}
             ${F.canSetDone(p, me(), adminUid) ? `<button class="btn btn-sm" data-done>${p.done ? 'Wieder öffnen' : `${icon('check')} Als besprochen markieren`}</button>` : ''}`;
       head.innerHTML = `<div class="forum-post-top">${dateCol(p.createdAt)}<div class="forum-item-head"><span class="forum-kind k-${esc(p.kind)}">${KIND[p.kind] || ''}</span> ${meta(p)}</div></div>
-        ${withKanji(`<div class="forum-text">${textHtml(p.text)}</div>${p.hasImage ? imgsHtml(pics[id] || [], !(id in pics)) : ''}${refsHtml(p.refs, 'post', own(p))}
+        ${withKanji(`<div class="forum-text">${textHtml(p.text, furiHead)}</div>${p.hasImage ? imgsHtml(pics[id] || [], !(id in pics)) : ''}${refsHtml(p.refs, 'post', own(p))}
           <div class="forum-row forum-acts">${likeBtn(p, 'post')}${done}<span class="grow"></span>${tools(p, 'post')}</div>`, p.refs, 'post')}`;
     };
     const drawReplies = () => {
       replies.forEach(loadMore);
       repEl.innerHTML = replies.map((x) => (editing === x.id ? `<div class="forum-reply" data-rid="${esc(x.id)}" data-editing></div>`
         : `<div class="forum-reply ${isFreshReply(x) ? 'is-new' : ''}" data-rid="${esc(x.id)}"><div class="forum-item-head">${meta(x)}</div>
-          ${withKanji(`<div class="forum-text">${textHtml(x.text)}</div>${imgsHtml(replyImages(x), replyLoading(x))}${refsHtml(x.refs, x.id, own(x))}
+          ${withKanji(`<div class="forum-text">${textHtml(x.text, furiReplies)}</div>${imgsHtml(replyImages(x), replyLoading(x))}${refsHtml(x.refs, x.id, own(x))}
           <div class="forum-row forum-acts">${likeBtn(x, x.id)}<span class="grow"></span>${tools(x, x.id)}</div>`, x.refs, x.id)}</div>`)).join('');
       const slot = repEl.querySelector('[data-editing]');
       if (slot) {
