@@ -132,6 +132,7 @@
     return out;
   };
 
+  W.gramDue = (s, now) => !!(App.grammarSrs && App.grammarMix && App.grammarMix.hasTasks(App.grammarTasks, s.id) && App.grammarSrs.isDue(s, now));
   // Fällige Karten insgesamt – der Schwerpunkt blendet bei Kanji die jeweils andere Seite aus
   W.dueCount = (srs, items, focus, now) => {
     let n = 0;
@@ -146,6 +147,8 @@
         return;
       }
       const it = items.get(s.id);
+      // Grammatik-Lernschlange (js/grammar-srs-logic.js): fällige Punkte mit Aufgaben – ein Punkt zählt einmal
+      if (it && it.type === 'grammar') { if (W.gramDue(s, now)) n++; return; }
       if (!it || !W.readAsked(it, s) || s.due > now) return;
       if (focus === 'write' && it.type === 'kanji') return;
       n++;

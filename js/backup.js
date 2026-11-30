@@ -84,7 +84,7 @@
   K.isEmptyLocal = () => {
     const S = App.store;
     if (S.srs.size || S.files.size) return false;
-    for (const it of S.items.values()) if (!(it._seed || it._pack) || it._edited || it.star) return false;
+    for (const it of S.items.values()) if (!(it._seed || it._pack) || it._edited || it.star || (App.hasWildExamples && App.hasWildExamples(it))) return false;
     return true;
   };
 

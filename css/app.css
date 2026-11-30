@@ -1098,6 +1098,24 @@ body.ink-fit #view { padding-bottom: 16px; }
   #view:has(.flash[data-flip], .quiz-stage) .crumbs { display: none; }
   .flash { min-height: clamp(240px, calc(100dvh - 330px), 330px); }
 }
+/* Grammatik-Karte: nach dem Antworten (Lösung + Weiter) braucht sie mehr Platz – schon ab 800 px Höhe Brotkrumen und Überschrift weg */
+@media (min-width: 601px) and (max-height: 800px), (max-width: 600px) {
+  #view:has(.gram-card) .crumbs, #view:has(.gram-card) .page-head { display: none; }
+}
+@media (min-width: 601px) and (max-height: 800px) {
+  #view:has(.gram-card) { padding-bottom: 32px; }
+}
+/* ganz niedrig (1024×640): Ränder enger, und nach der Auswahl bleiben nur die richtige/gewählte Antwort stehen */
+@media (min-width: 601px) and (max-height: 700px), (max-width: 600px) {
+  #view:has(.gram-card) { padding-top: 12px; }
+  .gram-card.pad-lg { padding: 14px 20px; }
+  .gram-card .ex-prompt { margin: 6px 0 10px; }
+  .gram-card .conj-mc:has(.conj-opt:disabled) .conj-opt:disabled:not(.ok):not(.no) { display: none; }
+  .gram-card:has(.solution) [data-gfield] { display: none; } /* Antwortfeld nach „Lösung“ nicht mehr nötig */
+}
+@media (min-width: 601px) and (max-height: 700px) {
+  #view:has(.gram-card) { padding-bottom: 12px; }
+}
 @media (min-width: 601px) and (max-height: 700px) {
   #view:has(.flash[data-flip], .quiz-stage) .page-head { display: none; } /* ganz niedrig: auch die Überschrift weg, „Karte 3 von 20“ bleibt */
   .quiz-stage .stroke-ctrl { margin-top: 4px; }
@@ -3015,3 +3033,16 @@ html.kb-open .modal-back:not(.mini-back) { bottom: auto; height: var(--vvh); pad
 html.kb-open .modal-back:not(.mini-back) .modal { max-height: calc(var(--vvh) - 20px); }
 html.kb-open #handy-bar { display: none !important; }
 html.kb-open #toasts { bottom: auto; top: calc(var(--vvh) - 16px); transform: translate(-50%, -100%); }
+
+/* Einmalige Abfrage zum Grammatik-Stand (js/vocabcheck.js) */
+.modal.gm-modal { width: min(480px, 100%); }
+.gm-opt { display: block; width: 100%; margin: 12px 0 4px; text-align: left; font-weight: 700; }
+.gm-txt { margin: 0 0 6px; }
+
+/* Grammatik in der Fundstelle (js/lookup.js App.grammarSpotHtml): eine Chip-Zeile, kompakt für Handy und Tablet */
+.gspot-row { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 2px; }
+.lookup-pop .lk-big ~ .gspot-row { justify-content: center; }
+.gspot-row .chip { min-height: 30px; padding: 4px 10px; font-size: 13px; gap: 5px; white-space: normal; }
+.gspot-row .chip.gspot { border-color: var(--sec); background: var(--sec-soft); color: var(--ink); }
+.gspot-row .gspot-sub { font-size: 11.5px; font-weight: 600; color: var(--ink-2); white-space: nowrap; }
+.gspot-row .chip.gspot-save:disabled { opacity: .7; cursor: default; }

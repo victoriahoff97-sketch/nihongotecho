@@ -7,6 +7,16 @@
 (function (App) {
   App.NEWS = [
     {
+      id: '2026-11-30-grammatik-lernschlange', date: '30. November',
+      items: [
+        { t: 'Grammatik wiederholen', d: 'Grammatik kommt wie Wörter in die Lernschlange. Sichere Regeln stehen auf „Kann ich“ und werden nur selten kontrolliert; „Nicht mehr abfragen“ lässt sie ganz in Ruhe.' },
+        { t: 'Grammatik üben', d: 'Unter Üben gibt es leichte Genki-I-Aufgaben: Antwort wählen, Satz umformen oder Satz bauen. Sie ersetzen „Übersetzen“ und die wöchentliche Grammatik-Auffrischung.' },
+        { t: 'Einmalige Frage beim Start', d: 'Hast du Grammatik früher als „gelernt“ markiert, fragt dich die App einmal, ob sie die Regeln in die Lernschlange legen soll.' },
+        { t: 'Prüfungen zählen Grammatik mit', d: 'Bei den Genki-Prüfungen zählt Grammatik jetzt ab dem Moment, in dem sie in deiner Lernschlange liegt.' },
+        { t: 'Grammatik beim Nachschlagen', d: 'In „Sätze erkennen“ siehst du bei einem Wort, welche Grammatik darin steckt. Den Satz kannst du als Beispiel für ein Wort merken.' },
+      ],
+    },
+    {
       id: '2026-11-29-kanji-schlange', date: '29. November',
       items: [
         { t: 'Kanji gleich in die Lernschlange', d: 'Setzt du ein Kanji selbst auf „Lernschlange“ (Kanji-Seite oder Markieren in der Stunde), ist es gleich heute dran. Die Kanji-Seite zeigt jetzt, wann es wieder kommt.' },

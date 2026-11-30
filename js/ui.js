@@ -211,7 +211,7 @@
     JP.preloadSentence(ex.jp);
     return `<div class="example"><div class="grow"><div class="jp-s" lang="ja">${JP.ruby(ex.jp)}</div>
       ${kana && kana !== ex.jp && !hasN ? `<div class="kana-s">${esc(kana)}</div>` : ''}
-      <div class="de-s">${esc(App.exMeaning(ex))}</div>${ex.src ? `<div class="small muted">Quelle: ${esc(ex.src)}</div>` : ''}</div>${typeof tools === 'string' ? tools : ''}${App.readAloudBtn ? App.readAloudBtn(ex.jp, App.exMeaning(ex)) : ''}${App.speakBtn(ex.jp)}</div>`;
+      ${App.exMeaning(ex) ? `<div class="de-s">${esc(App.exMeaning(ex))}</div>` : ''}${ex.src ? `<div class="small muted">${ex.wild ? 'Gefunden in' : 'Quelle'}: ${esc(ex.src)}</div>` : ''}</div>${typeof tools === 'string' ? tools : ''}${App.readAloudBtn ? App.readAloudBtn(ex.jp, App.exMeaning(ex)) : ''}${App.speakBtn(ex.jp)}</div>`;
   };
   // Beispielsatz einer Vokabel als Ausdruck übernehmen: Formular schon ausgefüllt, die Gruppe wählt man dort.
   // Gibt es den Satz schon als Ausdruck, öffnet sich der vorhandene.
@@ -304,7 +304,7 @@
       <div class="gjp" lang="ja">${JP.ruby(it.jp || '')}</div>
       <div class="gtitle">${esc(it.title)}</div>
       <div class="muted small">${esc(it.summary || '')}</div>
-      <div class="meta">${App.levelBadge(it)}${App.srcBadge(it)}<span class="grow"></span>${App.statusBadge ? App.statusBadge(it.id) : ''}</div>
+      <div class="meta">${App.levelBadge(it)}${App.srcBadge(it)}<span class="grow"></span>${App.grammarOff && App.grammarOff(it.id) ? `<span class="badge g-off" title="Nicht mehr abfragen – steht fest auf „Kann ich“">${icon('pause')}</span>` : ''}${App.statusBadge ? App.statusBadge(it.id) : ''}</div>
     </a>`;
   App.kanjiTile = (it) => {
     const st = App.vocabStatus ? App.vocabStatus(it.id) : 'unchecked';

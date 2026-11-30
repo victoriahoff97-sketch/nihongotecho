@@ -1,4 +1,4 @@
-/* Nihongo Techō – Üben: Karteikarten (SRS), Übersetzungsübungen, Kanji-Quiz */
+/* Nihongo Techō – Üben: Karteikarten (SRS), Kanji-Quiz (Grammatik üben: js/grammar-practice.js) */
 'use strict';
 (function (App) {
   const { $, $$, esc, icon } = App;
@@ -9,7 +9,8 @@
   const P = App.parkLogic;
   const RC = App.roundCount;
   const kanjiFocus = () => W.focus(S.settings);
-  App.dueCount = () => W.dueCount(S.srs, S.items, kanjiFocus(), W.dayEnd(Date.now()));
+  // Grammatik: wartende Punkte vorher freigeben (js/grammar-card.js), sonst fehlten die heute neu fälligen
+  App.dueCount = () => { if (App.grammarRelease) App.grammarRelease(); return W.dueCount(S.srs, S.items, kanjiFocus(), W.dayEnd(Date.now())); };
   // Neues bremsen (write-logic.js): Tagesgrenze für alle neuen Karten zusammen + Stopp ab vielen offenen Wiederholungen
   const brakeAt = () => (S.settings.reviewBrake == null ? 80 : +S.settings.reviewBrake);
   App.newBudget = () => W.newBudget(S.srs, Date.now(), S.settings.newPerDay, App.dueCount(), brakeAt());
@@ -22,7 +23,6 @@
       : `🌱 Heute sind schon ${b.used} neue Karten dazugekommen – morgen geht es weiter.`;
   };
   const lessonNum = (it) => (it.lesson === '' || it.lesson == null || isNaN(+it.lesson)) ? null : +it.lesson;
-  const maxLessonOptions = (cur) => Array.from({ length: 12 }, (_, i) => i + 1).map((l) => `<option value="${l}" ${+cur === l ? 'selected' : ''}>bis Lektion ${l}</option>`).join('');
 
   // ---------- Übersicht: Leiste „Extern üben“ (externe Seiten, brauchen Internet) ----------
   const VERB_SVG = `<svg viewBox="0 0 92 84" aria-hidden="true"><g transform="rotate(-5 46 42)">
@@ -55,20 +55,20 @@
     const sec = App.SECTIONS.practice;
     const due = App.dueCount();
     const wDue = kanjiFocus() === 'read' ? 0 : App.writeQueue().due.length;
-    view.innerHTML = `<div class="${sec.cls}">${App.pageHead(sec, 'Wiederholen, übersetzen, schreiben – alles passend zu deinem Niveau und aus deinen eigenen Inhalten.', `<a class="btn" href="#/lernweg">${icon('map')} So läuft das Lernen</a>`)}
+    view.innerHTML = `<div class="${sec.cls}">${App.pageHead(sec, 'Wiederholen, Grammatik üben, schreiben – alles passend zu deinem Niveau und aus deinen eigenen Inhalten.', `<a class="btn" href="#/lernweg">${icon('map')} So läuft das Lernen</a>`)}
       ${externStrip()}<div class="section-title">In der App</div><div class="practice-home">
-        <a class="mode-card sec-practice" href="#/ueben/heute${due ? '?auto=1' : ''}"><span class="k">復</span><h3>Jetzt wiederholen</h3><span class="muted">Alles, was heute fällig ist, gemischt in einer Runde – Vokabeln, Kanji & Ausdrücke.</span>${due ? `<span class="badge count">${due} fällig</span>` : '<span class="badge">für heute alles wiederholt</span>'}</a>
+        <a class="mode-card sec-practice" href="#/ueben/heute${due ? '?auto=1' : ''}"><span class="k">復</span><h3>Jetzt wiederholen</h3><span class="muted">Alles, was heute fällig ist, gemischt in einer Runde – Vokabeln, Kanji, Ausdrücke & Grammatik.</span>${due ? `<span class="badge count">${due} fällig</span>` : '<span class="badge">für heute alles wiederholt</span>'}</a>
         <a class="mode-card sec-practice" href="#/ueben/karten"><span class="k">札</span><h3>Karteikarten</h3><span class="muted">Einzeln nach Art, Lektion oder Quelle: wiederholen, Neues lernen oder frei üben.</span></a>
         ${!App.checkOn() ? '' : `<a class="mode-card sec-vocab" href="#/ueben/einstufen"><span class="k">確</span><h3>Einstufen</h3><span class="muted">Vokabeln, Kanji &amp; Ausdrücke: Kenne ich das? In Runden prüfen, was du schon kannst und was in die Lernschlange kommt.</span>${(() => { const n = App.vocabCounts().unchecked + App.vocabCounts(App.itemsOf('phrase')).unchecked + App.vocabCounts(App.itemsOf('kanji').filter((k) => k.char !== '々')).unchecked + W.activeCounts(App.itemsOf('vocab').concat(App.itemsOf('phrase')), S.srs, App.needsCheck).unchecked; return n ? `<span class="badge">${n} ungeprüft</span>` : ''; })()}</a>`}
         <a class="mode-card sec-grammar" href="#/ueben/konjugieren"><span class="k">活</span><h3>Konjugieren</h3><span class="muted">Formen von Verben und Adjektiven selbst bilden – welche, wählst du aus.</span></a>
       </div>
       <div class="section-title">Weitere Übungen</div><div class="practice-home">
-        <a class="mode-card sec-grammar" href="#/ueben/saetze"><span class="k">訳</span><h3>Übersetzen</h3><span class="muted">Sätze aus deinen Grammatik- und Vokabelbausteinen – nur mit dem, was du schon kennst.</span></a>
+        <a class="mode-card sec-grammar" href="#/ueben/grammatik"><span class="k">文</span><h3>Grammatik üben</h3><span class="muted">Aufgaben zu deiner Grammatik: auswählen, umformen, selbst bilden – frei geübt, ohne den Lernstand zu ändern.</span></a>
         <a class="mode-card sec-grammar" href="#/ueben/luecken"><span class="k">助</span><h3>Lückensätze</h3><span class="muted">Welche Partikel gehört in die Lücke? Mehrere Sätze auf einer Seite, Partikeln aus der Wortbank hineinziehen.</span></a>
         <a class="mode-card sec-kanji" href="#/ueben/kanji"><span class="k">書</span><h3>Kanji-Quiz</h3><span class="muted">Bedeutung sehen → mit dem Stift schreiben, oder Lesungen erkennen.</span>${wDue ? `<span class="badge count">${wDue} zu schreiben</span>` : ''}</a>
         <a class="mode-card sec-kanji" href="#/ueben/kana"><span class="k">あ</span><h3>Kana schreiben</h3><span class="muted">Hiragana und Katakana: Strichfolge ansehen, nachspuren, dann aus dem Kopf schreiben.</span>${(() => { const n = App.kanaQueue().due.length; return n ? `<span class="badge count">${n} fällig</span>` : ''; })()}</a>
         <a class="mode-card sec-practice kimon-card" href="#/ueben/kimon"><span class="k">${App.KIMON_ICON || '鬼'}</span><h3>Kimon 鬼門</h3><span class="muted">Das Dämonentor: deine hartnäckigsten Wörter – die du am häufigsten nicht gewusst hast. Ansehen und gezielt üben.</span>${(() => { const n = App.kimon ? App.kimon.count() : 0; return n ? `<span class="badge count">${n} ${n === 1 ? 'Dämon' : 'Dämonen'}</span>` : ''; })()}</a>
-        <a class="mode-card sec-practice" href="#/pruefung"><span class="k">試</span><h3>Prüfungen</h3><span class="muted">Wie ein kleiner JLPT: Vokabeln, Grammatik, Hören und Kanji – je Lektion und Stufe, frei ab 85 % „kann ich“.</span>${(() => { const n = App.examLogic.STAGES.filter((s) => App.exam.status(s.key).state === 'open').length; return n ? `<span class="badge count">${n} bereit</span>` : ''; })()}</a>
+        <a class="mode-card sec-practice" href="#/pruefung"><span class="k">試</span><h3>Prüfungen</h3><span class="muted">Wie ein kleiner JLPT: Vokabeln, Grammatik, Hören und Kanji – je Lektion und Stufe, frei ab 85 % „kann ich“ (Grammatik zählt ab Lernschlange).</span>${(() => { const n = App.examLogic.STAGES.filter((s) => App.exam.status(s.key).state === 'open').length; return n ? `<span class="badge count">${n} bereit</span>` : ''; })()}</a>
       </div></div>`;
   });
 
@@ -98,7 +98,7 @@
   App.parkedRound = () => parked;
   App.dropParked = () => { parked = null; };
   // Lernstand der Karte in ihrer Richtung; Konjugieren übt Formen und hängt nicht am „Kann ich“ des Worts
-  const cardKnown = (e) => e.kind !== 'conj' && W.isKnown(S.srs.get(e.kind === 'read' ? e.it.id : W.id(e.it.id)));
+  const cardKnown = (e) => e.kind !== 'conj' && e.kind !== 'gram' && W.isKnown(S.srs.get(e.kind === 'read' ? e.it.id : W.id(e.it.id)));
   // Auf der Seite der geparkten Runde: Herkunft wiederherstellen und den Stand zum Fortsetzen liefern
   const unseen = (list) => list.filter((e) => !e.rep).length; // noch nicht dran gewesene Karten (für die Zählung beim Fortsetzen)
   const takeParked = () => {
@@ -107,7 +107,7 @@
     parked = null;
     nextRound = null;
     App.setOrigin(p.origin);
-    return r.entries.length ? Object.assign(r, { opts: p.opts, run: p.run || 0, cnt: p.cnt && RC.drop(p.cnt, unseen(p.entries) - unseen(r.entries)) }, r.open ? { suggest: p.suggest, picked: p.picked } : {}) : null;
+    return r.entries.length ? Object.assign(r, { opts: p.opts, run: p.run || 0, gram: p.gram, cnt: p.cnt && RC.drop(p.cnt, unseen(p.entries) - unseen(r.entries)) }, r.open ? { suggest: p.suggest, picked: p.picked } : {}) : null;
   };
   const resumeCards = (view, r) => { view.querySelector('[data-setup]').hidden = true; runCards(view.querySelector('[data-stage]'), r.entries, r.opts, r); };
   // mid: weiterer Knopf zwischen „Wiederholen“ und „Neue lernen“ (Karteikarten: „Lernschlange üben“)
@@ -163,7 +163,7 @@
     if (type === 'kanji' && cardDir(q) === 'de') return App.writeQueue(q);
     if (W.direct(type) && cardDir(q) === 'de') return App.activeQueue(Object.assign({}, q, { type }));
     const items = cardFilter(q);
-    // Grammatik wird nicht abgefragt (nur der Haken von Hand): keine Runden, Karteikarten nur frei
+    // Grammatik hat eine eigene Lernschlange (App.grammarSrs): sie läuft über „Jetzt wiederholen“, nicht über Karteikarten-Runden – hier nur frei üben
     if (type === 'grammar') return { items, due: [], fresh: [] };
     const now = W.dayEnd(Date.now()); // fällig gilt für den ganzen Tag
     const due = W.readDue(items, S.srs, now);
@@ -173,12 +173,13 @@
       .sort(learnOrder);
     return { items, due, fresh };
   };
-  // „Jetzt wiederholen“ (Startseite): alles, was heute fällig ist, in einer gemischten Runde – Lesen, Aktiv, Ausdrücke und Kanji schreiben (Grammatik wird nicht abgefragt).
+  // „Jetzt wiederholen“ (Startseite): alles, was heute fällig ist, in einer gemischten Runde – Lesen, Aktiv, Ausdrücke, Kanji schreiben und Grammatik (eigene Lernschlange).
   // Der Kanji-Schwerpunkt aus den Einstellungen blendet wie überall die jeweils andere Seite aus. Neues kommt hier nie dazu.
   // pick(queue, kind): welche Einträge einer Art in die Runde kommen
   const mixParts = (pick) => {
     const focus = kanjiFocus();
-    const part = (label, one, kind, q, extra) => { const list = pick(q, kind); return { label, one, n: list.length, entries: list.map((it) => Object.assign({ it, kind }, extra)) }; };
+    // make(list): eigene Einträge (Grammatik: 1–2 Aufgaben je Punkt) – n zählt dann Punkte, nicht Karten
+    const part = (label, one, kind, q, extra, make) => { const list = pick(q, kind); return { label, one, kind, n: list.length, entries: make ? make(list) : list.map((it) => Object.assign({ it, kind }, extra)) }; };
     return [
       part('Vokabeln', 'Vokabel', 'read', App.cardQueue({ dir: 'jp' }), { dir: 'jp' }),
       part('Vokabeln aktiv', 'Vokabel aktiv', 'active', App.activeQueue(), { dir: 'de' }),
@@ -187,13 +188,16 @@
       App.kanaQueue ? part('Kana schreiben', 'Kana schreiben', 'write', App.kanaQueue(), { pad: true }) : null, // js/kana.js
       part('Ausdrücke', 'Ausdruck', 'read', App.cardQueue({ type: 'phrase', dir: 'jp' }), { dir: 'jp' }),
       part('Ausdrücke aktiv', 'Ausdruck aktiv', 'active', App.activeQueue({ type: 'phrase' }), { dir: 'de' }),
+      // Grammatik-Lernschlange (js/grammar-card.js): heute fällige Punkte · zum freien Üben alles in der Lernschlange
+      App.grammarDue ? part('Grammatik', 'Grammatik', 'gram', { due: App.grammarDue(), items: App.grammarLearning() }, null, App.grammarEntries) : null,
     ].filter((x) => x && x.n);
   };
-  App.todayParts = () => mixParts((q) => q.due);
-  App.todayQueue = () => W.mixRound(App.todayParts().flatMap((x) => x.entries), App.shuffle);
+  // only = eine Art (z. B. 'gram': Chip „文 Grammatik N“ auf der Startseite → #/ueben/heute?only=grammar)
+  App.todayParts = (only) => mixParts((q) => q.due).filter((x) => !only || x.kind === only);
+  App.todayQueue = (only) => W.mixRound(App.todayParts(only).flatMap((x) => x.entries), App.shuffle);
   // „Meine Lernschlange üben“: alles, was im Wiederholungsplan steckt – dieselben Arten wie „Jetzt wiederholen“, nur ohne „heute fällig“.
   // Frei geübt: Lernstand und Termine bleiben, wie sie sind. Kanji schreiben: die ganze Schreib-Lernschlange, unabhängig von der Quelle für Neues.
-  App.learningParts = () => mixParts((q, kind) => W.learning(kind === 'write' && !q.kana ? cardFilter({ type: 'kanji' }) : q.items, S.srs, kind));
+  App.learningParts = () => mixParts((q, kind) => kind === 'gram' ? q.items : W.learning(kind === 'write' && !q.kana ? cardFilter({ type: 'kanji' }) : q.items, S.srs, kind));
   App.learningQueue = () => W.mixRound(App.learningParts().flatMap((x) => x.entries), App.shuffle);
   const learningSum = (parts) => parts.map((x) => `${x.n} ${x.n === 1 ? x.one : x.label}`).join(' · ');
   // In Häppchen: eine gemischte Reihenfolge, Runde für Runde, bis alles einmal dran war. Größe wählbar (0 = alles in einer Runde).
@@ -240,9 +244,10 @@
   App.route('/ueben/heute', (view, p, q) => {
     const sec = App.SECTIONS.practice;
     const resume = takeParked();
-    const parts = App.todayParts(), n = parts.reduce((a, x) => a + x.n, 0), tomorrow = App.dueTomorrow();
-    const lParts = App.learningParts(), ln = lParts.reduce((a, x) => a + x.n, 0);
-    const title = q.lernen && ln ? 'Meine Lernschlange üben' : 'Jetzt wiederholen';
+    const only = q.only === 'grammar' ? 'gram' : null; // nur Grammatik (Chip auf der Startseite)
+    const parts = App.todayParts(only), n = parts.reduce((a, x) => a + x.n, 0), tomorrow = only ? 0 : App.dueTomorrow();
+    const lParts = App.learningParts().filter((x) => !only || x.kind === only), ln = lParts.reduce((a, x) => a + x.n, 0);
+    const title = q.lernen && ln ? 'Meine Lernschlange üben' : only ? 'Grammatik wiederholen' : 'Jetzt wiederholen';
     view.innerHTML = `<div class="${sec.cls}"><div class="crumbs">${App.backCrumb()} › ${title}</div>
       <div class="page-head"><div class="titles"><h1>${title} <span class="jp-title">復習</span></h1><p>${q.lernen && ln ? `Alles, was du gerade lernst, gemischt – ${learningSum(lParts)}. Ändert nichts an Lernstand und Terminen.` : n ? `Heute ${n === 1 ? 'ist 1 Karte' : `sind ${n} Karten`} dran: ${parts.map((x) => `${x.n} ${x.n === 1 ? x.one : x.label}`).join(' · ')}` : 'Für heute ist alles wiederholt.'}</p></div></div>
       <div class="card" data-setup><div class="row between"><div class="small muted">${n ? 'Alles gemischt in einer Runde.' : 'お疲れ様！'}${tomorrow ? ` Morgen ${tomorrow === 1 ? 'kommt 1 Karte' : `kommen ${tomorrow} Karten`} dazu.` : ''}</div>
@@ -253,12 +258,12 @@
     const go = view.querySelector('[data-round]');
     const auto = nextRound || q.auto;
     nextRound = null;
-    view.querySelector('[data-learning]').onclick = () => runLearning(view, App.learningQueue(), {});
+    view.querySelector('[data-learning]').onclick = () => runLearning(view, only ? W.mixRound(lParts.flatMap((x) => x.entries), App.shuffle) : App.learningQueue(), {});
     bindChunk(view);
     // Schnellaktion „Lernschlange üben“ (Startseite): gleich alles gemischt starten
     if (q.lernen && ln) return view.querySelector('[data-learning]').click();
     if (!go) return;
-    go.onclick = () => { view.querySelector('[data-setup]').hidden = true; runCards(view.querySelector('[data-stage]'), App.todayQueue(), { more: () => ({ due: App.todayQueue(), fresh: [] }) }); };
+    go.onclick = () => { view.querySelector('[data-setup]').hidden = true; runCards(view.querySelector('[data-stage]'), App.todayQueue(only), { more: () => ({ due: App.todayQueue(only), fresh: [] }) }); };
     if (auto) go.click();
   });
   App.route('/ueben/karten', (view, p, q) => {
@@ -275,7 +280,7 @@
     const groups = type === 'phrase' ? Array.from(new Set(allOfType.map((x) => x.group))) : [];
     // Lernstand fürs freie Üben (q.st = 'unchecked|learn|known', leer = alle). Schreiben und Deutsch → Japanisch haben einen eigenen Lernstand.
     const stOf = (i) => { const s = write ? W.status(S.srs, i.id) : active ? App.activeStatus(i) : App.vocabStatus(i.id); return s === 'new' || s === 'locked' ? 'unchecked' : s; };
-    const stKeys = isG ? ['unchecked', 'known'] : ['unchecked', 'learn', 'known'];
+    const stKeys = ['unchecked', 'learn', 'known'];
     const stOn = App.qList(q.st).filter((k) => stKeys.includes(k));
     const stN = {};
     items.forEach((i) => { const k = stOf(i); stN[k] = (stN[k] || 0) + 1; });
@@ -291,7 +296,7 @@
       return `<button class="chip ${on ? 'on' : ''}" data-q-st="${val}">${esc(stLabel(k))} <span class="small">${stN[k] || 0}</span></button>`;
     };
     view.innerHTML = `<div class="${sec.cls}"><div class="crumbs">${App.backCrumb()} › Karteikarten</div>
-      <div class="page-head"><div class="titles"><h1>Karteikarten <span class="jp-title">札</span></h1><p>${isG ? 'Grammatik wird nicht abgefragt – hier kannst du sie frei üben.' : `${due.length} fällig · ${fresh.length} neu in dieser Auswahl`}</p></div></div>
+      <div class="page-head"><div class="titles"><h1>Karteikarten <span class="jp-title">札</span></h1><p>${isG ? 'Grammatik frei üben – abgefragt wird sie in „Jetzt wiederholen“.' : `${due.length} fällig · ${fresh.length} neu in dieser Auswahl`}</p></div></div>
       <div class="card" data-setup><div class="stack">
         <div class="row"><div class="seg">${[['vocab', 'Vokabeln'], ['kanji', 'Kanji'], ['grammar', 'Grammatik'], ['phrase', 'Ausdrücke']].map(([k, l]) => `<button class="${type === k ? 'on' : ''}" data-q-type="${k === 'vocab' ? '' : k}">${l}</button>`).join('')}</div>
           <div class="seg">${(type === 'kanji' ? [['jp', 'Lesen', 'Kanji → Bedeutung'], ['de', 'Schreiben', 'Bedeutung → Kanji']] : [['jp', `JP ${FLAG.jp} → DE ${FLAG.de}`, 'Japanisch → Deutsch'], ['de', `DE ${FLAG.de} → JP ${FLAG.jp}`, 'Deutsch → Japanisch']]).map(([k, l, t]) => `<button class="${dir === k ? 'on' : ''}" data-q-dir="${k === defDir ? '' : k}" title="${t}">${l}</button>`).join('')}</div>
@@ -302,7 +307,7 @@
         <div class="row between karten-go"><div class="row">${isG ? '' : roundStart(cq, 'Wiederholen', learningBtn)}
           <button class="btn ${isG ? 'btn-primary' : ''}" data-cram ${free.length ? '' : 'disabled'} title="Zählt nicht zur Lernschlange – dein Lernstand bleibt, wie er ist">${icon('shuffle')} Frei üben (${free.length})</button></div>
           ${chunkSelect()}</div>
-        <div class="small muted">${isG ? 'Grammatik übst du frei. Den Haken „Kann ich“ setzt du selbst auf der Seite des Grammatikpunkts.' : 'Wiederholen und Neue lernen zählen für deinen Lernstand, Frei üben nicht.'}${write ? ' Hier schreibst du auf Papier – <a href="#/ueben/kanji">mit dem Stift in der App schreiben</a>.' : ''}</div>
+        <div class="small muted">${isG ? 'Hier übst du Grammatik frei. In die Lernschlange kommt ein Punkt auf seiner Seite oder mit „Ganze Lektion in Lernschlange“ in der Grammatik-Liste.' : 'Wiederholen und Neue lernen zählen für deinen Lernstand, Frei üben nicht.'}${write ? ' Hier schreibst du auf Papier – <a href="#/ueben/kanji">mit dem Stift in der App schreiben</a>.' : ''}</div>
         ${unchecked ? `<div class="row between karten-hint"><span>${unchecked} ${type === 'kanji' ? 'Kanji' : type === 'phrase' ? 'Ausdrücke' : 'Vokabeln'} sind ${active ? 'aktiv noch nicht eingestuft' : 'noch ungeprüft'}.</span>
           ${!App.checkOn() ? '' : `<a class="btn btn-sm" href="#/ueben/einstufen?${new URLSearchParams(Object.fromEntries(Object.entries({ type: type === 'vocab' ? '' : type, dir: active ? 'de' : '', src: q.src, l: q.l, lvl: q.lvl, pos: type === 'vocab' ? q.pos : '', g: type === 'phrase' ? q.g : '' }).filter(([, v]) => v)))}">${icon('check')} Einstufen</a>`}</div>` : ''}</div></div>
       <div data-stage></div></div>`;
@@ -410,7 +415,8 @@
   App.writeKit = { padButtons, againTxt }; // auch für Kana schreiben (js/kana.js)
   // Lesungen der Kanji aus der Sammlung und dem Kanji-Index (wird beim ersten Antwortfeld geladen), um Mischungen wie 勉きょう zu erkennen
   let kIndex = null;
-  const loadKanjiIndex = () => { if (!kIndex) App.kanjiIndex().then((x) => { kIndex = x; }); };
+  let kLoad = null;
+  const loadKanjiIndex = () => { if (!kIndex && !kLoad) kLoad = App.kanjiIndex().then((x) => { kIndex = x; kLoad = null; }, () => { kLoad = null; }); return kLoad || Promise.resolve(); };
   const kanjiReadings = () => {
     const m = new Map();
     S.items.forEach((i) => { if (i.type === 'kanji' && i.char) m.set(i.char, i); });
@@ -421,6 +427,8 @@
   };
   // auch für Umformen (js/drill.js): Lesungen-Nachschlag und Urteil mit Unterschied
   App.kanjiReadings = () => { loadKanjiIndex(); return kanjiReadings(); };
+  // wartet auf den Kanji-Index (Grammatik-Aufgaben: schon die erste Antwort 二時間 soll zu にじかん passen)
+  App.kanjiReadingsReady = async () => { await loadKanjiIndex(); return kanjiReadings(); };
   const diffHtml = (d) => d.map((x) => (x.t === 'same' ? esc(x.s) : x.t === 'del' ? `<del>${esc(x.s)}</del>` : `<ins>${esc(x.s)}</ins>`)).join('');
   const verdictHtml = (r) => (r.ok
     ? `<div class="verdict ok">✓ Richtig${r.exact || !r.missing.length ? '' : ` – mit Kanji: <span lang="ja">${r.missing.map((c) => `<b>${esc(c)}</b>`).join(' ')}</span>`}</div>`
@@ -440,7 +448,10 @@
     let total = resume ? resume.total : queue.length; // wächst, wenn nicht Gewusstes in derselben Runde noch einmal kommt
     // Angezeigt wird in Karten der Runde, nicht in Durchgängen: Nicht Gewusstes kommt als „Wiederholung“ zurück (js/round-count-logic.js)
     let cnt = resume && resume.cnt ? RC.copy(resume.cnt) : RC.start(queue.length);
-    if (!resume) queue.forEach((e) => { delete e.rep; delete e.wait; }); // frische Runde: Wiederholungs- und Warte-Merker einer früheren Runde gelten nicht
+    if (!resume) queue.forEach((e) => { delete e.rep; delete e.wait; delete e.result; }); // frische Runde: Wiederholungs- und Warte-Merker einer früheren Runde gelten nicht
+    // Grammatik (kind 'gram'): Antworten je Punkt sammeln – bewertet wird erst, wenn alle Aufgaben des Punkts beantwortet sind
+    const gcol = App.grammarMix.collector(resume && resume.gram);
+    let gcard = null; // gezeichnete Grammatik-Karte (js/grammar-card.js)
     let earlyTold = false; // Hinweis „kommt früher als geplant“ nur einmal pro Runde
     let done = resume ? resume.done : 0, right = resume ? resume.right : 0, flipped = false, cur = null, ent = null;
     let shown = null; // Karte, wie sie gezeigt wird: Platzhalter getauscht oder Verb-Muster (sonst = cur)
@@ -471,7 +482,7 @@
     const head = () => `<div class="row between small muted" style="margin-bottom:8px"><span>${RC.head(cnt, ent)}${opts.label ? ' · ' + esc(opts.label) : cram ? ' · freies Üben' : ''}${repBadge()}${undoBtn()}</span><span>${App.srcBadge(cur)}</span></div>
         <div class="progress" style="margin-bottom:10px"><i style="width:${RC.progress(cnt) * 100}%"></i></div>`;
     // Abschluss: Karten der Runde, davon auf Anhieb gewusst bzw. erst beim Wiederholen – die danebengegangenen stehen gleich dabei
-    const missLabel = opts.missLabel || ((e) => e.it.char || JP.plain(e.it.jp || '') || e.it.kana || '');
+    const missLabel = opts.missLabel || ((e) => (e.kind === 'gram' ? App.grammarMix.shortTitle(e.it) : '') || e.it.char || JP.plain(e.it.jp || '') || e.it.kana || '');
     const sumHtml = () => {
       const s = RC.summary(cnt);
       const miss = cnt.missed.map(missLabel).filter(Boolean);
@@ -488,6 +499,7 @@
       wantPark = false;
       if (ans && ans.pad) ans.pad.stop();
       if (ans && ans.rec) ans.rec.stop(true);
+      if (gcard) { gcard.stop(); gcard = null; }
       ans = null; suggest = null; faces = null; picked = null;
       if (!cur) {
         if (opts.onEnd) opts.onEnd();
@@ -503,6 +515,7 @@
         return;
       }
       if (ent.pad) return padCard();
+      if (ent.kind === 'gram') { gcard = App.grammarCard.render(stage, ent, { head: head(), onDone: gradeGram }); return; }
       shown = ent.kind === 'conj' ? cur : cardShown(cur, ent);
       const f = faces = ent.kind === 'conj' ? App.conjFaces(cur, ent.form, ent) : cardFaces(shown, ent.dir); // Konjugieren (conj.js) bringt eigene Kartenseiten mit
       const mc = f.choices;
@@ -732,7 +745,7 @@
       flip();
     };
     // Eigene Zählung der Seite (onGrade, z. B. Konjugieren): onGrade gibt eine Funktion zurück, die sie wieder zurücknimmt
-    const remember = (keys, again) => { last = { ent, snap: cram ? null : App.srsSnap(keys), done, right, total, run, again, cnt: RC.copy(cnt), rep: ent.rep, wait: ent.wait }; };
+    const remember = (keys, again) => { last = { ent, snap: cram ? null : App.srsSnap(keys), done, right, total, run, again, cnt: RC.copy(cnt), rep: ent.rep, wait: ent.wait, gram: gcol.dump() }; };
     const undo = async () => {
       if (!last || busy) return;
       busy = true;
@@ -744,6 +757,7 @@
       if (ent && ent !== l.ent) queue.unshift(ent);
       queue.unshift(l.ent);
       ({ done, right, total, run } = l); cnt = l.cnt; l.ent.rep = l.rep; l.ent.wait = l.wait;
+      gcol.load(l.gram); delete l.ent.result; // Grammatik: Teil-Antworten wie vorher, die Aufgabe kommt frisch
       busy = false;
       if (App.manhole) App.manhole.hold(true); // Rückgängig auf dem Endbildschirm: die Runde läuft wieder
       next();
@@ -770,10 +784,26 @@
       if (g === 0) { RC.later(queue, 0, ent); ent.wait = Date.now() + RC.WAIT; total++; }
       next();
     };
+    // Grammatik-Karte beantwortet: Punkt erst bewerten, wenn alle seine Aufgaben dran waren (freies Üben: nie).
+    // Nicht Gewusstes kommt wie jede Karte später in der Runde noch einmal – zählt dann aber nur noch zum Üben, nicht für den Punkt.
+    const gradeGram = async (ok) => {
+      if (busy || !ent || ent.kind !== 'gram') return;
+      busy = true;
+      const first = !ent.rep;
+      remember([cur.id], !ok);
+      const res = first ? gcol.add(ent, ok) : null;
+      if (res && !cram) await App.gradeGrammar(cur.id, res);
+      busy = false;
+      done++; if (ok) right++; RC.grade(cnt, ent, ok);
+      tally(ok ? 2 : 0);
+      if (!ok) { delete ent.result; RC.later(queue, 0, ent); ent.wait = Date.now() + RC.WAIT; total++; }
+      next();
+    };
     stage.addEventListener('click', (e) => {
       if (e.target.closest('a[data-park]')) wantPark = true;
       if (e.target.closest('[data-speak]') || e.target.closest('a')) return;
       if (e.target.closest('[data-undo-card]')) return undo();
+      if (ent && ent.kind === 'gram') return; // die Grammatik-Karte verdrahtet ihre Knöpfe selbst (js/grammar-card.js)
       const as = e.target.closest('[data-autosay]');
       if (as) {
         const on = !autoSay();
@@ -803,6 +833,7 @@
     const onKey = (e) => {
       if (e.target.matches('input, textarea')) return;
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); undo(); return; }
+      if (ent && ent.kind === 'gram') { if (gcard && gcard.key(e)) e.preventDefault(); return; }
       // Auswahl: 1–4 wählt eine Antwort, danach gehen Enter und Leertaste weiter
       if (faces && faces.choices && ent && !ent.pad) {
         if (!flipped && /^[1-9]$/.test(e.key) && +e.key <= faces.choices.list.length) { e.preventDefault(); choose(+e.key - 1); return; }
@@ -816,7 +847,7 @@
     };
     document.addEventListener('keydown', onKey);
     // Wochen-Waage: welche Fertigkeit die offene Karte übt
-    if (App.skillTime) App.skillTime.setCardSource(() => { if (!cur || !ent) return null; const m = answerable(ent) ? modeFor(ent) : 'off'; return App.compassLogic.cardSkill(ent.dir, m, ent.pad ? 'pad' : conjWrite(ent) ? 'write' : ent.kind === 'conj' ? 'conj' : ''); });
+    if (App.skillTime) App.skillTime.setCardSource(() => { if (!cur || !ent) return null; if (ent.kind === 'gram') return 'l'; const m = answerable(ent) ? modeFor(ent) : 'off'; return App.compassLogic.cardSkill(ent.dir, m, ent.pad ? 'pad' : conjWrite(ent) ? 'write' : ent.kind === 'conj' ? 'conj' : ''); });
     App.screenItem = () => cur; // fürs Forum: „Diese Karte anhängen“
     App.parkHere = () => { wantPark = true; }; // „Eintrag öffnen“ außerhalb der Karte (Vergleichen-Fenster) parkt die Runde ebenso
     App.onLeave(() => {
@@ -825,7 +856,8 @@
       document.removeEventListener('keydown', onKey);
       if (ans && ans.pad) ans.pad.stop();
       if (ans && ans.rec) ans.rec.stop(true);
-      if (wantPark && cur) parked = { hash: home, origin: from, opts, entries: [ent].concat(queue).map((e) => Object.assign({}, e, { known: cardKnown(e) })), done, right, total, run, cnt: RC.copy(cnt), open: flipped, suggest: flipped ? suggest : null, picked };
+      if (gcard) gcard.stop();
+      if (wantPark && cur) parked = { hash: home, origin: from, opts, entries: [ent].concat(queue).map((e) => Object.assign({}, e, { known: cardKnown(e) })), done, right, total, run, cnt: RC.copy(cnt), gram: gcol.dump(), open: flipped, suggest: flipped ? suggest : null, picked };
       if (App.manhole) App.manhole.hold(false); // Runde verlassen (auch geparkt): Gesammeltes nicht länger zurückhalten
     });
     next();
@@ -840,180 +872,6 @@
         const sb = suggest !== null && !(faces && faces.choices) && stage.querySelector(`.grade-row [data-g="${suggest}"]`); if (sb) sb.classList.add('suggest');
       }
     }
-  }
-
-  // =========================================================
-  // Übersetzungsübungen
-  // =========================================================
-  const T = App.translateLogic;
-  // Wortvorrat des Satzgenerators: Vokabeln plus Ausdrücke. Zeitwörter und Farben stehen nur bei den Ausdrücken;
-  // ihre Angaben für den Satzgenerator liegen in gen
-  const genWords = () => App.itemsOf('vocab').concat(App.itemsOf('phrase').map((p) => (p.gen ? Object.assign({}, p, p.gen) : p)));
-  // Füllwort neben der Lernschlange: was du schon lesen kannst
-  const canRead = (it) => App.vocabStatus(it.id) === 'known';
-  const BUILD = { fill: JP.fill, plain: JP.plain, pick: App.pick, shuffle: App.shuffle, meaning: App.exMeaning, situations: (g) => App.drillLogic.field(g, 'situations') || [] };
-  // Für „Grammatik auffrischen“ (js/grammar-refresh.js): derselbe Wortvorrat, dieselben Bausteine, dieselbe Runde
-  App.translateKit = { words: () => genWords(), canRead, BUILD, run: (...a) => runExercises(...a) };
-
-  App.route('/ueben/saetze', (view, p, q) => {
-    const sec = App.SECTIONS.grammar;
-    const session = q.s ? App.item(q.s) : null;
-    let maxL = +(q.max || (session && +session.bookLesson) || S.settings.level || 12);
-    if (!maxL || isNaN(maxL)) maxL = 12;
-    const byLesson = (a, b) => (lessonNum(a) || 0) - (lessonNum(b) || 0);
-    const allG = App.itemsOf('grammar').sort(byLesson);
-    // Aus dem Kompass (gs = Ids der gewählten Stufe, gsl = Name der Auswahl): genau diese Punkte
-    const gsIds = q.gs ? String(q.gs).split(',').filter((id) => App.item(id)) : null;
-    let preset = gsIds && gsIds.length ? gsIds : q.g ? [q.g] : session ? (session.grammarIds || []) : null;
-    // Ohne Thema und ohne Stunde kommt die Übung aus der Lernschlange; „Niveau“ = alles bis zur gewählten Lektion
-    const fixed = !!(q.g || session || (gsIds && gsIds.length));
-    const byQueue = !fixed && q.src !== 'niveau';
-    const words = genWords();
-    const pot = byQueue ? T.queuePot(words, allG, App.wordState, canRead) : null;
-    const listG = byQueue ? pot.grammar.concat(pot.grammarKnown).sort(byLesson)
-      : gsIds && gsIds.length ? allG.filter((g) => gsIds.includes(g.id))
-      : allG.filter((g) => g.source !== 'Genki I' || (lessonNum(g) || 0) <= maxL);
-    const selected = new Set(byQueue ? (pot.grammar.length ? pot.grammar : pot.grammarKnown).map((g) => g.id) : preset && preset.length ? preset : listG.map((g) => g.id));
-    const dir = q.dir || 'de';
-    const srcSeg = fixed ? '' : `<div class="seg">${[['', 'Lernschlange'], ['niveau', 'Niveau']].map(([k, l]) => `<button class="${(byQueue ? '' : 'niveau') === k ? 'on' : ''}" data-q-src="${k}">${l}</button>`).join('')}</div>`;
-    const head = `<div class="crumbs">${App.backCrumb()} › Übersetzen</div>
-      <div class="page-head"><div class="titles"><h1>Übersetzen <span class="jp-title">翻訳</span></h1><p>${gsIds && gsIds.length ? `Aus dem Kompass: ${esc(q.gsl || 'Auswahl')} (${gsIds.length} ${gsIds.length === 1 ? 'Punkt' : 'Punkte'}) – ` : ''}${session ? `Zur Stunde „${esc(session.title || session.number)}“ – ` : ''}${byQueue ? 'Sätze aus dem, was gerade in deiner Lernschlange ist.' : 'Sätze nur aus Grammatik & Vokabeln bis zu deinem Niveau.'}</p></div></div>`;
-    if (byQueue && !pot.queue.size) {
-      view.innerHTML = `<div class="${sec.cls}">${head}
-        <div class="card" data-setup><div class="stack"><div class="row">${srcSeg}</div>
-          <p data-queue-empty>In deiner Lernschlange ist noch nichts. Dorthin kommt alles, was du beim Einstufen auf „Lernen“ setzt oder bei den Karteikarten schon einmal gewusst hast – es bleibt dort, bis es sitzt.</p>
-          <div class="row"><a class="btn btn-primary" href="#/ueben/karten">${icon('practice')} Zu den Karteikarten</a><button class="btn" data-q-src="niveau">Nach Niveau üben</button></div></div></div></div>`;
-      return;
-    }
-    const nQ = byQueue ? { g: pot.grammar.length, w: pot.queue.size - pot.grammar.length } : null;
-    view.innerHTML = `<div class="${sec.cls}">${head}
-      <div class="card" data-setup><div class="stack">
-        <div class="row">${srcSeg}${byQueue ? '' : `<label class="small"><b>Niveau</b></label><select class="input" data-max>${maxLessonOptions(maxL)}</select>`}
-          <div class="seg">${[['de', 'Deutsch → Japanisch'], ['jp', 'Japanisch → Deutsch'], ['mix', 'Gemischt']].map(([k, l]) => `<button class="${dir === k ? 'on' : ''}" data-q-dir="${k === 'de' ? '' : k}">${l}</button>`).join('')}</div>
-          <select class="input" data-n>${[5, 10, 15, 20].map((n) => `<option ${n === 10 ? 'selected' : ''}>${n}</option>`).join('')}</select><span class="small muted">Sätze</span></div>
-        ${byQueue ? `<div class="small muted" data-queue-info>In der Lernschlange: ${nQ.w} ${nQ.w === 1 ? 'Wort' : 'Wörter'} und ${nQ.g} ${nQ.g === 1 ? 'Grammatikpunkt' : 'Grammatikpunkte'}. Fehlt für einen Satz ein passendes Wort, füllt eines auf, das du schon kannst.</div>` : ''}
-        <details class="adv" ${preset ? 'open' : ''}><summary>Grammatik auswählen (${selected.size} gewählt)</summary>
-          <div class="row" style="margin-bottom:8px"><button class="btn btn-sm" data-all>${byQueue ? 'Alle' : `Alle bis Lektion ${maxL}`}</button><button class="btn btn-sm" data-none>Keine</button></div>
-          <div class="grid cols-2" style="gap:4px">${listG.map((g) => `<label class="picker-row"><input type="checkbox" value="${g.id}" ${selected.has(g.id) ? 'checked' : ''}><span class="badge src" style="--c:${App.sourceColor(g.source)}">L${esc(g.lesson)}</span><span>${esc(g.title)}</span><span class="muted small">${(g.patterns || []).length ? '✦' : ''}${byQueue && !pot.queue.has(g.id) ? ' ● kann ich' : ''}</span></label>`).join('')}</div>
-          <div class="small muted" style="margin-top:6px">✦ = mit Satzmustern (erzeugt immer neue Sätze). Ohne ✦ werden die Beispielsätze genutzt.${byQueue ? ' Zur Auswahl steht die Grammatik aus der Lernschlange und die, die du schon kannst.' : ''}</div></details>
-        <div class="row"><button class="btn btn-primary" data-go>${icon('sparkle')} Übung starten</button></div></div></div>
-      <div data-stage></div></div>`;
-    const setup = view.querySelector('[data-setup]');
-    if (!byQueue) setup.querySelector('[data-max]').onchange = (e) => App.setQuery({ max: e.target.value });
-    setup.querySelector('[data-all]').onclick = () => $$('input[type=checkbox]', setup).forEach((c) => (c.checked = true));
-    setup.querySelector('[data-none]').onclick = () => $$('input[type=checkbox]', setup).forEach((c) => (c.checked = false));
-    const chosen = () => $$('details input[type=checkbox]:checked', setup).map((c) => c.value);
-    setup.querySelector('[data-go]').onclick = () => {
-      const gids = chosen();
-      // Wörter der Lernschlange mit eigenem Satz ergeben auch ohne Grammatik eine Runde
-      if (!gids.length && !(byQueue && pot.sentences.length)) return App.toast('Bitte mindestens einen Grammatikpunkt wählen');
-      const n = +setup.querySelector('[data-n]').value;
-      const grammar = gids.map(App.item).filter(Boolean);
-      let exs;
-      if (byQueue) exs = T.build({ grammar, pool: pot.pool, sentences: pot.sentences, queue: pot.queue, n }, BUILD);
-      else {
-        const pool = words.filter((v) => {
-          if (!T.patternWord(v)) return false;
-          if (session && (session.vocabIds || []).includes(v.id)) return true;
-          const l = lessonNum(v);
-          if (v.source === 'Genki I') return l !== null && l <= maxL;
-          return true; // eigene Wörter (NHK, VHS …) sind immer erlaubt
-        });
-        exs = T.build({ grammar, pool, n }, BUILD);
-      }
-      if (!exs.length) return App.toast(byQueue ? 'Aus der Lernschlange ließen sich dazu keine Sätze bauen – wähle mehr Grammatik aus oder übe nach Niveau.' : 'Dazu konnten keine Sätze erzeugt werden – wähle mehr Grammatik aus.');
-      setup.hidden = true;
-      runExercises(view.querySelector('[data-stage]'), exs, dir);
-    };
-  });
-
-  // Woher ein Satz kommt: ein Grammatikpunkt oder ein Wort der Lernschlange (dann mit dessen eigenem Beispielsatz).
-  // Vor der Lösung verrät die Marke das Wort nicht; hinterher steht es bei der Lösung.
-  // Diktieren ins Antwortfeld (js/dictate.js): Japanisch bei De → Jp, Deutsch bei Jp → De.
-  // Wie im Tagebuch lang: bleibt an, bis man „Fertig“ tippt, prüft oder überspringt – Zeit zum Überlegen mitten im Satz
-  const micBtn = (lang, title) => (App.dictate.supported() ? `<button class="btn btn-sm btn-ghost mic" data-mic="${lang}" title="${title}. Bleibt an, bis du auf „Fertig“ tippst.">${icon('mic')} <span class="mic-label">Diktieren</span></button>` : '');
-  const wordOf = (it) => it.kanji || it.kana || JP.plain(it.jp || '');
-  const exBadge = (it) => `<a class="badge sec ${App.SECTIONS[it.type].cls}" href="${App.link(it)}" target="_blank" style="text-decoration:none">${it.type === 'grammar' ? '文 ' + esc(it.title) : it.type === 'phrase' ? '表 Ausdruck aus der Lernschlange' : '単 Wort aus der Lernschlange'}</a>`;
-
-  // o.onDone(wrong): einmal am Ende der Runde · o.endHtml(): Zeile unter der Wertung · o.endRow: eigene Knöpfe statt „Neue Runde“
-  function runExercises(stage, exs, dirMode, o = {}) {
-    let i = 0, score = 0, skipped = 0;
-    const wrong = [];
-    const show = () => {
-      if (i >= exs.length) {
-        if (o.onDone) o.onDone(wrong);
-        if (App.manhole) { App.manhole.bump('translations', exs.length - skipped); App.manhole.check(); } // Gullideckel: fertige Übersetzungen
-        stage.innerHTML = `<div class="ex-card"><div class="card pad-lg" style="text-align:center"><div class="score-ring">${score} / ${exs.length}</div><h2>${score === exs.length ? '完璧！ Perfekt!' : score > exs.length / 2 ? 'よくできました！' : 'がんばって！ Dranbleiben!'}</h2>
-          ${wrong.length ? `<div class="section-title">Zum Wiederholen</div><div class="stack" style="text-align:left">${wrong.map((e) => `<div class="example"><div class="grow"><div class="jp-s" lang="ja">${JP.ruby(e.jp)}</div><div class="de-s">${esc(e.de)}</div><a class="small" href="${App.link(e.g)}">${esc(e.g.title || wordOf(e.g))}</a></div></div>`).join('')}</div>` : ''}
-          ${o.endHtml ? o.endHtml() : ''}
-          <div class="row" style="justify-content:center;margin-top:16px">${o.endRow || `${App.backBtn('Übersicht')}<button class="btn btn-primary" data-again>Neue Runde</button>`}</div></div></div>`;
-        const again = stage.querySelector('[data-again]');
-        if (again) again.onclick = () => App.render();
-        return;
-      }
-      const e = exs[i];
-      const dir = e.sit ? 'de' : dirMode === 'mix' ? (Math.random() < 0.5 ? 'de' : 'jp') : dirMode;
-      const kanaSol = e.kana || JP.kana(e.jp);
-      // Höflich oder schlicht? Sonst ist 置きました/置いた geraten
-      const reg = dir === 'de' ? App.translateLogic.registerOf(e, JP.plain) : null;
-      const regChip = reg ? ` <span class="badge" style="margin-left:6px;${reg === 'polite' ? 'background:var(--fuji-soft);color:var(--fuji)' : 'background:var(--matcha-soft);color:var(--matcha)'}" title="${reg === 'polite' ? 'Satzende mit です/ます (〜ます, 〜ました, 〜ません …)' : 'Satzende in der schlichten Form (Wörterbuchform, 〜た, 〜ない, だ …)'}">${reg === 'polite' ? 'höflich · です/ます' : 'schlicht · Wörterbuch-/た-Form'}</span>` : '';
-      stage.innerHTML = `<div class="ex-card ${App.furiClass()}"><div class="row between small muted" style="margin-bottom:8px"><span>Satz ${i + 1} / ${exs.length}</span>${exBadge(e.g)}</div>
-        <div class="progress" style="margin-bottom:14px"><i style="width:${(i / exs.length) * 100}%"></i></div>
-        <div class="card pad-lg">
-          ${e.sit ? `<div class="small muted">Antworte auf Japanisch:${regChip}</div>
-          <div class="ex-prompt jp" lang="ja">${JP.ruby(e.q)} ${App.speakBtn(e.q)}</div><div class="muted" style="margin:-4px 0 8px">Hinweis: ${esc(e.de)}</div>`
-          : `<div class="small muted">${dir === 'de' ? 'Übersetze ins Japanische:' : 'Übersetze ins Deutsche:'}${regChip}</div>
-          <div class="ex-prompt ${dir === 'jp' ? 'jp' : ''}" ${dir === 'jp' ? 'lang="ja"' : ''}>${dir === 'de' ? esc(e.de) : JP.ruby(e.jp)} ${dir === 'jp' ? App.speakBtn(e.jp) : ''}</div>`}
-          ${dir === 'de' ? '<div data-ansfield></div>'
-          : `<textarea class="input" style="width:100%;font-size:19px" rows="2" placeholder="Deine Übersetzung …"></textarea>${App.dictate.supported() ? `<div class="row" style="margin-top:8px">${micBtn('de-DE', 'Auf Deutsch sprechen – der Text erscheint im Antwortfeld')}</div>` : ''}`}
-          <div class="row" style="margin-top:14px"><button class="btn btn-primary" data-check>${icon('check')} ${dir === 'de' ? 'Prüfen' : 'Lösung zeigen'}</button><button class="btn btn-ghost" data-skip>Überspringen</button></div>
-          <div data-sol></div></div></div>`;
-      // Deutsch → Japanisch: Antwortfeld wie auf den Karteikarten (Stift oder Tastatur, App.answerField), Mikrofon daneben
-      let checked = false, waiting = false;
-      const enter = () => { if (!checked) check(); else { const b = stage.querySelector('[data-res="1"]'); if (b && stage.querySelector('.verdict.ok')) b.click(); } };
-      const field = dir === 'de' ? App.answerField(stage.querySelector('[data-ansfield]'), { onEnter: enter, extra: micBtn('ja-JP', 'Auf Japanisch sprechen – der Text erscheint im Antwortfeld') }) : null;
-      const ta = stage.querySelector('textarea');
-      const inp = () => (field ? field.inp() : ta);
-      const mic = stage.querySelector('[data-mic]');
-      // Prüfen und Überspringen beenden ein laufendes Diktat: was im Feld steht, gilt
-      const micStop = () => App.dictate.stopFor(inp(), { now: true });
-      if (mic) mic.onclick = () => App.dictate.toggle(inp(), mic, mic.dataset.mic, { long: true });
-      if (ta) setTimeout(() => App.autoFocus(ta), 50);
-      const check = async () => {
-        if (checked || waiting) return;
-        micStop();
-        waiting = true;
-        const ans = (field ? await field.value() : ta.value).trim();
-        waiting = false;
-        if (checked) return;
-        checked = true;
-        if (field) field.lock();
-        let auto = null;
-        if (dir === 'de' && ans) {
-          // Stift: unverändert übernommen = auch die nächsten Vorschläge der Erkennung zählen
-          const rs = field.cands().map((s) => App.drillLogic.sameAnswer(s, App.drillLogic.solutionsOf(e), App.kanjiReadings()));
-          const r = rs.find((x) => x && x.ok) || rs[0];
-          auto = r ? r.ok : null;
-        }
-        const words = (e.words || []).filter(Boolean);
-        stage.querySelector('[data-sol]').innerHTML = `<div class="solution">
-          ${auto === true ? '<div class="verdict ok">✓ Richtig!</div>' : auto === false ? '<div class="verdict no">Nicht ganz – vergleiche:</div>' : ''}
-          <div class="small muted" style="margin-top:8px">Lösung</div>
-          ${dir === 'de' ? `<div class="sol-jp" lang="ja">${JP.ruby(e.jp)} ${App.speakBtn(e.jp)}</div><div class="small muted" lang="ja">${esc(kanaSol)}</div>${(e.alt || []).length ? `<div class="small muted" style="margin-top:6px">Auch richtig: <span lang="ja">${e.alt.map((a) => JP.ruby(a)).join(' · ')}</span></div>` : ''}` : `<div style="font-size:21px;font-weight:800">${esc(e.de)}</div><div class="small muted" lang="ja">${esc(kanaSol)}</div>`}
-          ${words.length ? `<div class="row" style="margin-top:10px;gap:6px">${words.map((w) => `<a class="badge" style="background:var(--fuji-soft);color:var(--fuji);text-decoration:none" href="${App.link(w)}" target="_blank" lang="ja">${esc(wordOf(w))} = ${esc(w.de)}</a>`).join('')}</div>` : ''}
-          <div class="row" style="margin-top:14px">${auto === true ? `<button class="btn btn-primary" data-res="1">Weiter ${icon('next')}</button>` : `<button class="btn" style="background:var(--shu-soft)" data-res="0">✗ Hatte ich falsch</button><button class="btn" style="background:var(--matcha-soft)" data-res="1">✓ Hatte ich richtig</button>`}</div></div>`;
-        stage.querySelector('[data-check]').hidden = true;
-      };
-      stage.querySelector('[data-check]').onclick = check;
-      stage.querySelector('[data-skip]').onclick = () => { micStop(); if (field) field.lock(); wrong.push(e); skipped++; i++; show(); };
-      if (ta) ta.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' && !ev.shiftKey && !ev.isComposing) { ev.preventDefault(); enter(); } });
-      stage.querySelector('[data-sol]').addEventListener('click', (ev) => {
-        const b = ev.target.closest('[data-res]'); if (!b) return;
-        if (b.dataset.res === '1') { score++; if (dir === 'de' && e.g && e.g.type === 'grammar' && App.compass) App.compass.made(e.g.id); } else wrong.push(e); // Kompass: selbst gebildet
-        i++; show();
-      });
-    };
-    show();
   }
 
   // =========================================================

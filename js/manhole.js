@@ -153,7 +153,7 @@
     words: ['Wort', 'Wörter'], kanji: ['Kanji', 'Kanji'], grammar: ['Grammatik-Eintrag', 'Grammatik-Einträge'],
     phrases: ['Ausdruck', 'Ausdrücke'], counters: ['Zähler', 'Zähler'],
     reviews: ['Wiederholung', 'Wiederholungen'], kanjiWritten: ['Kanji schreiben', 'Kanji schreiben'],
-    diary: ['Tagebuch-Satz', 'Tagebuch-Sätze'], translations: ['Übersetzung', 'Übersetzungen'],
+    diary: ['Tagebuch-Satz', 'Tagebuch-Sätze'], translations: ['Grammatik-Aufgabe', 'Grammatik-Aufgaben'],
     ownVocab: ['eigene Vokabel', 'eigene Vokabeln'], nhk: ['Wort aus NHK', 'Wörter aus NHK'],
     forumPosts: ['Forum-Beitrag', 'Forum-Beiträge'], dailySentences: ['Satz des Tages', 'Sätze des Tages'],
     openDays: ['Tag', 'Tage'], flame: ['Tag Flamme', 'Tage Flamme'], dayAll: ['volle Tagesliste', 'volle Tageslisten'],

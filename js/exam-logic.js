@@ -46,10 +46,42 @@
     return L.unlocked(pct) ? 'open' : 'locked';
   };
   // Fehler zurück: was mit einem Eintrag passiert – [welche Karte, Lernstand, Zusatz] (active = Deutsch → Japanisch)
+  // Grammatik läuft nicht über setCheck, sondern über L.grammarBack (eigene Grammatik-Lernschlange)
   L.backOps = (it, direct) => {
-    if (it.type === 'grammar') return [['self', 'unchecked', null]]; // Grammatik kennt keine Lernschlange: wieder „offen“
+    if (it.type === 'grammar') return [];
     const q = ['self', 'learn', { queued: 1 }];
     return direct ? [q, ['active', 'learn', { queued: 1 }]] : [q];
+  };
+  // Fehler zurück für einen Grammatikpunkt: neuer Lernstand-Eintrag oder null (= unverändert lassen).
+  // Ungeprüft → in die Lernschlange (nur mit Aufgaben) · Lernschlange → wie ein Fehler, bald fällig
+  // · Kann ich → wie eine falsche Kontrolle (zweite Chance) · „Nicht mehr abfragen“ → bleibt
+  L.grammarBack = (s, id, now, hasTasks, rnd) => {
+    const G = App.grammarSrs;
+    if (s && s.off) return null;
+    if (G.status(s) === 'unchecked') return hasTasks ? G.enqueue(id, now) : null;
+    return G.after(s, [false], now, rnd);
+  };
+  // Plan für „Fehler zurück“: words = Nicht-Grammatik-Ids (über setCheck), gram = neue Grammatik-Lernstände;
+  // count = was sich wirklich ändert (Grammatik ohne neuen Stand – aus, ohne Aufgaben – zählt in der Meldung nicht)
+  L.backPlan = (ids, itemOf, srsOf, now, hasTasks, rnd) => {
+    const words = [], gram = [];
+    for (const id of ids) {
+      const it = itemOf(id);
+      if (!it) continue;
+      if (it.type !== 'grammar') { words.push(id); continue; }
+      const n = L.grammarBack(srsOf(id), id, now, hasTasks(id), rnd);
+      if (n) gram.push(n);
+    }
+    return { words, gram, count: words.length + gram.length };
+  };
+
+  // Freischalt-Prozent: Vokabeln und Kanji zählen bei „Kann ich“, Grammatik schon ab der Lernschlange
+  // (stateOf(it) = 'known' | 'queue' | 'open' wie App.wordState). null = Stufe hat keine Einträge.
+  L.unlockPct = (items, stateOf) => {
+    if (!items.length) return null;
+    let ok = 0;
+    items.forEach((it) => { const st = stateOf(it); if (st === 'known' || (it.type === 'grammar' && st === 'queue')) ok++; });
+    return Math.floor((ok / items.length) * 100);
   };
 
   // ---------- Zufall (fester Startwert = gleiche Prüfung, z. B. für Tests) ----------

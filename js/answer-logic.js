@@ -75,13 +75,40 @@
     });
     return { kanji, kana, segs };
   };
+  // Schreibweise direkt aus der Furigana-Notation: jede Gruppe (毎日[まいにち], 学校[がっこう]) bleibt ein eigenes Stück –
+  // sicherer als Kanji + Kana nachträglich aufzuteilen (毎日七時に… würde sonst bei まい|に|ち getrennt)
+  const reFuri = new RegExp('\\{([^}]+)\\}\\[([^\\]]+)\\]|([' + KANJI + ']+)\\[([^\\]]+)\\]', 'g');
+  const formNotation = (jp, readingsOf) => {
+    const segs = [];
+    const kanaSeg = (t) => { t = A.clean(t); if (!t) return; const last = segs[segs.length - 1]; if (last && !last.r) last.k += t; else segs.push({ k: t }); };
+    let at = 0;
+    String(jp).replace(reFuri, (m, g1, r1, k2, r2, idx) => {
+      kanaSeg(jp.slice(at, idx));
+      at = idx + m.length;
+      const base = A.clean(g1 || k2), r = hira(A.clean(r1 || r2));
+      if (!base) return m;
+      const split = !g1 && Array.from(base).length > 1 && splitRun(base, r, readingsOf);
+      if (split) Array.from(base).forEach((c, j) => segs.push({ k: c, r: split[j] }));
+      else segs.push({ k: base, r });
+      return m;
+    });
+    kanaSeg(jp.slice(at));
+    return { kanji: segs.map((s) => s.k).join(''), kana: segs.map((s) => s.r || s.k).join(''), segs };
+  };
   // readingsOf(Zeichen) → { on, kun } oder null (Kanji ohne Eintrag: nur ganz als Kanji oder ganz als Lesung)
+  // phrase: also-Einträge mit jp (Furigana-Notation) werden nach ihren Gruppen zerlegt
   A.forms = (it, readingsOf) => {
-    const list = it.type === 'phrase'
-      ? [[JP.plain(it.jp || ''), JP.kana(it.jp || '')]].concat((it.also || []).map((x) => [x.kanji, x.kana]))
-      : [[it.kanji, it.kana]];
     const na = it.type === 'vocab' && it.pos === 'na-adj';
-    return list.filter(([k, r]) => k || r).map(([k, r]) => Object.assign(form(k, r, readingsOf), { na }));
+    if (it.type === 'phrase') {
+      const out = [];
+      if (it.jp) out.push(form(JP.plain(it.jp), JP.kana(it.jp), readingsOf));
+      (it.also || []).forEach((x) => {
+        if (x.jp != null) { const f = formNotation(x.jp, readingsOf); if (f.segs.length) out.push(f); }
+        else if (x.kanji || x.kana) out.push(form(x.kanji, x.kana, readingsOf));
+      });
+      return out.map((f) => Object.assign(f, { na }));
+    }
+    return it.kanji || it.kana ? [Object.assign(form(it.kanji, it.kana, readingsOf), { na })] : [];
   };
 
   // ---------- Vergleich ----------
@@ -139,6 +166,51 @@
     }
     const r = A.check(list[0], forms);
     return Object.assign(r, { heard: list[0] });
+  };
+  // ---------- Kanji in der Antwort, wo die Lösung Kana hat (IME: にじかん → 二時間, きのう → 昨日) ----------
+  // Wörter, deren Lesung sich nicht auf die einzelnen Kanji verteilen lässt (gelten auch ohne Kanji-Lesungen)
+  const JUKU = { 昨日: ['きのう'], 今日: ['きょう'], 明日: ['あした', 'あす'], 今朝: ['けさ'], 今年: ['ことし'], 一人: ['ひとり'], 二人: ['ふたり'],
+    二十歳: ['はたち'], 一日: ['ついたち'], 二十日: ['はつか'], 大人: ['おとな'], 時計: ['とけい'], 上手: ['じょうず'], 下手: ['へた'], 部屋: ['へや'],
+    眼鏡: ['めがね'], 土産: ['みやげ'], 果物: ['くだもの'], 一昨日: ['おととい'], 一昨年: ['おととし'], 毎朝: ['まいあさ'], 今晩: ['こんばん'] };
+  const JUKU_KEYS = Object.keys(JUKU).sort((a, b) => b.length - a.length);
+  // Wie A.check für eine Schreibweise, aber jedes Kanji der Antwort darf Kana der Lösung ersetzen, wenn eine seiner
+  // Lesungen (readingsOf) oder ein Wort aus JUKU genau diese Kana ergibt. Kanji der Lösung bleiben streng (橋 ≠ 箸).
+  // → { ok: true, exact, missing, answer } oder null
+  A.checkKanjiForKana = (raw, f, readingsOf) => {
+    const ans = A.clean(raw);
+    if (!ans || !f || !reKanji.test(ans)) return null;
+    const a = Array.from(ans);
+    const toks = [];
+    f.segs.forEach((s) => { if (s.r) toks.push({ k: s.k, r: hira(s.r) }); else Array.from(hira(s.k)).forEach((c) => toks.push({ c })); });
+    const spells = (j, v) => { const cs = Array.from(v); return cs.every((c, n) => toks[j + n] && toks[j + n].c === c) ? cs.length : 0; };
+    const readOf = (i) => { const c = a[i] === '々' && i ? a[i - 1] : a[i]; const k = readingsOf && readingsOf(c); return k ? variants(k) : []; };
+    const memo = new Map();
+    // Ergebnis: Liste der Kanji der Lösung, die als Kana geschrieben sind, oder null
+    const go = (i, j) => {
+      if (i === a.length) return j === toks.length ? [] : null;
+      const key = i + ',' + j;
+      if (memo.has(key)) return memo.get(key);
+      memo.set(key, null);
+      let out = null;
+      const t = toks[j];
+      const rest = a.slice(i).join('');
+      if (t && t.k) {
+        if (rest.startsWith(t.k)) out = go(i + Array.from(t.k).length, j + 1);
+        if (!out && hira(rest).startsWith(t.r)) { const m = go(i + Array.from(t.r).length, j + 1); if (m) out = Array.from(t.k).concat(m); }
+      } else if (!reKanji.test(a[i])) {
+        if (t && t.c === hira(a[i])) out = go(i + 1, j + 1);
+      } else {
+        for (const w of JUKU_KEYS) {
+          if (out || !rest.startsWith(w)) continue;
+          for (const r of JUKU[w]) { const n = spells(j, r); if (n && (out = go(i + Array.from(w).length, j + n))) break; }
+        }
+        for (const v of out ? [] : readOf(i)) { const n = spells(j, v); if (n && (out = go(i + 1, j + n))) break; }
+      }
+      memo.set(key, out);
+      return out;
+    };
+    const missing = go(0, 0);
+    return missing ? { ok: true, exact: !missing.length, missing, answer: ans } : null;
   };
   // Stift: Vorschläge der Erkennung, bester zuerst. Passt einer der ersten drei, gilt er – sonst zählt der beste
   A.CANDS = 3;

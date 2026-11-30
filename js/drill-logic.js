@@ -5,21 +5,39 @@
   const D = App.drillLogic = {};
 
   // ---------- Antwortvergleich (auch für Übersetzen) ----------
-  // Ein Satzanfang 私は (auch verschrieben als わたしわ) darf fehlen oder dastehen; のです gilt wie んです
+  // Ein Satzanfang 私は (auch verschrieben als わたしわ) darf fehlen oder dastehen; のです gilt wie んです –
+  // nur am Ende oder vor か/ね/よ/が/けど, denn die Antwort kommt ohne Satzzeichen an (…ので、好きです → …のですきです bleibt ので);
+  // verneintes では gilt wie じゃ (先生ではないです = 先生じゃないです, auch ではありません/ではなかった)
   const SELF = /^(?:私\[わたし\]|私|わたし)[はわ]/;
-  const prep = (s) => String(s ?? '').trim().replace(SELF, '').replace(/のです/g, 'んです');
+  const prep = (s) => String(s ?? '').trim().replace(SELF, '').replace(/のです(?=$|[、。！？!?,.\s]|か|ね|よ|が|けど)/g, 'んです').replace(/では(?=ない|なかった|ありません)/g, 'じゃ');
+
+  // Ziffern → Kanji-Zahl (2時15分 → 二時十五分, １９歳 → 十九歳), wie sie die Lösungen schreiben. Nur 1–9999 ohne führende 0;
+  // 0, 090…, Zahlen mit mehr als 4 Stellen und Teile von Nummern (090-1234, 3:30, 1.5) bleiben unverändert –
+  // die braucht Genki I nicht als Kanji-Zahl, und eine Telefonnummer liest man Ziffer für Ziffer.
+  const DIG = '〇一二三四五六七八九';
+  const toKanji = (n) => [[1000, '千'], [100, '百'], [10, '十']].reduce((out, [u, k]) => {
+    const d = Math.floor(n.v / u); n.v %= u;
+    return out + (d ? (d > 1 ? DIG[d] : '') + k : '');
+  }, '') + (n.v ? DIG[n.v] : '');
+  D.kanjiNum = (s) => String(s ?? '')
+    .replace(/[０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0))
+    .replace(/(^|[^0-9\-－‐:：.．,，])([1-9][0-9]{0,3})(?![0-9\-－‐:：.．,，])/g, (m, pre, num) => pre + toKanji({ v: Number(num) }));
 
   // solutions: Lösungen in Notation mit Furigana oder als { kanji, kana }, die erste ist die Musterlösung.
   // null = nichts eingegeben · sonst Ergebnis wie App.answerLogic.check
   D.sameAnswer = (raw, solutions, readingsOf) => {
     const A = App.answerLogic;
-    const ans = A.clean(raw);
+    const ans = A.clean(D.kanjiNum(raw));
     if (!ans) return null;
-    const pairs = (solutions || []).filter(Boolean).map((s) => (typeof s === 'string' ? [JP.plain(s), JP.kana(s)] : [s.kanji || '', s.kana || '']));
-    if (!pairs.length) return null;
-    const formsOf = (f) => A.forms({ type: 'phrase', jp: '', also: pairs.map(([k, r]) => ({ kanji: f(k), kana: f(r) })) }, readingsOf);
-    const r = A.check(prep(ans), formsOf(prep));
+    // Notation bleibt erhalten (Furigana-Gruppen = eigene Stücke), { kanji, kana } wie gehabt
+    const sols = (solutions || []).filter(Boolean);
+    if (!sols.length) return null;
+    const formsOf = (f) => A.forms({ type: 'phrase', jp: '', also: sols.map((s) => (typeof s === 'string' ? { jp: f(s) } : { kanji: f(s.kanji || ''), kana: f(s.kana || '') })) }, readingsOf);
+    const forms = formsOf(prep);
+    const r = A.check(prep(ans), forms);
     if (r && r.ok) return r;
+    // Kanji, wo die Lösung Kana hat (二時間 für にじかん, 昨日 für きのう)
+    for (const f of forms) { const k = A.checkKanjiForKana(prep(ans), f, readingsOf); if (k) return k; }
     // wie die alte Übersetzen-Prüfung: は/わ, へ/え, を/お und ー sind egal – hier auch, wenn Kanji in der Antwort stehen
     const loose = (s) => s.replace(/は/g, 'わ').replace(/へ/g, 'え').replace(/を/g, 'お').replace(/ー/g, '');
     const r2 = A.check(loose(prep(ans)), formsOf((s) => loose(prep(s))));

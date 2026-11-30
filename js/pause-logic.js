@@ -47,7 +47,10 @@
     for (const s of recs) {
       if (!s || typeof s.due !== 'number' || !s.due) continue;
       if (P.reviewed(s) && s.last >= today) continue;
-      out.push(Object.assign({}, s, { due: P.addDays(s.due, n) }));
+      const c = Object.assign({}, s, { due: P.addDays(s.due, n) });
+      if (typeof s.ctl === 'number' && s.ctl) c.ctl = P.addDays(s.ctl, n); // Grammatik: Kontrolle
+      if (typeof s.chance === 'number' && s.chance) c.chance = P.addDays(s.chance, n); // Grammatik: zweite Chance
+      out.push(c);
     }
     return out;
   };

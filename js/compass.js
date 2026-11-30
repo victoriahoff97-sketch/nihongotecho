@@ -9,7 +9,7 @@
 
   // ---------- Kompass: Zählen ----------
   App.compass = {
-    // Grammatikpunkt selbst richtig gebildet (Übersetzen Deutsch → Japanisch, Umformen)
+    // Grammatikpunkt selbst richtig gebildet (Grammatik-Aufgaben Umformen/Bilden, Umformen-Übung)
     made: (id) => { if (id) App.saveSettings({ gramMade: C.bump(S.settings.gramMade, id) }, { silent: true }); },
   };
   const ownDocs = () => (App.aLogic ? Array.from(S.items.values()).filter((x) => x.type === 'journal' || x.type === 'answer').map((x) => ({ item: x, text: App.aLogic.plainText(x.html) })) : []);
@@ -45,15 +45,15 @@
     view.innerHTML = `<div class="sec-grammar">
       <div class="crumbs">${App.backCrumb()} › Kompass</div>
       <div class="page-head"><div class="titles"><h1>Grammatik-Kompass <span class="jp-title">羅針盤</span></h1>
-        <p>Welche Grammatik kannst du schon <b>selbst bilden</b>? Ein ● für jedes Mal: richtig übersetzt (Deutsch → Japanisch), richtig umgeformt oder in einem eigenen Satz im Tagebuch bzw. Smalltalk benutzt. Ab ${C.SAFE} gilt ein Punkt als sicher.</p></div></div>
+        <p>Welche Grammatik kannst du schon <b>selbst bilden</b>? Ein ● für jedes Mal: richtig umgeformt oder selbst gebildet (Grammatik-Aufgaben) oder in einem eigenen Satz im Tagebuch bzw. Smalltalk benutzt. Ab ${C.SAFE} gilt ein Punkt als sicher.</p></div></div>
       <div class="kp-levels">${LV.map(tile).join('')}</div>
       ${s.total ? `<div class="card">
         <div><b style="font-size:22px;color:var(--matcha)">${s.safe}</b> von ${s.total} ${level}-Punkten sicher · <b>${s.started}</b> angefangen · <span class="muted">${s.none} noch nicht selbst gebildet</span></div>
         <div class="progress kp-bar"><i style="width:${pct(s.safe)}%;background:var(--matcha)"></i><i style="width:${pct(s.started)}%;background:var(--matcha-soft)"></i></div>
         <div class="row" style="margin-top:12px;gap:6px;flex-wrap:wrap"><span class="seg">${seg('st', '', 'Alle')}${seg('st', '0', 'Noch nicht')}${seg('st', '1', 'Angefangen')}${seg('st', '2', 'Sicher')}</span>
-          ${list.length ? `<a class="btn btn-sm" href="#/ueben/saetze?${new URLSearchParams({ gs: list.map((r) => r.it.id).join(','), gsl: level + ' · ' + ({ 0: 'Noch nicht', 1: 'Angefangen', 2: 'Sicher' }[show] || 'Alle') }).toString()}" title="Übt genau die ${list.length} Punkte dieser Auswahl">${icon('edit')} Übersetzen üben (${list.length})</a>` : ''}</div>
+          ${list.length ? `<a class="btn btn-sm" href="#/ueben/grammatik?${new URLSearchParams({ gs: list.map((r) => r.it.id).join(','), gsl: level + ' · ' + ({ 0: 'Noch nicht', 1: 'Angefangen', 2: 'Sicher' }[show] || 'Alle') }).toString()}" title="Übt genau die ${list.length} Punkte dieser Auswahl">${icon('edit')} Grammatik üben (${list.length})</a>` : ''}</div>
         <div class="kp-grid">${list.map(chip).join('') || '<p class="muted small">Nichts in dieser Auswahl.</p>'}</div>
-        <p class="small muted" style="margin:10px 0 0">Antippen öffnet den Grammatikpunkt – dort gibt es „Übersetzungsübung zu diesem Thema“. Gezählt wird ab dem 22. November 2026; eigene Sätze auch von früher.</p></div>`
+        <p class="small muted" style="margin:10px 0 0">Antippen öffnet den Grammatikpunkt – dort gibt es „Üben“ mit Aufgaben zu diesem Punkt. Gezählt wird ab dem 22. November 2026; eigene Sätze auch von früher.</p></div>`
       : `<div class="card"><p>Noch keine ${level}-Grammatik in deiner Sammlung.</p><a class="btn" href="#/pakete">${icon('download')} JLPT-${level}-Paket holen</a></div>`}
     </div>`;
   });
@@ -89,7 +89,7 @@
   const current = () => {
     const hash = (location.hash || '').replace(/^#/, '');
     const path = hash.split('?')[0], qs = new URLSearchParams(hash.split('?')[1] || '');
-    const inRound = cardSrc && /^\/ueben\/(karten|heute|kimon|auffrischen|grammatik-auffrischen)/.test(path);
+    const inRound = cardSrc && /^\/ueben\/(karten|heute|kimon|auffrischen)/.test(path);
     const playing = mediaOn();
     const ctx = {
       path,
@@ -98,7 +98,6 @@
       playing,
       wrote: (Date.now() - lastWrite) / 1000 <= C.IDLE,
       card: inRound ? cardSrc() : undefined,
-      jpPrompt: !!document.querySelector('.ex-card .ex-prompt.jp'),
       einstufenDe: qs.get('dir') === 'de',
     };
     return { skill: C.skillOf(ctx), playing };

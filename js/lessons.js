@@ -192,7 +192,7 @@
       body.innerHTML = `<div class="split"><div><div class="card pad-lg summary-doc" data-sum>${App.sessionSummary(s)}</div></div>
         <aside><div class="card"><h3>Eigenes Fazit</h3><textarea class="input" style="width:100%" rows="6" data-note placeholder="Was war schwierig? Was will ich wiederholen?">${esc(s.summaryNote || '')}</textarea></div>
         <div class="card stack"><span class="small muted">Die Zusammenfassung entsteht automatisch aus den verknüpften Einträgen, deinen Überschriften und <mark>Markierungen</mark> in der Mitschrift.</span>
-        <a class="btn btn-sec" href="#/ueben/saetze?s=${encodeURIComponent(s.id)}">${icon('sparkle')} Übungen zu dieser Stunde</a></div></aside></div>`;
+        <a class="btn btn-sec" href="#/ueben/grammatik?s=${encodeURIComponent(s.id)}" title="Aufgaben zur Grammatik dieser Stunde – ändert nichts am Lernstand">${icon('sparkle')} Grammatik dieser Stunde üben</a></div></aside></div>`;
       const ta = body.querySelector('[data-note]');
       ta.addEventListener('input', App.debounce(async () => { await save({ summaryNote: ta.value }); body.querySelector('[data-sum]').innerHTML = App.sessionSummary(s); }, 600));
     }

@@ -147,6 +147,8 @@
     if (App.news) App.news.boot();
     // ein paar Tage nicht wiederholt: gleich anbieten, die verpassten Tage zu überspringen (js/pause.js)
     if (App.pause) App.pause.boot();
+    // Grammatik-Lernschlange: einmal fragen, was mit dem schon gelernten Genki-I-Grammatik-Stand passiert (js/vocabcheck.js)
+    if (App.grammarMigrateBoot) App.grammarMigrateBoot();
     // angefangene Wortliste (Vokabeln importieren) noch im Zwischenspeicher: Hinweis zum Weitermachen (js/vocabcheck.js)
     if (App.importDraftBoot) setTimeout(App.importDraftBoot, 1500);
     // eigene Vokabeln ohne Beispielsatz aus dem Satz-Index der Pakete auffüllen (einmal je Index-Version)

@@ -1034,7 +1034,7 @@
       const jpChars = (exText.match(/[぀-ヿ㐀-鿿]/g) || []).length;
       const latin = (exText.match(/[A-Za-zÄÖÜäöüß]/g) || []).length;
       const isSentence = jpChars >= word.length + 3 && latin <= jpChars / 3;
-      return { line, reading, de, example: isSentence ? exText : '' };
+      return { line, reading, de, example: isSentence ? exText : '', after: after.slice(0, 10) };
     };
     const findExisting = (w) => {
       const h = JP.toHira(w);
@@ -1083,7 +1083,9 @@
       const base = contextInfo ? contextInfo() : {};
       const ctx = Object.assign({}, base, { text: cx.line, date: base.date || App.today() });
       if (!lkRoot) { lkRoot = document.createElement('div'); lkRoot.className = 'lk-float'; document.body.appendChild(lkRoot); App.onLeave(() => lkRoot.remove()); }
+      // Satz + Fundort: Grammatik-Chip mit „Satz als Beispiel merken“ (js/grammar-spot-logic.js)
       App.lookup.open(lkRoot, word, {
+        context: { sentence: cx.example, src: ctx.label || '', after: cx.after },
         onLink: async (r) => {
           const it = await onLookupLink(r, ctx);
           if (!it) return;

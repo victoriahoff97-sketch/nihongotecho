@@ -359,7 +359,7 @@ if (window.AbortController && window.AbortSignal && !AbortSignal.timeout) {
     dayLog: null, // Tagesliste „今日“ auf der Startseite: was heute erledigt ist (js/daycheck-logic.js)
     dayGoals: null, // Tagesliste: eigene Ziele – Ziel / Mag / Aus pro Punkt, Zahlen, eigene Punkte (js/daycheck-logic.js D.goals)
     refresh: null, // Auffrischen der Zahlen-Ausdrücke alle 14 Tage: { last, seen, miss } (js/refresh-logic.js)
-    grammarRefresh: null, // Grammatik auffrischen alle 7 Tage: { last, seen, miss } je Grammatikpunkt (js/grammar-refresh-logic.js)
+    grammarRefresh: null, // nicht mehr benutzt (Grammatik auffrischen entfiel 2026-11-29, ersetzt durch die Grammatik-Lernschlange) – bleibt, damit alte Sicherungen nichts vermissen
     counters: null, // Zähler-Tabellen in den Ausdrücken: selbst gesetztes „Kann ich“ je Zähler { <id>: true/false } (js/counter-data.js)
     listenAt: null, // 今日のリスニング: gemerkte Stelle im offenen Stück { pos, t } (Sekunde)
     shunHeard: [], // Seite „Hören“: gehörte Folgen von Japanese with Shun (Folgen-IDs, js/shun-logic.js)
@@ -390,7 +390,18 @@ if (window.AbortController && window.AbortSignal && !AbortSignal.timeout) {
   // ---------- Einträge ----------
   App.item = (id) => S.items.get(id);
   App.itemsOf = (type) => { const out = []; S.items.forEach((it) => { if (it.type === type) out.push(it); }); return out; };
-  App.saveItem = async (it, { silent } = {}) => {
+  // Beim Nachschlagen gemerkte Sätze (wild: 1, js/grammar-spot-logic.js) überleben Seed- und Paket-Updates: an die neue Liste anhängen, ohne Duplikat
+  App.keepWildExamples = (oldList, newList) => {
+    const plain = (s) => String(s || '').replace(/\[[^\]]*\]/g, '').replace(/\s+/g, '');
+    const wild = (Array.isArray(oldList) ? oldList : []).filter((ex) => ex && ex.wild && ex.jp);
+    const out = Array.isArray(newList) ? newList.slice() : [];
+    const add = wild.filter((ex) => !out.some((x) => x && plain(x.jp) === plain(ex.jp)));
+    return add.length ? out.concat(add) : newList;
+  };
+  // Eintrag trägt gemerkte Sätze → gehört ins Backup, obwohl er sonst unberührt ist
+  App.hasWildExamples = (it) => !!it && Array.isArray(it.examples) && it.examples.some((ex) => ex && ex.wild);
+  // keepSeed: Ergänzung, die Seed-/Paket-Updates nicht abschalten soll (gemerkter Beispielsatz) – kein _edited
+  App.saveItem = async (it, { silent, keepSeed } = {}) => {
     const now = Date.now();
     // neue eigene Vokabel ohne Beispielsatz: den geprüften aus dem Satz-Index der Pakete eintragen (js/examples.js)
     if (!it.created && it.type === 'vocab' && App.exampleFill) await App.exampleFill(it);
@@ -402,7 +413,7 @@ if (window.AbortController && window.AbortSignal && !AbortSignal.timeout) {
     const isNew = !it.created;
     if (isNew) it.created = now;
     it.updated = now;
-    if (it._seed || it._pack || it._wk || it.imported) it._edited = true; // Nutzeränderung: Seed-/Paket-Updates überschreiben den Eintrag nicht mehr (_wk: wird nicht mehr automatisch entfernt; imported: geht nicht in einem Genki-Eintrag auf)
+    if (!keepSeed && (it._seed || it._pack || it._wk || it.imported)) it._edited = true; // Nutzeränderung: Seed-/Paket-Updates überschreiben den Eintrag nicht mehr (_wk: wird nicht mehr automatisch entfernt; imported: geht nicht in einem Genki-Eintrag auf)
     if ((it.type === 'vocab' || it.type === 'kanji') && !it.levelManual && App.levelFor) it.level = App.levelFor(it);
     S.items.set(it.id, it);
     await App.db.put('items', it);
@@ -565,6 +576,7 @@ if (window.AbortController && window.AbortSignal && !AbortSignal.timeout) {
       const cur = S.items.get(raw.id);
       if (cur && (cur._edited || cur._seedHash === h)) continue;
       const it = Object.assign({}, cur || {}, JSON.parse(JSON.stringify(raw)), { _seed: true, _seedHash: h });
+      if (cur) { const ex = App.keepWildExamples(cur.examples, it.examples); if (ex) it.examples = ex; } // gemerkte Sätze bleiben
       if (!it.created) it.created = 0;
       // Seed-Daten tragen pauschal level:"N5" – das JLPT-Niveau kommt aus dem Index (außer bei manueller Wahl)
       if (it.levelManual && cur) it.level = cur.level; // manuelle Wahl bleibt

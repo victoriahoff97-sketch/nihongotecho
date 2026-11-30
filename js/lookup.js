@@ -39,7 +39,8 @@
   const dictResult = (row) => Object.assign(LL.dictResult(row), { entry: row });
   const grammarResult = (it) => ({ id: it.id, grammar: true, jp: JP.plain(it.jp || '') || it.title || '', kana: '', title: it.title || '', meaning: it.summary || App.meaning(it).text });
 
-  LK.search = async (q) => {
+  // ctx.after (optional) = Text direkt nach der Eingabe in ihrem Satz – für zusammengesetzte Grammatik (食べて + ください)
+  LK.search = async (q, ctx = {}) => {
     q = (q || '').trim();
     const dictInstalled = App.dict.installed();
     if (!q) return { own: [], grammar: [], dict: [], dictInstalled };
@@ -61,6 +62,9 @@
     // Gebeugte Formen, Wort + Partikel, ganze Sätze: in Grundformen zerlegen (たべます → 食べる, 今日は → 今日)
     const scanQ = LL.isJp(q) ? q : kanaQ;
     let scanOwn = [], scanDict = [], bases = [];
+    // Grammatik in der Fundstelle (js/grammar-spot-logic.js): Beugung der echten Treffer + Text danach
+    const spots = [];
+    const addSpots = (rules, after, pos) => App.grammarSpot.find(rules, after, { sugi: App.grammarSpot.sugiPos(pos) }).forEach((g) => { if (!spots.includes(g)) spots.push(g); });
     if (scanQ) {
       bases = App.deinflect(scanQ).map((c) => c.base);
       const lookup = LL.combineLookups(ownIx(), dictInstalled ? App.dict.lookup : null);
@@ -73,9 +77,13 @@
       let found = [];
       try {
         found = await entriesFor(scanQ); // die ganze Eingabe als ein Wort
+        found.forEach((e) => addSpots(e.via, ctx.after, e.own ? e.own.pos : e.p));
         // Satz: einmal nur mit eigenen Wörtern zerlegen (今日は → 今日, auch wenn das Wörterbuch 今日は als Ganzes kennt), einmal mit allem
         const hits = (await App.scanUnknown(scanQ, [], LL.combineLookups(ownIx(), null))).concat(dictInstalled ? await App.scanUnknown(scanQ, [], lookup) : []);
-        for (const h of hits) if (h.surface !== scanQ) found = found.concat((await entriesFor(h.surface)).slice(0, 3)); // je Stelle höchstens 3
+        for (const h of hits) {
+          addSpots(h.rules, (scanQ.slice(h.end) + (ctx.after || '')).slice(0, 10), h.entry && (h.entry.own ? h.entry.own.pos : h.entry.p));
+          if (h.surface !== scanQ) found = found.concat((await entriesFor(h.surface)).slice(0, 3)); // je Stelle höchstens 3
+        }
       } catch (e) { console.error(e); }
       const seen = new Set();
       found = found.filter((e) => !seen.has(e.id) && seen.add(e.id));
@@ -88,7 +96,7 @@
     // genau eine Grammatik-Stelle eingekreist (てください, は): Grammatik vor den Wörtern zeigen
     const gq = JP.toHira(LL.isJp(q) ? q : kanaQ);
     const grammarFirst = !!grammar.length && !!gq && LL.grammarTerms(App.item(grammar[0].id)).includes(gq);
-    return { own: allOwn, grammar, grammarFirst, dict: LL.dedupe(allOwn, LL.uniq(scanDict.concat(rows.map(dictResult)))).slice(0, MAX), dictInstalled };
+    return { own: allOwn, grammar, grammarFirst, spots, dict: LL.dedupe(allOwn, LL.uniq(scanDict.concat(rows.map(dictResult)))).slice(0, MAX), dictInstalled };
   };
 
   // Eigene Vokabeln als Scan-Index; neu, sobald sich Einträge ändern
@@ -101,6 +109,39 @@
     ? `<button class="lk-row lk-gram ${App.SECTIONS.grammar.cls}" data-lk="${grp}:${i}"><span class="lk-jp">${esc(r.jp)}</span><span class="lk-txt"><span class="lk-de">${esc(r.title)}</span></span></button>`
     : `<button class="lk-row" data-lk="${grp}:${i}"><span class="lk-jp">${esc(r.jp)}</span><span class="lk-txt"><span class="lk-kana">${r.kind === 'kanji' ? `<span class="badge sec ${App.SECTIONS.kanji.cls}">Kanji</span> ` : ''}${esc(r.kana !== r.jp ? r.kana : '')}</span><span class="lk-de">${r.lang === 'en' ? '<span class="badge">EN</span> ' : ''}${esc(r.meaning)}</span>${formHtml(r)}</span></button>`;
   LK.rowHtml = rowHtml;
+
+  // ---------- Grammatik in der Fundstelle: Chip „文 〜ている · Genki L7 · Lernstand“ (Tipp öffnet den Eintrag) ----------
+  // gids aus App.grammarSpot.find; nur Punkte in der Sammlung (Web ohne Genki-Code: keine), höchstens 2.
+  // ctx = { sentence, src }: stammt der Fund aus einem Satz, kann er als Beispiel bei diesen Punkten gemerkt werden
+  App.grammarSpotHtml = (gids, ctx) => {
+    const items = (gids || []).map((g) => App.item(g)).filter((it) => it && it.type === 'grammar').slice(0, 2);
+    if (!items.length) return '';
+    const chips = items.map((it) => {
+      const st = App.statusInfo(it, App.vocabStatus(it.id));
+      const lesson = /genki/i.test(it.source || '') && it.lesson ? `Genki L${it.lesson}` : '';
+      return `<a class="chip gspot" href="${esc(App.link(it))}" title="${esc(it.title || '')} – Eintrag öffnen"><span lang="ja">文 ${esc(App.grammarSpot.short(it))}</span>${lesson ? `<span class="gspot-sub">${lesson}</span>` : ''}<span class="gspot-sub" style="color:${st.color}">${st.dot} ${esc(st.label)}</span></a>`;
+    }).join('');
+    const sent = ctx && String(ctx.sentence || '').trim();
+    const saved = sent && items.every((it) => App.grammarSpot.hasExample(it, sent));
+    const save = saved ? `<button type="button" class="chip gspot-save" disabled>${icon('check')} Als Beispiel gemerkt</button>` : sent ? `<button type="button" class="chip gspot-save" data-gspot-save="${esc(items.map((it) => it.id).join(','))}" data-sent="${esc(sent)}" data-src="${esc((ctx && ctx.src) || '')}" title="${esc(sent)}">${icon('plus')} ${items.length > 1 ? 'Satz bei beiden merken' : 'Satz als Beispiel merken'}</button>` : '';
+    return `<div class="gspot-row sec-grammar">${chips}${save}</div>`;
+  };
+  document.addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-gspot-save]');
+    if (!b || b.disabled) return;
+    b.disabled = true;
+    try {
+      const done = [];
+      for (const g of b.dataset.gspotSave.split(',')) {
+        const r = await App.grammarSpot.saveExample(g, b.dataset.sent, b.dataset.src);
+        if (r) done.push({ it: App.item(g), r });
+      }
+      const titles = done.filter((d) => d.r === 'saved').map((d) => App.grammarSpot.short(d.it)).join(', ');
+      if (titles) App.toast(`Als Beispiel bei ${titles} gemerkt`);
+      else if (done.length) App.toast('Schon gemerkt');
+      b.innerHTML = `${icon('check')} Gemerkt`;
+    } catch (err) { console.error(err); App.toast('Satz ließ sich nicht merken'); b.disabled = false; }
+  });
 
   // ---------- Schreibfeld im Fenster (auch vom Vergleichen-Fenster genutzt) ----------
   // scope enthält LK.padHtml(): Striche (Anteile der Feldbreite) bleiben nur hier; nach einer Schreibpause erkennen,
@@ -185,9 +226,10 @@
   // Ein Fenster pro Schreibfläche; erneutes Öffnen holt das vorhandene nach vorn
   // onLink(r) (optional): Treffer mit dem zuletzt eingekreisten Wort verknüpfen – zeigt in der Detailansicht „Verknüpfen“;
   // onLink({ create: 'vocab' | 'grammar' | 'phrase' | 'kanji', q }): die Eingabe als neuen Eintrag anlegen und verknüpfen
-  LK.open = (root, q = '', { onLink = null } = {}) => {
+  // context (optional) = { sentence, src, after }: Satz und Fundort der eingekreisten/markierten Stelle (Grammatik-Chip, „Satz merken“)
+  LK.open = (root, q = '', { onLink = null, context = null } = {}) => {
     // q leer = Knopf in der Leiste (Feld fokussieren, Eingabe behalten); q gesetzt = Vorschlag aus „Erkennen“ (keine Bildschirmtastatur)
-    if (root._lookup) { root._lookup.setLink(onLink); if (q) root._lookup.setQuery(q); else root._lookup.focus(); return root._lookup; }
+    if (root._lookup) { root._lookup.setContext(context); root._lookup.setLink(onLink); if (q) root._lookup.setQuery(q); else root._lookup.focus(); return root._lookup; }
     const pop = document.createElement('div');
     pop.className = 'lookup-pop card';
     pop.innerHTML = `<div class="lk-head"><input class="input" type="search" autocomplete="off" placeholder="Deutsch, かな, 漢字 oder Romaji"><button class="icon-btn sm" data-lkpad title="Mit dem Stift schreiben">${icon('pen')}</button><button class="icon-btn sm" data-lkclose title="Schließen">${icon('close')}</button></div>
@@ -198,7 +240,8 @@
     pop.style.maxHeight = `calc(100% - ${top + 8}px)`; // bis zum unteren Rand der Schreibfläche, damit unter dem Schreibfeld Platz für Treffer bleibt
     root.appendChild(pop);
     const input = pop.querySelector('input'), body = pop.querySelector('.lk-body');
-    let run = 0, last = { q: '', own: [], grammar: [], dict: [] }, shown = null;
+    let run = 0, last = { q: '', own: [], grammar: [], dict: [], spots: [] }, shown = null;
+    const spotHtml = (spots) => App.grammarSpotHtml(spots, context);
 
     // Ohne Offline-Wörterbuch gibt es nur eigene Wörter: direkt hier installieren (kein Seitenwechsel, geht auch im Vollbild)
     const DICT_ID = 'dict-common';
@@ -232,13 +275,13 @@
       const any = res.own.length || res.grammar.length || res.dict.length;
       const ownHtml = res.own.length ? `<div class="lk-sec">Deine Wörter</div>${res.own.map((r, i) => rowHtml(r, i, 'own')).join('')}` : '';
       const gramHtml = res.grammar.length ? `<div class="lk-sec">Grammatik</div>${res.grammar.map((r, i) => rowHtml(r, i, 'grammar')).join('')}` : '';
-      body.innerHTML = (any ? '' : '<p class="muted">Nichts gefunden</p>') + (res.grammarFirst ? gramHtml + ownHtml : ownHtml + gramHtml)
+      body.innerHTML = spotHtml(res.spots) + (any || (res.spots || []).length ? '' : '<p class="muted">Nichts gefunden</p>') + (res.grammarFirst ? gramHtml + ownHtml : ownHtml + gramHtml)
         + (res.dict.length ? `<div class="lk-sec">Wörterbuch</div>${res.dict.map((r, i) => rowHtml(r, i, 'dict')).join('')}` : '') + create + hint;
     };
     const search = async () => {
       const n = ++run, q = input.value.trim();
       if (q.length > 1 && App.dict.installed() && !LK.glossLoaded()) body.innerHTML = '<p class="muted">Wörterbuch wird geladen …</p>';
-      const res = await LK.search(q);
+      const res = await LK.search(q, { after: (context && context.after) || '' });
       if (n === run) list({ q, ...res }); // veraltete Antworten verwerfen
     };
     const detail = (r) => {
@@ -253,7 +296,7 @@
       }
       const chars = Array.from(r.jp.replace(/\s/g, '')).slice(0, MAX_CHARS);
       body.innerHTML = `<button class="btn btn-sm btn-ghost" data-lkback>${icon('back')} Treffer</button>
-        <div class="lk-big">${esc(r.jp)}</div><div class="lk-kana">${esc(r.kana !== r.jp ? r.kana : '')}</div><div class="lk-de">${esc(r.meaning)}</div>${formHtml(r)}
+        <div class="lk-big">${esc(r.jp)}</div><div class="lk-kana">${esc(r.kana !== r.jp ? r.kana : '')}</div><div class="lk-de">${esc(r.meaning)}</div>${formHtml(r)}${r.form ? spotHtml(last.spots) : ''}
         ${onLink ? `<button class="btn btn-sm btn-primary lk-link" data-lklink>${icon('link')} ${r.kind === 'kanji' ? 'Mit dem Kanji verknüpfen' : r.id ? 'Mit dem Wort verknüpfen' : 'Als Vokabel speichern & verknüpfen'}</button>` : ''}
         ${onLink && newKanji(r.jp) ? `<button class="btn btn-sm lk-link ${App.SECTIONS.kanji.cls}" data-lknew="kanji" data-q="${esc(newKanji(r.jp))}">${icon('plus')} Als Kanji anlegen & verknüpfen</button>` : ''}
         <div class="lk-strokes">${chars.map(() => '<div class="lk-stroke"></div>').join('')}</div>`;
@@ -269,6 +312,7 @@
     const close = () => { run++; padClear(); pop.remove(); root._lookup = null; };
     // von außen (Vorschlag aus „Erkennen“): das Schreibfeld gehört zum vorigen Wort
     const setQuery = (v) => { padClear(); input.value = v; search(); };
+    const setContext = (c) => { context = c; };
     // Ziel fürs Verknüpfen wechselt mit jedem eingekreisten Wort; ohne Ziel verschwindet der Knopf
     const setLink = (fn) => { if (fn === onLink) return; onLink = fn; if (shown) detail(shown); else list(last); };
     // mit offenem Schreibfeld wird geschrieben, nicht getippt: keine Bildschirmtastatur
@@ -290,7 +334,7 @@
       const row = e.target.closest('[data-lk]');
       if (row) { const [grp, i] = row.dataset.lk.split(':'); detail(last[grp][+i]); }
     });
-    root._lookup = { close, setQuery, focus, setLink };
+    root._lookup = { close, setQuery, focus, setLink, setContext };
     setPad(App.store.settings.lkPad !== false);
     setQuery(q);
     if (!q) focus();

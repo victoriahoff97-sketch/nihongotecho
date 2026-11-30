@@ -1,5 +1,5 @@
 /* Nihongo Techō – N4-Kompass und Wochen-Waage (reine Logik)
-   Kompass: Wie oft hast du einen Grammatikpunkt selbst richtig gebildet? (Übersetzen, Umformen, eigene Sätze)
+   Kompass: Wie oft hast du einen Grammatikpunkt selbst richtig gebildet? (Grammatik-Aufgaben, Umformen, eigene Sätze)
    Waage: aktive Minuten pro Fertigkeit und Woche (Lesen, Schreiben, Hören, Sprechen) */
 'use strict';
 (function (App) {
@@ -35,7 +35,7 @@
   // ctx: { path, override, readAloud, micOn, cardDir, cardMode }
   // ctx: { path, jaMic: Mikrofon hört Japanisch, readAloud: Nachsprechen-Fenster offen, playing: Ton/Video läuft,
   //        wrote: in der letzten Minute selbst getippt (Japanisch) oder mit Stift/Finger geschrieben,
-  //        card: Karteikarten-Runde offen → 'l' | 'p' | null, jpPrompt: Übersetzen zeigt einen japanischen Satz, einstufenDe: Einstufen Deutsch → Japanisch }
+  //        card: Karteikarten-Runde offen → 'l' | 'p' | null, einstufenDe: Einstufen Deutsch → Japanisch }
   // Reihenfolge: Sprechen vor Hören vor Schreiben vor dem, was Karte oder Seite zeigen
   C.skillOf = (ctx) => {
     if (ctx.jaMic || ctx.readAloud) return 'p';      // nur Japanisch – deutsches Diktieren zählt hier nicht
@@ -43,10 +43,9 @@
     if (ctx.wrote) return 's';                       // Schreiben = selbst tippen oder schreiben, nie Diktiertes
     if (ctx.card !== undefined) return ctx.card;
     const p = ctx.path || '';
-    if (/^\/ueben\/saetze/.test(p)) return ctx.jpPrompt ? 'l' : null;
     if (/^\/ueben\/einstufen/.test(p)) return ctx.einstufenDe ? null : 'l';
     // Seiten, auf denen man japanischen Text vor sich hat und liest (das Schreiben darauf zählt oben über wrote)
-    if (/^\/(eingang|saetze|pruefung|anwenden|ueben\/(luecken|kanji|umformen|konjugieren))/.test(p)) return 'l';
+    if (/^\/(eingang|saetze|pruefung|anwenden|ueben\/(luecken|kanji|umformen|konjugieren|grammatik))/.test(p)) return 'l';
     return null; // Hören-Seite ohne laufenden Ton, Listen, Erklärungen, Kana schreiben ohne Striche …
   };
   // Karteikarte (ohne selbst zu schreiben): Japanisch → Deutsch = Lesen, Mikrofon-Antwort = Sprechen,

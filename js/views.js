@@ -259,7 +259,7 @@
     karten: ['sec-practice', 'href="#/ueben/karten"', 'cards', 'Karteikarten', 'Frei üben nach Kartentyp'],
     schlange: ['sec-practice', 'href="#/ueben/heute?lernen=1"', 'practice', 'Lernschlange üben', 'Alles, was du lernst – ohne Termin'],
     einstufen: ['sec-practice', 'href="#/ueben/einstufen"', 'check', 'Einstufen', 'Ungeprüftes durchgehen'],
-    uebersetzen: ['sec-practice', 'href="#/ueben/saetze"', 'edit', 'Übersetzen', 'Sätze selbst übersetzen'],
+    uebersetzen: ['sec-practice', 'href="#/ueben/grammatik"', 'edit', 'Grammatik üben', 'Aufgaben frei üben'], // Schlüssel noch von „Übersetzen“ – gemerkte Startseiten behalten die Kachel
     konjugieren: ['sec-practice', 'href="#/ueben/konjugieren"', 'shuffle', 'Konjugieren', 'Verbformen üben'],
     schreiben: ['sec-kanji', 'href="#/ueben/kanji"', 'pen', 'Kanji schreiben', 'Mit dem Stift üben'],
     kana: ['sec-kanji', 'href="#/ueben/kana"', 'pen', 'Kana schreiben', 'Hiragana und Katakana'],
@@ -424,11 +424,14 @@
   const homeHandy = ({ due, next, vacation, genkiCard, kanaOn }) => {
     const done = App.viewModeLogic.doneToday(S.srs.values(), new Date().setHours(0, 0, 0, 0));
     const r = App.viewModeLogic.ring(done, due);
+    // Heute fällige Grammatik (wie am Tablet neben „Jetzt wiederholen“): kleiner Knopf unter dem großen
+    const gc = vacation ? '' : App.grammarChip();
+    const gChip = gc ? `<span class="hh-go">${gc}</span>` : '';
     const side = vacation
       ? `<span class="hh-sub">${App.pause.heroText()}</span><span class="hh-go">${App.pause.heroButton()}</span>`
       : due
-        ? `<span class="hh-sub">${r.due} fällig · ${r.done} geschafft</span><a class="hh-btn" href="#/ueben/heute?auto=1">Jetzt wiederholen</a>`
-        : `<span class="hh-sub">Alles geschafft${r.done ? ` · ${r.done} wiederholt` : ''}</span><a class="hh-btn" href="${next ? next.href : '#/ueben/karten'}">${next ? 'Neue Karten lernen' : 'Karteikarten'}</a>`;
+        ? `<span class="hh-sub">${r.due} fällig · ${r.done} geschafft</span><a class="hh-btn" href="#/ueben/heute?auto=1">Jetzt wiederholen</a>${gChip}`
+        : `<span class="hh-sub">Alles geschafft${r.done ? ` · ${r.done} wiederholt` : ''}</span><a class="hh-btn" href="${next ? next.href : '#/ueben/karten'}">${next ? 'Neue Karten lernen' : 'Karteikarten'}</a>${gChip}`;
     const row = (ic, label, hint, attrs) => `<${attrs.href ? 'a' : 'button type="button"'} class="hh-row" ${attrs.href ? `href="${attrs.href}"` : attrs.extra}>${ic}<span class="hh-lbl">${label}</span>${hint}</${attrs.href ? 'a' : 'button'}>`;
     const tile = (cls, art, word, attrs) => `<${attrs.href ? 'a' : 'button type="button"'} class="read-tile hh-tile ${cls}" ${attrs.href ? `href="${attrs.href}" target="_blank" rel="noopener"` : attrs.extra}><span class="art">${art}</span><span lang="ja">${word}</span></${attrs.href ? 'a' : 'button'}>`;
     return `<div class="sec-home hh-home">
@@ -444,7 +447,7 @@
         ${kanaOn ? row('<span class="hh-k" lang="ja">あ</span>', 'Kana üben', '<span class="hh-hint" lang="ja">あ・ア ›</span>', { href: '#/ueben/kana' }) : ''}
       </nav>
       <div class="hh-short" data-hh-short>
-        <a class="hh-sc sec-practice" href="#/ueben"><span class="hh-bg" lang="ja">練</span>${icon('practice')}<b>Üben</b><span>Karten, Kanji, Übersetzen</span></a>
+        <a class="hh-sc sec-practice" href="#/ueben"><span class="hh-bg" lang="ja">練</span>${icon('practice')}<b>Üben</b><span>Karten, Kanji, Grammatik</span></a>
         <a class="hh-sc sec-apply" href="#/anwenden"><span class="hh-bg" lang="ja">使</span>${icon('edit')}<b>Anwenden</b><span>Tagebuch, Smalltalk</span></a>
       </div>
       ${App.manhole && App.manhole.tileHandy ? App.manhole.tileHandy() : ''}
@@ -495,9 +498,9 @@
       if (!['vocab', 'phrase', 'kanji', 'grammar'].includes(t)) return '';
       const items = App.itemsOf(t).filter((i) => i.char !== '々');
       if (!items.length) return '';
-      const c = App.stageCounts(items), gram = t === 'grammar';
-      const info = (k) => (gram ? { open: { label: 'Offen', hint: 'noch nicht abgehakt' }, known: { label: 'Kann ich', hint: 'abgehakt' } }[k] : SL.INFO[k]);
-      const keys = SL.ORDER.filter((k) => !gram || k === 'open' || k === 'known');
+      const c = App.stageCounts(items);
+      const info = (k) => SL.INFO[k];
+      const keys = SL.ORDER;
       const bar = `<div class="sp-bar">${SL.segments(c).map((x) => `<i style="width:${x.pct}%;background:${SL.INFO[x.k].color}"></i>`).join('')}</div>`;
       const rows = keys.map((k) => `<div class="sp-row${c[k] ? '' : ' zero'}"><span class="sp-dot" style="background:${SL.INFO[k].color}"></span>${info(k).label}<small>${info(k).hint}</small><b>${c[k]}</b></div>`).join('');
       let extra = '';
@@ -515,8 +518,8 @@
       hero: `<div class="hero"><div class="big-jp">日本語</div>
         <h1 lang="ja">${greet}${name ? '、' + esc(name) + 'さん' : ''}！</h1>
         ${vacation ? `<p>${App.pause.heroText()}</p>
-        <div class="row">${App.pause.heroButton()}<a class="btn" href="#/ueben/karten">${icon('practice')} Karteikarten</a>${kanaBtn}</div>${dayStrip}</div>` : `<p>${due ? `Heute: <b>${due} ${due === 1 ? 'Karte' : 'Karten'}</b> – ${dueQ.map((x) => `${x.n} ${x.n === 1 ? x.one : x.label}`).join(' · ')}` : `Für heute ist alles wiederholt${next ? ' – wenn du magst, ist Zeit für neue Karten.' : '.'}`}</p>
-        <div class="row">${due ? `<a class="btn solid" href="#/ueben/heute?auto=1">${icon('shuffle')} Jetzt wiederholen <span class="badge">${due}</span></a>` : `<a class="btn solid" href="${next ? next.href : '#/ueben/karten'}">${icon(next ? 'play' : 'practice')} ${next ? 'Neue Karten lernen' : 'Karteikarten'}</a>`}${kanaBtn}${App.refresh.button()}${App.grammarRefresh.button()}</div>
+        <div class="row">${App.pause.heroButton()}<a class="btn" href="#/ueben/karten">${icon('practice')} Karteikarten</a>${kanaBtn}</div>${dayStrip}</div>` : `<p>${due ? `Heute: <b>${due} ${due === 1 ? 'Karte' : 'Karten'}</b> – ${dueQ.map((x) => (x.kind === 'gram' ? `<span lang="ja">文</span> ${x.n}` : `${x.n} ${x.n === 1 ? x.one : x.label}`)).join(' · ')}` : `Für heute ist alles wiederholt${next ? ' – wenn du magst, ist Zeit für neue Karten.' : '.'}`}</p>
+        <div class="row">${due ? `<a class="btn solid" href="#/ueben/heute?auto=1">${icon('shuffle')} Jetzt wiederholen <span class="badge">${due}</span></a>` : `<a class="btn solid" href="${next ? next.href : '#/ueben/karten'}">${icon(next ? 'play' : 'practice')} ${next ? 'Neue Karten lernen' : 'Karteikarten'}</a>`}${kanaBtn}${App.refresh.button()}${App.grammarChip()}</div>
         <p class="small" style="margin-top:10px">${due ? 'Alles gemischt in einer Runde' : ''}${due && tomorrow ? ' · ' : ''}${tomorrow ? `morgen ${tomorrow === 1 ? 'kommt 1 Karte' : `kommen ${tomorrow} Karten`} dazu` : ''}<button class="fc-btn" data-forecast title="Prognose: die nächsten 7 Tage" aria-label="Prognose für die nächsten 7 Tage">${icon('chart')}</button>${App.pause.button()}</p>${dayStrip}</div>`}${App.dayCheck.editCard()}`,
       actions: quickHtml(),
       manhole: App.manhole && App.manhole.tile ? App.manhole.tile() : '', // Gullideckel-Kachel (js/manhole.js)
@@ -759,12 +762,28 @@
     else if (!items.length) body.innerHTML = '<div class="empty-state"><div class="big">文</div><h3>Keine Grammatik gefunden</h3></div>';
     else {
       let html = '';
+      // „Ganze Lektion in Lernschlange“: alle ungeprüften Punkte der Lektion mit Aufgaben – auch die, die der Filter gerade ausblendet
+      const lessonOpen = (key) => all.filter((i) => lessonKey(i) === key && App.vocabStatus(i.id) === 'unchecked' && App.grammarHasTasks(i.id));
+      const lessonBtn = (key, isLesson) => {
+        const n = isLesson && / · Lektion /.test(key) ? lessonOpen(key).length : 0;
+        return n ? `<button class="btn btn-sm" data-lesson-queue="${esc(key)}" title="${n} ungeprüfte ${n === 1 ? 'Punkt' : 'Punkte'} dieser Lektion in die Lernschlange – höchstens 2 neue werden pro Tag fällig">${icon('plus')} Ganze Lektion in Lernschlange</button>` : '';
+      };
       (App.listSort.isLevel(sortK) ? App.levelGroups(items) : groupBySource(items, q.src)).forEach((list, key) => {
+        const isLesson = key === lessonKey(list[0]);
         // Genki-Lektion: passende Folgen von Japanese with Shun (js/shun.js) unter der Überschrift
-        const shun = App.shunUi && key === lessonKey(list[0]) ? App.shunUi.lessonBox(list[0].source, +list[0].lesson) : '';
-        html += `<div class="group-head"><h2>${esc(key)}</h2><span class="badge">${list.length}</span><span class="line"></span></div>${shun}<div class="grid cols-3">${list.map(App.grammarCard).join('')}</div>`;
+        const shun = App.shunUi && isLesson ? App.shunUi.lessonBox(list[0].source, +list[0].lesson) : '';
+        html += `<div class="group-head"><h2>${esc(key)}</h2><span class="badge">${list.length}</span><span class="line"></span>${lessonBtn(key, isLesson)}</div>${shun}<div class="grid cols-3">${list.map(App.grammarCard).join('')}</div>`;
       });
       body.innerHTML = html;
+      body.querySelectorAll('[data-lesson-queue]').forEach((b) => {
+        b.onclick = async () => {
+          const ids = lessonOpen(b.dataset.lessonQueue).map((i) => i.id);
+          const snap = App.srsSnap(ids);
+          const done = await App.grammarLessonEnqueue(ids.map((id) => App.item(id)));
+          App.render(true);
+          if (done.length) App.undoToast(`${done.length} ${done.length === 1 ? 'Grammatikpunkt' : 'Grammatikpunkte'} in der Lernschlange – höchstens 2 neue pro Tag`, snap, () => App.render(true));
+        };
+      });
     }
     App.hydrateThumbs(body);
     bindFilter(view);
@@ -783,6 +802,12 @@
     const srs = App.srsOf(it.id);
     // vor/zurück in der Reihenfolge der Grammatikliste (Quelle, Lektion, Buchreihenfolge)
     const hopNav = App.detailHop(it, App.itemsOf('grammar').slice().sort(byLesson), lessonKey, (x) => esc(x.title), 'Grammatikpunkt');
+    // Lernstand: Ungeprüft · Lernschlange · Kann ich (ohne Aufgaben keine Lernschlange) + Schalter „Nicht mehr abfragen“
+    App.grammarRelease(); // wartende Punkte freigeben, damit die Zeile darunter stimmt („wartet“ / „nächste Wiederholung“)
+    const gst = App.vocabStatus(it.id), isOff = App.grammarOff(it.id), hasT = App.grammarHasTasks(it.id);
+    const gramStatus = `<div class="row" style="margin-top:14px;align-items:center"><span class="small muted">Lernstand</span><div class="seg" data-gst>${App.statusChoices(it).filter(([k]) => k !== 'learn' || hasT || gst === 'learn').map(([k, s]) => `<button class="${gst === k ? 'on' : ''}" data-v="${k}" style="color:${s.color}" ${isOff && k !== 'known' ? 'disabled title="„Nicht mehr abfragen“ ist an"' : ''}>${s.dot} ${s.label}</button>`).join('')}</div>
+      ${hasT || isOff ? `<label class="row small" style="gap:8px;cursor:pointer" title="Steht fest auf „Kann ich“ und kommt in keiner Wiederholung und Kontrolle mehr"><span class="tgl"><input type="checkbox" data-goff ${isOff ? 'checked' : ''} aria-label="Nicht mehr abfragen"><span></span></span>Nicht mehr abfragen</label>` : ''}</div>
+      <div class="small muted" style="margin-top:6px">${esc(App.grammarNote(it.id))}${gst === 'known' ? ' · zählt für deinen Lernstand bei Genki und JLPT' : ''}</div>`;
     view.innerHTML = `<div class="${sec.cls} ${App.furiClass()}"><div class="row between detail-nav">${crumbs(sec, it)}${hopNav}</div>
       <div class="split"><div>
         <div class="card pad-lg"><div class="row between" style="align-items:flex-start"><div>
@@ -790,8 +815,7 @@
           <h1 style="font-size:26px;margin-top:4px">${esc(it.title)}</h1></div><div class="row">${detailActions(it)}</div></div>
           <p style="font-size:17px;color:var(--ink-2);margin:10px 0 12px">${esc(it.summary || '')}</p>
           <div class="row">${App.levelBadge(it)}${App.srcBadge(it)} ${App.tagsHtml(it.tags)}</div>
-          <div class="row" style="margin-top:14px;align-items:center"><span class="small muted">Lernstand</span><div class="seg" data-vst>${App.statusChoices(it).map(([k, s]) => `<button class="${App.vocabStatus(it.id) === k ? 'on' : ''}" data-v="${k}" style="color:${s.color}">${s.dot} ${s.label}</button>`).join('')}</div>
-            <span class="small muted">${App.vocabStatus(it.id) === 'known' ? 'zählt für deinen Lernstand bei Genki und JLPT' : 'Setz den Haken selbst, wenn du den Punkt kannst – Grammatik wird nicht abgefragt'}</span></div></div>
+          ${gramStatus}</div>
         ${it.structure && it.structure.length ? `<div class="section-title">Aufbau</div><div class="structure">${it.structure.map((s) => `<div>${JP.ruby(s)}</div>`).join('')}</div>` : ''}
         ${grammarTable(App.drillLogic.field(it, 'table'))}
         ${it.explanation ? `<div class="section-title">Erklärung</div><div class="card prose">${JP.md(it.explanation)}</div>` : ''}
@@ -799,7 +823,7 @@
         ${it.pitfalls && it.pitfalls.length ? `<div class="section-title">Stolperfallen</div>${it.pitfalls.map((x) => `<div class="pitfall">${JP.ruby(x)}</div>`).join('')}` : ''}
         ${it.notes ? `<div class="section-title">Notizen</div><div class="card prose">${JP.md(it.notes)}</div>` : ''}
         <div class="section-title">Üben</div>
-        <div class="row"><a class="btn btn-sec" href="#/ueben/saetze?g=${encodeURIComponent(it.id)}">${icon('sparkle')} Übersetzungsübung zu diesem Thema</a>
+        <div class="row"><a class="btn btn-sec" href="#/ueben/grammatik?g=${encodeURIComponent(it.id)}" title="Aufgaben zu diesem Punkt – ändert nichts am Lernstand">${icon('sparkle')} Üben</a>
         ${App.drillLogic.field(it, 'drill') ? `<a class="btn btn-sec" href="#/ueben/umformen?g=${encodeURIComponent(it.id)}">${icon('edit')} ${App.drillLogic.field(it, 'drill') === 'zeit' ? 'Welche Form? üben' : 'Umformen üben'}</a>` : ''}
         <span class="small muted">${(it.patterns || []).length ? `${it.patterns.length} Satzmuster + Beispielsätze` : 'Nutzt die Beispielsätze dieses Punktes'}</span></div>
         ${App.exercises.grammarBlock(it)}
@@ -807,7 +831,22 @@
       </div>${App.sideAside(App.relatedHtml(it) || '<div class="card muted small">Noch keine verwandte Grammatik. Mit „Verknüpfen“ kannst du selbst Verbindungen herstellen.</div>')}</div></div>`;
     App.hydrateThumbs(view);
     App.exercises.hydrate(view);
-    view.querySelector('[data-vst]').onclick = async (e) => { const b = e.target.closest('[data-v]'); if (b) { const snap = App.srsSnap([it.id]); await App.setCheck(it.id, b.dataset.v); App.undoToast('Lernstand: ' + App.statusInfo(it, b.dataset.v).label, snap, () => App.render(true)); App.render(true); } };
+    // Lernstand über die Grammatik-Lernschlange (js/grammar-card.js), immer mit Rückgängig
+    view.querySelector('[data-gst]').onclick = async (e) => {
+      const b = e.target.closest('[data-v]');
+      if (!b || b.disabled || b.classList.contains('on')) return;
+      const snap = App.srsSnap([it.id]);
+      await App.setGrammarStatus(it.id, b.dataset.v);
+      App.undoToast('Lernstand: ' + App.statusInfo(it, b.dataset.v).label, snap, () => App.render(true));
+      App.render(true);
+    };
+    const off = view.querySelector('[data-goff]');
+    if (off) off.onchange = async () => {
+      const snap = App.srsSnap([it.id]);
+      await App.setGrammarOff(it.id, off.checked);
+      App.undoToast(off.checked ? 'Wird nicht mehr abgefragt – steht fest auf „Kann ich“' : 'Wird wieder abgefragt (Kontrolle in 4–6 Monaten)', snap, () => App.render(true));
+      App.render(true);
+    };
   });
 
   // =========================================================

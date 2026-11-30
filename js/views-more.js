@@ -376,7 +376,7 @@
   };
   // Backup bzw. Teilen-Paket als Datei bauen → { blob, name }
   App.buildExport = async ({ withFiles = true, share = false, sections = null, sources = null } = {}) => {
-    let items = Array.from(S.items.values()).filter((i) => !i._seed || i._edited || (!share && (S.srs.has(i.id) || S.srs.has('w:' + i.id) || i.star)));
+    let items = Array.from(S.items.values()).filter((i) => !i._seed || i._edited || (!share && (S.srs.has(i.id) || S.srs.has('w:' + i.id) || i.star || App.hasWildExamples(i))));
     if (share) {
       // unberührte Paket-Einträge nicht teilen – Freunde schalten das Paket selbst frei
       // ebenso unbearbeitete, aus WaniKani angelegte Kanji (Inhalte stammen von dort)
@@ -587,7 +587,7 @@
         ${row('sec-vocab', 'Vokabeln Deutsch → Japanisch', 'Derselbe Weg noch einmal. Er beginnt, sobald du das Wort lesen kannst. Erst wenn beide Richtungen sitzen, zählt die Vokabel als „kann ich“.')}
         ${row('sec-phrase', 'Ausdrücke', 'Genau wie Vokabeln: beide Richtungen. Deutsch → Japanisch beginnt, sobald du den Ausdruck lesen kannst.')}
         ${row('sec-kanji', 'Kanji', 'Ungeprüfte holst du mit Einstufen oder „neue lernen“; setzt du ein Kanji selbst auf „Lernschlange“, ist es gleich heute dran. Schreiben kommt dazu, sobald du ein Kanji lesen kannst – der erste Schreibversuch ist die Einstufung.')}
-        ${row('sec-grammar', 'Grammatik', 'Wird nicht abgefragt. Den Haken „Kann ich“ setzt du selbst auf der Seite des Grammatikpunkts; er zählt für Genki und JLPT.')}</div></div>
+        ${row('sec-grammar', 'Grammatik', 'Neue Punkte kommen höchstens zwei pro Tag aus „Ungeprüft“ in die Lernschlange und tauchen mit ein, zwei Aufgaben in „Jetzt wiederholen“ auf. Nach 60 Tagen heißt es „Kann ich“, danach gibt es alle paar Monate eine kurze Kontrolle – oder du wählst „Nicht mehr abfragen“.')}</div></div>
       <div class="card"><h3>Frei üben</h3><p class="small" style="margin:0">Geht jederzeit und ändert nichts an Lernstand und Terminen: „Meine Lernschlange üben“ nimmt alles, was du gerade lernst, auch wenn heute nichts fällig ist. „Frei üben“ bei den <a href="#/ueben/karten">Karteikarten</a> geht eine beliebige Auswahl durch – auch Grammatik.</p></div></div>`;
   });
 

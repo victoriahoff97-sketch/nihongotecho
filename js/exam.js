@@ -15,13 +15,9 @@
     S.items.forEach((it) => { if (TYPES.includes(it.type) && L.inStage(st, it)) out.push(it); });
     return out;
   };
-  // Prozent „kann ich“ wie auf der Startseite (Vokabeln + Kanji + Grammatik der Stufe); null = Stufe hat keine Einträge
-  X.pct = (key) => {
-    const items = stageItems(L.stage(key));
-    if (!items.length) return null;
-    const c = App.progressCounts(items);
-    return Math.floor((c.known / c.total) * 100);
-  };
+  // Freischalt-Prozent der Stufe (Vokabeln + Kanji + Grammatik): Vokabeln/Kanji „Kann ich“, Grammatik schon ab der Lernschlange
+  // (L.unlockPct); null = Stufe hat keine Einträge. Die Prüfzeile der Startseite liest dieselbe Zahl über X.status.
+  X.pct = (key) => L.unlockPct(stageItems(L.stage(key)), (it) => App.wordState(it));
   // state: locked | open | running | passed (bestanden, keine angefangene) · empty = Stufe gibt es hier nicht
   // JLPT-Stufen gibt es nur mit installiertem Paket (Genki- oder Duolingo-Wörter tragen auch ein Niveau)
   const available = (st) => {
@@ -168,7 +164,7 @@
         <p class="small muted">${sc.passed ? `Bestanden – das Abzeichen steht jetzt bei ${esc(st.label)}.` : 'Diesmal nicht bestanden – du kannst gleich noch einmal.'} Bestanden heißt: gesamt mindestens ${L.PASS} % und jeder Teil mindestens ${L.PART_MIN} %.</p>
         <div class="exam-score">${sc.parts.map((p) => `<div class="${cls(p.part)}${p.pct < L.PART_MIN ? ' low' : ''}"><b lang="ja">${L.PART_INFO[p.part].jp}</b> ${L.PART_INFO[p.part].label}<span>${p.right}/${p.total}</span></div>`).join('')}</div>
         ${wrong.length && !sent ? `<div class="exam-back"><b>${wrong.length} ${wrong.length === 1 ? 'Eintrag' : 'Einträge'} mit Fehlern – zurück in die Lernschlange?</b>
-            <div class="small muted">Wörter und Kanji kommen in die Lernschlange (heute fällig), Grammatik wird wieder „offen“.</div>
+            <div class="small muted">Wörter und Kanji kommen in die Lernschlange (heute fällig), Grammatik ebenfalls in die Lernschlange (bald wieder dran).</div>
             <div class="row" style="margin-top:8px"><button class="btn btn-sec" data-back="yes">Ja, zurück</button><button class="btn" data-back="no">Nein</button></div></div>` : ''}
         <div class="row" style="margin-top:12px"><button class="btn" data-review>Fragen ansehen</button><a class="btn" href="#/pruefung">Alle Prüfungen</a><a class="btn" href="${href(key)}?neu=1">Noch einmal</a></div>
       </div><div data-review-list></div>`;
@@ -186,17 +182,26 @@
       ${q.note ? `<div class="small muted">${esc(q.note)}</div>` : ''}${link ? `<a class="small" href="${link}">Eintrag öffnen ›</a>` : ''}</div>`;
   }).join('');
 
-  // Fehler zurück: Vokabeln/Ausdrücke beide Richtungen und Kanji in die Lernschlange, Grammatik wieder „offen“ – rückgängig machbar
+  // Fehler zurück: Vokabeln/Ausdrücke beide Richtungen und Kanji in die Lernschlange, Grammatik in die Grammatik-Lernschlange
+  // (L.grammarBack, nie setCheck) – rückgängig machbar
   X.sendBack = async (run) => {
     const ids = L.mistakes(run).filter((id) => S.items.has(id));
     const keys = [];
     ids.forEach((id) => { keys.push(id); const it = S.items.get(id); if (W.direct(it.type)) keys.push(W.id(id)); });
     const snap = App.srsSnap(keys);
-    for (const id of ids) {
+    const { words, gram, count } = L.backPlan(ids, (id) => S.items.get(id), (id) => S.srs.get(id), Date.now(),
+      (id) => !App.grammarHasTasks || App.grammarHasTasks(id));
+    for (const id of words) {
       const it = S.items.get(id);
       for (const [which, st, extra] of L.backOps(it, W.direct(it.type))) await App.setCheck(which === 'active' ? W.id(id) : id, st, extra || undefined);
     }
-    App.undoToast(`${ids.length} ${ids.length === 1 ? 'Eintrag' : 'Einträge'} zurück in der Lernschlange`, snap, () => App.emit('srs'));
+    if (gram.length) {
+      gram.forEach((n) => S.srs.set(n.id, n));
+      await App.db.putMany('srs', gram);
+      if (App.backup && App.backup.noteChange) App.backup.noteChange();
+    }
+    if (count) App.undoToast(`${count} ${count === 1 ? 'Eintrag' : 'Einträge'} zurück in der Lernschlange`, snap, () => App.emit('srs'));
+    else App.toast('Nichts zu ändern – diese Grammatik wird nicht abgefragt.');
     App.emit('srs');
   };
 
@@ -225,12 +230,12 @@
       const best = s.best ? `<p>Bestes Ergebnis: ${s.best.passed ? X.badge(s.best) : `${s.best.pct} % (nicht bestanden)`} · ${fmtDate(s.best.date)}</p>` : '';
       const last = state.last && state.last.stage === key ? '<button class="btn" data-last>Letzte Auswertung ansehen</button>' : '';
       if (s.state === 'locked') {
-        return draw(`<div class="card exam-start"><p><b>Noch gesperrt</b> – frei ab ${L.UNLOCK} % „kann ich“ (jetzt ${s.pct} %).</p>
+        return draw(`<div class="card exam-start"><p><b>Noch gesperrt</b> – frei ab ${L.UNLOCK} % „kann ich“ (jetzt ${s.pct} %). Grammatik zählt schon, sobald sie in der Lernschlange ist.</p>
           <p class="small muted">Lerne die Einträge dieser Stufe weiter; sobald genug sitzt, erscheint hier der ${st.kind === 'mini' ? 'Minitest' : 'Prüfung'}-Knopf.</p>${best}<div class="row">${last}</div></div>`);
       }
       draw(`<div class="card exam-start"><div class="exam-parts">${parts}</div>
         <p>${st.kind === 'mini' ? 'Minitest' : 'Große Prüfung'} mit bis zu ${n} Fragen, je Frage 4 Antworten. Keine Uhr – du kannst jederzeit pausieren, jede Antwort wird sofort gespeichert.</p>
-        <p class="small muted">Bestanden ab ${L.PASS} % gesamt und mindestens ${L.PART_MIN} % in jedem Teil. Jetzt: ${s.pct} % „kann ich“.</p>${best}
+        <p class="small muted">Bestanden ab ${L.PASS} % gesamt und mindestens ${L.PART_MIN} % in jedem Teil. Jetzt: ${s.pct} % „kann ich“ (Grammatik zählt schon, sobald sie in der Lernschlange ist).</p>${best}
         <div class="row"><button class="btn btn-sec" data-start>試 ${st.kind === 'mini' ? 'Minitest' : 'Prüfung'} starten</button>${last}</div></div>`);
     };
     const runScreen = () => {
@@ -321,7 +326,7 @@
     const genki = L.STAGES.filter((st) => st.src).map(row).join('');
     const jlpt = L.STAGES.filter((st) => st.level).map(row).join('');
     view.innerHTML = `<div class="sec-practice exam"><div class="crumbs"><a href="#/ueben">Üben</a> › Prüfungen</div>
-      <div class="page-head"><div class="titles"><h1>Prüfungen <span class="jp-title">試験</span></h1><p>Wie ein kleiner JLPT: Vokabeln, Grammatik, Hören und Kanji. Frei ab ${L.UNLOCK} % „kann ich“, bestanden ab ${L.PASS} %.</p></div></div>
+      <div class="page-head"><div class="titles"><h1>Prüfungen <span class="jp-title">試験</span></h1><p>Wie ein kleiner JLPT: Vokabeln, Grammatik, Hören und Kanji. Frei ab ${L.UNLOCK} % „kann ich“ – Grammatik zählt schon, sobald sie in der Lernschlange ist. Bestanden ab ${L.PASS} %.</p></div></div>
       ${genki ? `<div class="section-title">Genki I</div><div class="card exam-list">${genki}</div>` : ''}
       ${jlpt ? `<div class="section-title">JLPT</div><div class="card exam-list">${jlpt}</div>` : ''}
       ${!genki && !jlpt ? '<div class="card">Noch keine Stufe mit Einträgen – installiere Genki oder ein JLPT-Paket.</div>' : ''}</div>`;

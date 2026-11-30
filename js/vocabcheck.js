@@ -19,7 +19,7 @@
   // Kanji laufen wie bisher: eigene liegen in der Lernschlange und warten auf „neue lernen“; ist Einstufen aus (check: 'off'),
   // liegen auch die aus Paketen dort. Am Speicher ändert das nichts – wieder eingeschaltet, ist Unberührtes wieder „ungeprüft“.
   //
-  // Grammatik wird nicht abgefragt: sie hat nur den Haken von Hand – „offen“ (unchecked) oder „kann ich“ (known).
+  // Grammatik hat eine eigene Lernschlange (js/grammar-srs-logic.js): Ungeprüft · Lernschlange · Kann ich – die Knöpfe laufen über App.setGrammarStatus.
   // Aus WaniKani angelegte Vokabeln: lesen lernt man dort – hier gelten sie als lesbar und werden nur aktiv (Deutsch → Japanisch) eingestuft.
   // Ebenso aus WaniKani angelegte Kanji: lesen lernt man dort – hier kommen sie nur zum Schreiben (ab Master, wk-logic.js).
   const wkLearned = (it) => !!it && !!it._wk && (it.type === 'vocab' || it.type === 'kanji');
@@ -34,8 +34,9 @@
   const isGrammar = (id) => { const it = S.items.get(id); return !!it && it.type === 'grammar'; };
   App.vocabStatus = (id) => {
     const s = S.srs.get(id);
-    // Grammatik: nur der Haken zählt; ein alter Lernstand aus der Zeit der Grammatik-Karten gilt als „kann ich“, wenn er es damals war
-    if (isGrammar(id)) return App.furiLogic.readKnown(S.srs, id) ? 'known' : 'unchecked';
+    // Grammatik: eigene Lernschlange (js/grammar-srs-logic.js) – Ungeprüft · Lernschlange · Kann ich;
+    // ein alter Lernstand aus der Zeit der Grammatik-Karten gilt als „kann ich“, wenn er es damals war (ab 60 Tagen Abstand)
+    if (isGrammar(id)) return App.grammarSrs ? App.grammarSrs.status(s) : App.furiLogic.readKnown(S.srs, id) ? 'known' : 'unchecked';
     if (!s) return wkLearned(S.items.get(id)) ? 'known' : ownWord(id) ? 'learn' : 'unchecked';
     if (s.check === 'unchecked') return ownWord(id) ? 'learn' : 'unchecked';
     return App.furiLogic.readKnown(S.srs, id) ? 'known' : 'learn';
@@ -45,15 +46,11 @@
     learn: { label: 'Lernschlange', color: 'var(--ai)', dot: '◐' },
     known: { label: 'Kann ich', color: 'var(--matcha)', dot: '●' },
   };
-  // Beschriftung je Art: Grammatik kennt nur „Offen“ und „Kann ich“; „learn“ heißt überall Lernschlange
-  App.statusInfo = (it, key) => {
-    const s = App.STATUS[key];
-    if (it && it.type === 'grammar' && key === 'unchecked') return Object.assign({}, s, { label: 'Offen' });
-    return s;
-  };
+  // Beschriftung: für alle Arten gleich (Ungeprüft · Lernschlange · Kann ich)
+  App.statusInfo = (it, key) => App.STATUS[key];
   // Auswahl auf der Seite des Eintrags: [Schlüssel, Beschriftung]
   App.statusChoices = (it) => Object.keys(App.STATUS)
-    .filter((k) => (it && it.type === 'grammar' ? k !== 'learn' : k !== 'unchecked' || App.needsCheck(it)))
+    .filter((k) => (it && it.type === 'grammar') || k !== 'unchecked' || App.needsCheck(it))
     .map((k) => [k, App.statusInfo(it, k)]);
   const itemOf = (id) => S.items.get(W.isId(id) ? W.itemId(id) : id);
   // extra: Zusatzfelder für den Lernstand (pre = für Deutsch → Japanisch vorgemerkt, bis das Wort lesbar ist · queued = in der Lernschlange).
@@ -121,6 +118,59 @@
     if (plan.length && App.backup && App.backup.noteChange) App.backup.noteChange();
     return plan.length;
   };
+  // Einmalige Abfrage je Profil: was soll mit Genki-I-Grammatik passieren, die schon „Kann ich“ ist (Grammatik-Lernschlange, js/grammar-srs-logic.js)?
+  // Fenster ohne Wahl schließen = beim nächsten Start noch einmal fragen; nichts zu fragen → Merker still setzen.
+  const gramGids = () => App.itemsOf('grammar').filter((it) => it.source === 'Genki I').map((it) => it.id);
+  App.grammarMigrateApply = async (choice) => {
+    const GS = App.grammarSrs, ids = GS.knownIds(S.srs, gramGids());
+    const snap = App.srsSnap(ids);
+    if (choice === 'unchecked') {
+      for (const id of ids) { S.srs.delete(id); await App.db.del('srs', id); }
+    } else {
+      const plan = GS.migratePlan(S.srs, ids, choice, Date.now());
+      plan.forEach((s) => S.srs.set(s.id, s));
+      if (plan.length) await App.db.putMany('srs', plan);
+    }
+    await App.saveSettings({ grammarAsk: 1 }, { silent: true });
+    if (App.backup && App.backup.noteChange) App.backup.noteChange();
+    return { n: ids.length, snap };
+  };
+  App.grammarMigrateAsk = async () => {
+    const GS = App.grammarSrs;
+    const gids = gramGids(), state = GS.askState(S.settings, S.srs, gids);
+    if (state === 'silent') await App.saveSettings({ grammarAsk: 1 }, { silent: true });
+    if (!GS.shouldAsk(S.settings, S.srs, gids)) return false; // 'wait': Genki-Grammatik noch nicht da → beim nächsten Start wieder prüfen
+    const n = GS.knownIds(S.srs, gids).length;
+    const label = { queue: 'in der Lernschlange', unchecked: 'auf Ungeprüft', keep: 'auf „Kann ich“' };
+    const pick = async (choice, md) => {
+      md.close();
+      try {
+        const { snap } = await App.grammarMigrateApply(choice);
+        App.render(true);
+        App.undoToast(`${n} ${n === 1 ? 'Grammatikpunkt' : 'Grammatikpunkte'} ${label[choice]}`, snap, () => App.render(true));
+      } catch (e) { console.error(e); App.toast('Das hat nicht geklappt – bitte noch einmal versuchen'); }
+    };
+    const opt = (k, btn, txt) => `<button class="btn gm-opt" data-gm="${k}">${btn}</button><p class="small muted gm-txt">${txt}</p>`;
+    const md = App.modal({
+      title: 'Grammatik: dein bisheriger Stand', cls: 'gm-modal', foot: false,
+      body: `<p>Grammatik hat jetzt eine eigene Lernschlange. <b>${n} ${n === 1 ? 'Grammatikpunkt steht' : 'Grammatikpunkte stehen'}</b> bei dir auf „Kann ich“. Was soll mit ${n === 1 ? 'ihm' : 'ihnen'} passieren?</p>
+        ${opt('queue', 'Alles in die Lernschlange', 'Du wiederholst sie noch einmal, über zwei Wochen verteilt.')}
+        ${opt('unchecked', 'Alles auf Ungeprüft', 'Du fängst bei null an und holst Punkte selbst in die Lernschlange.')}
+        ${opt('keep', 'Bleibt auf „Kann ich“', 'Nichts ändert sich, eine Kontrolle kommt erst in 4–6 Monaten.')}
+        <p class="small muted">Schließt du das Fenster, fragt die App beim nächsten Start noch einmal.</p>`,
+    });
+    md.el.querySelectorAll('[data-gm]').forEach((b) => { b.onclick = () => pick(b.dataset.gm, md); });
+    return true;
+  };
+  // Beim Start anbieten, sobald kein anderes Fenster (Willkommensbrief, Neuigkeiten, Tour …) offen ist
+  App.grammarMigrateBoot = (delay = 4000, tries = 15) => setTimeout(() => {
+    try {
+      if (S.settings.grammarAsk) return;
+      const busy = document.querySelector('.modal-back, .viewer, .mh-show, .flash-stage') || (App.tour && App.tour.active && App.tour.active()) || (App.news && App.news.pending && App.news.pending());
+      if (busy) { if (tries > 1) App.grammarMigrateBoot(2000, tries - 1); return; }
+      App.grammarMigrateAsk().catch((e) => console.error(e));
+    } catch (e) { console.error(e); }
+  }, delay);
   // Einmalig: Lese-Karten von WaniKani-Kanji wieder heraus – sie kamen versehentlich über „neue lernen“ dazu (Lesen lernt man bei WaniKani).
   // Der Schreib-Stand (w:…) bleibt.
   App.wkKanjiMigrate = async () => {
@@ -155,7 +205,7 @@
   // known = kann ich · queue = in der Lernschlange (kommt von selbst wieder) · open = wartet noch (ungeprüft; bei Kanji auch neu in der Lernschlange).
   // Eine Vokabel ist erst „kann ich“, wenn beide Richtungen sitzen: lesen (Japanisch → Deutsch) UND aktiv (Deutsch → Japanisch).
   // Solange das Lesen noch läuft, zählt sie zur Lernschlange; kann man sie lesen, entscheidet der Aktiv-Stand.
-  // Ausdrücke genauso (beide Richtungen). Kanji zählen nach dem Lese-Stand, Grammatik nach dem Haken („offen“ zählt als wartet noch).
+  // Ausdrücke genauso (beide Richtungen). Kanji zählen nach dem Lese-Stand, Grammatik nach ihrer eigenen Lernschlange (js/grammar-srs-logic.js).
   App.wordState = (it) => {
     const r = App.vocabStatus(it.id), s = S.srs.get(it.id);
     if (r === 'unchecked') return 'open';

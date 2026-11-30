@@ -208,7 +208,14 @@
         updateTotal();
       }
     };
-    const unknownHtml = (r) => {
+    // Grammatik im Satz (js/grammar-spot-logic.js): an eigenen Wörtern und Wörterbuch-Treffern, Chip + „Satz als Beispiel merken“
+    const spotHtml = (r) => {
+      const spans = r.matches.filter((m) => m.on).map((m) => ({ start: m.start, end: m.end, bases: [m.v.kanji, m.v.kana].filter(Boolean), pos: m.v.pos }))
+        .concat((r.unknown && r.unknown.hits) || []);
+      return App.grammarSpotHtml(App.grammarSpot.scan(r.jp, spans, App.deinflect), { sentence: r.jp, src: srcLabel() });
+    };
+    const unknownHtml = (r) => spotHtml(r) + unknownRest(r);
+    const unknownRest = (r) => {
       const u = r.unknown;
       if (!u) return '<div class="small muted" style="margin-top:8px">Suche unbekannte Wörter …</div>';
       if (u.spans) return u.spans.length ? `<div class="small muted" style="margin-top:8px">Nicht erkannt: ${u.spans.map((s) => `<a lang="ja" href="${esc(App.jishoUrl(s.text))}" target="_blank" rel="noopener">${esc(s.text)} ↗</a>`).join(' · ')}</div>` : '';

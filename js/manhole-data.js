@@ -37,7 +37,7 @@
     d('ishikawa', 17, '石川', 'Ishikawa', '#d4af37', 'Tagebuch', 'diary', 50, '50 Tagebuch-Sätze'),
     d('iwate', 3, '岩手', 'Iwate', '#6b8e9b', 'Tagebuch', 'diary', 250, '250 Tagebuch-Sätze'),
     // Übersetzungen
-    d('nagasaki', 42, '長崎', 'Nagasaki', '#2a7f9e', 'Übersetzen', 'translations', 50, '50 Übersetzungen'),
+    d('nagasaki', 42, '長崎', 'Nagasaki', '#2a7f9e', 'Übersetzen', 'translations', 50, '50 Grammatik-Aufgaben'),
     // Eigene Vokabeln angelegt
     d('ibaraki', 8, '茨城', 'Ibaraki', '#8e6bb0', 'Eigene Wörter', 'ownVocab', 10, '10 eigene Vokabeln angelegt'),
     d('niigata', 15, '新潟', 'Niigata', '#9bc34f', 'Eigene Wörter', 'ownVocab', 100, '100 eigene Vokabeln angelegt'),

@@ -168,7 +168,10 @@
           // höchstens 1 je Vokabel, 2 je Grammatikpunkt) –, bleibt seine Liste.
           const packEx = Array.isArray(packItem.examples) ? packItem.examples.length : -1;
           const oldEx = match._packExN ?? (type === 'grammar' ? 2 : 1);
-          if (Array.isArray(match.examples) && (packEx < 0 || match.examples.length > Math.max(packEx, oldEx))) merged.examples = match.examples;
+          // beim Nachschlagen gemerkte Sätze (wild) zählen nicht als eigene Liste – sie werden unten angehängt
+          const ownEx = Array.isArray(match.examples) ? match.examples.filter((x) => !(x && x.wild)) : null;
+          if (ownEx && (packEx < 0 || ownEx.length > Math.max(packEx, oldEx))) merged.examples = ownEx;
+          if (App.keepWildExamples) { const ex = App.keepWildExamples(match.examples, merged.examples); if (ex) merged.examples = ex; }
           if (packEx >= 0) merged._packExN = packEx;
           if (match.tags || packItem.tags) {
             // eigene Tags des Nutzers bleiben, die des Pakets werden ersetzt (_packTags = Paket-Tags beim letzten
