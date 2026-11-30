@@ -141,7 +141,8 @@
         // Kana schreiben (js/kana-logic.js): feste Liste ohne Eintrag in der Sammlung, unabhängig vom Kanji-Schwerpunkt
         if (W.itemId(s.id).startsWith('kana:')) { if (s.due <= now && !W.isKnown(s)) n++; return; }
         const wi = items.get(W.itemId(s.id));
-        if (!wi || s.due > now || W.isKnown(s)) return;
+        // 々 ist kein eigenes Kanji: die Runden blenden es aus (practice.js cardFilter), also auch nicht als fällig zählen
+        if (!wi || wi.char === '々' || s.due > now || W.isKnown(s)) return;
         // Vokabeln und Ausdrücke aktiv · Kanji schreiben – andere Einträge (Grammatik …) haben keinen zweiten Lernstand
         if (W.direct(wi.type) ? W.activeAsked(srs, wi) : wi.type === 'kanji' && focus !== 'read') n++;
         return;
@@ -149,7 +150,7 @@
       const it = items.get(s.id);
       // Grammatik-Lernschlange (js/grammar-srs-logic.js): fällige Punkte mit Aufgaben – ein Punkt zählt einmal
       if (it && it.type === 'grammar') { if (W.gramDue(s, now)) n++; return; }
-      if (!it || !W.readAsked(it, s) || s.due > now) return;
+      if (!it || it.char === '々' || !W.readAsked(it, s) || s.due > now) return;
       if (focus === 'write' && it.type === 'kanji') return;
       n++;
     });

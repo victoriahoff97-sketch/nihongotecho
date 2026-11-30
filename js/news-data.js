@@ -7,6 +7,12 @@
 (function (App) {
   App.NEWS = [
     {
+      id: '2026-11-30-faellig-zaehler', date: '30. November',
+      items: [
+        { t: 'Fällig-Zahl stimmt wieder', d: 'Unter Üben stand bei „Jetzt wiederholen“ manchmal „1 fällig“, obwohl keine Karte kam. Schuld war das Zeichen 々 – es zählt jetzt nicht mehr mit.' },
+      ],
+    },
+    {
       id: '2026-11-30-auswahl-markierung', date: '30. November',
       items: [
         { t: 'Markierungen wandern mit', d: 'Kreist du auf dem Schreibblatt mit „Auswahl“ ein Wort ein und schiebst oder vergrößerst es, gehen die farbigen Markierungen (z. B. lila für Vokabeln) gleich mit.' },
