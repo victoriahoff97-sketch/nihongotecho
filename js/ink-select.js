@@ -16,8 +16,13 @@
       return n * 2 > s.pts.length;
     });
   };
-  // Wort-Verknüpfungen, deren Mitte im Lasso liegt
-  const pickLinks = (links, poly) => (links || []).filter((l) => pointInPoly([l.x + l.w / 2, l.y + l.h / 2], poly));
+  // Wort-Verknüpfungen, deren Mitte im Lasso liegt – oder unter denen ein mitgenommener Strich liegt (knapp eingekreistes Wort)
+  const mid = (s) => { let x = 0, y = 0; s.pts.forEach((q) => { x += q[0]; y += q[1]; }); return [x / s.pts.length, y / s.pts.length]; };
+  const inside = (b, q) => q[0] >= b.x && q[0] <= b.x + b.w && q[1] >= b.y && q[1] <= b.y + b.h;
+  const pickLinks = (links, poly, strokes = []) => {
+    const mids = strokes.filter((s) => s.pts && s.pts.length).map(mid);
+    return (links || []).filter((l) => pointInPoly([l.x + l.w / 2, l.y + l.h / 2], poly) || mids.some((q) => inside(l, q)));
+  };
   // Bilder/Sticker, die das Lasso fast ganz umschließt – wer nur die Schrift auf einem Zettel einkreist, nimmt den Zettel nicht mit
   const pickImages = (images, poly, share = 0.7) => {
     if (!poly || poly.length < 3) return [];

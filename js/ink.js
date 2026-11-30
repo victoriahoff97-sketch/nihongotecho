@@ -489,9 +489,15 @@
         if (!App.item(l.itemId)) return;
         const el = document.createElement('div');
         el.className = 'ink-link ' + App.SECTIONS[App.item(l.itemId).type].cls;
-        Object.assign(el.style, { left: l.x * 100 + '%', top: (l.y / r) * 100 + '%', width: l.w * 100 + '%', height: (l.h / r) * 100 + '%' });
+        el._link = l;
+        placeLink(el, l, r);
         p.el.appendChild(el);
       });
+    };
+    const placeLink = (el, b, r) => Object.assign(el.style, { left: b.x * 100 + '%', top: (b.y / r) * 100 + '%', width: b.w * 100 + '%', height: (b.h / r) * 100 + '%' });
+    // Markierungen der Auswahl beim Ziehen/Skalieren mitführen (f = Rahmen → neuer Rahmen); gespeichert wird erst beim Loslassen
+    const followLinks = (p, links, f) => {
+      p.el.querySelectorAll('.ink-link').forEach((el) => { if (links.includes(el._link)) placeLink(el, f({ ...el._link }), p.def.ratio); });
     };
 
     // Buchlayout gibt es nur für Notizblätter – alle Seiten haben dort dasselbe Format (Hochkant oder Quer)
@@ -976,7 +982,7 @@
       if (!strokes.length && !imgs.length) return;
       // nur ein Sticker eingekreist: wie Antippen, mit Drehen und eigenen Ecken
       if (!strokes.length && imgs.length === 1) { select(p, imgs[0].id); return; }
-      st.ssel = { p, strokes, imgs, links: SEL.pickLinks(p.links, poly) };
+      st.ssel = { p, strokes, imgs, links: SEL.pickLinks(p.links, poly, strokes) };
       st.ssel.box = selBox(st.ssel);
       showSSel(p, st.ssel.box);
     };
@@ -1010,6 +1016,7 @@
         drawSel(c, mv, W);
         c.restore();
       });
+      followLinks(p, mv.links, (b) => ({ ...b, x: b.x + d[0], y: b.y + d[1] }));
       const over = !!other && SEL.overOther(mv.box, d[0], off[0]);
       drawing.host = over ? other : p;
       showSSel(drawing.host, { ...mv.box, x: mv.box.x + d[0] - (over ? off[0] : 0), y: mv.box.y + d[1] - (over ? off[1] : 0) });
@@ -1028,7 +1035,7 @@
         st.undo.push(a); st.redo = [];
         st.ssel = { p: host, strokes: mv.strokes, imgs: mv.imgs, links: mv.links };
         st.ssel.box = selBox(st.ssel);
-      } else drawInk(p);
+      } else { drawInk(p); renderLinks(p); }
       showSSel(st.ssel.p, st.ssel.box);
     };
     // Verschieben anwenden oder zurücknehmen; Verknüpfungen und Sticker, die es noch gibt, wandern mit
@@ -1058,6 +1065,7 @@
       drawSel(c, sc, W);
       c.restore();
       // Rahmen wie nach dem Loslassen: skalierte Schrift plus fester Rand
+      followLinks(p, sc.links, (b) => { SEL.scaleBoxes([b], r.k, r.fx, r.fy); return b; });
       const g = [{ ...inner }]; SEL.scaleBoxes(g, r.k, r.fx, r.fy);
       showSSel(p, { x: g[0].x - SEL.PAD, y: g[0].y - SEL.PAD, w: g[0].w + 2 * SEL.PAD, h: g[0].h + 2 * SEL.PAD });
     };
@@ -1074,7 +1082,7 @@
         st.ssel = { ...sc, box: selBox(sc) };
         renderLinks(p); markDirty(p);
       }
-      drawInk(p); showSSel(p, st.ssel.box);
+      drawInk(p); renderLinks(p); showSSel(p, st.ssel.box);
     };
     const deleteSel = () => {
       if (st.ssel) {

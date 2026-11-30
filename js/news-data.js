@@ -7,6 +7,12 @@
 (function (App) {
   App.NEWS = [
     {
+      id: '2026-11-30-auswahl-markierung', date: '30. November',
+      items: [
+        { t: 'Markierungen wandern mit', d: 'Kreist du auf dem Schreibblatt mit „Auswahl“ ein Wort ein und schiebst oder vergrößerst es, gehen die farbigen Markierungen (z. B. lila für Vokabeln) gleich mit.' },
+      ],
+    },
+    {
       id: '2026-11-30-grammatik-lernschlange', date: '30. November',
       items: [
         { t: 'Grammatik wiederholen', d: 'Grammatik kommt wie Wörter in die Lernschlange. Sichere Regeln stehen auf „Kann ich“ und werden nur selten kontrolliert; „Nicht mehr abfragen“ lässt sie ganz in Ruhe.' },
