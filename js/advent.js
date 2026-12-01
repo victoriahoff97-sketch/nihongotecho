@@ -118,10 +118,11 @@
   let md = null, artUrl = '';
   // Hintergrundbild vorab fertig rechnen (einmal pro Start, sobald der Kalender in der Saison ist)
   const prepare = () => App.adventArt.image().then((u) => { artUrl = u; return u; });
-  const open = safe(({ intro = false } = {}) => {
+  const open = safe(({ intro = false, auto = false } = {}) => {
     if (md) return;
     const d = now();
     let st = state();
+    st.seen = L.dayKey(d); save(st); // heute schon gezeigt → kein automatisches Öffnen mehr
     const today = L.today(d);
     const body = document.createElement('div');
     body.className = 'adv-wrap';
@@ -133,7 +134,7 @@
       <div class="adv-below"><p class="adv-hint">${today ? (st.open.includes(today) ? 'Das heutige Türchen ist schon offen – morgen wartet das nächste.' : `Such im Bild das Türchen <b>${today}</b> und tippe es an.`) : 'Alle Türchen sind offen – frohe Feiertage!'}</p></div>`;
     md = App.modal({
       title: '<span class="adv-title-jp" lang="ja">アドベントカレンダー</span> Adventskalender', body, foot: false, wide: true, cls: `advent-modal${intro ? ' adv-intro' : ''}`,
-      onClose: () => { md = null; snow.stop(); refreshBtn(); if (intro && App.news) setTimeout(() => App.news.boot(), 600); },
+      onClose: () => { md = null; snow.stop(); refreshBtn(); if ((intro || auto) && App.news) setTimeout(() => App.news.boot(), 600); },
     });
     snow.start(intro ? 1 : 0.55);
     if (!artUrl) {
@@ -213,16 +214,21 @@
     const d = now();
     if (!L.inSeason(d)) return;
     setTimeout(() => prepare().catch(() => {}), 1200);
-    if (state().intro) return;
+    const st = state();
+    // einmal pro Saison der große Auftritt; danach an jedem Dezembertag beim ersten Start von selbst (kürzer)
+    const intro = !st.intro;
+    if (!intro && !L.autoDue(st, d)) return;
     pending = true;
     const t0 = Date.now();
     const go = () => {
       // erst, wenn nichts anderes offen ist (Willkommensbrief, Tour, ein Fenster) – höchstens 3 Minuten warten
       if (document.querySelector('.modal-back') || (App.tour && App.tour.active())) { if (Date.now() - t0 < 180000) setTimeout(go, 1500); else pending = false; return; }
-      snow.start(1);
-      setTimeout(() => { pending = false; if (document.querySelector('.modal-back')) { snow.stop(); return; } open({ intro: true }); }, 3800);
+      // inzwischen von Hand geöffnet (z. B. über das Menü)? Dann nicht noch einmal
+      if (!intro && !L.autoDue(state(), now())) { pending = false; return; }
+      snow.start(intro ? 1 : 0.8);
+      setTimeout(() => { pending = false; if (document.querySelector('.modal-back')) { snow.stop(); return; } open(intro ? { intro: true } : { auto: true }); }, intro ? 3800 : 1800);
     };
-    setTimeout(go, 3000);
+    setTimeout(go, intro ? 3000 : 1500);
   });
 
   App.advent = { open: (o) => open(o), boot, navHtml, introPending: () => pending, snow };

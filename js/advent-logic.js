@@ -54,9 +54,13 @@
       try { o = JSON.parse(s || 'null'); } catch (e) { o = null; }
       if (!o || typeof o !== 'object') o = {};
       // neues Jahr: Türchen wieder zu, Eröffnung neu
-      if (o.year !== year) return { year, intro: false, open: [] };
-      return { year, intro: !!o.intro, open: Array.isArray(o.open) ? o.open.filter((n) => Number.isInteger(n) && n >= 1 && n <= 24) : [] };
+      if (o.year !== year) return { year, intro: false, open: [], seen: '' };
+      return { year, intro: !!o.intro, seen: typeof o.seen === 'string' ? o.seen : '', open: Array.isArray(o.open) ? o.open.filter((n) => Number.isInteger(n) && n >= 1 && n <= 24) : [] };
     },
+    // Tag als Text (JJJJ-MM-TT, Ortszeit) – merkt sich, ob der Kalender heute schon offen war
+    dayKey: (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`,
+    // beim ersten Start des Tages von selbst öffnen: nach dem großen Auftritt, 1.–24. Dezember, heute noch nicht gezeigt
+    autoDue: (st, d) => !!st.intro && L.today(d) > 0 && st.seen !== L.dayKey(d),
     opened: (st, n) => (st.open.includes(n) ? st : { ...st, open: [...st.open, n].sort((a, b) => a - b) }),
     // „noch X Tage“-Text für ein verschlossenes Türchen
     waitText: (n, d) => {
