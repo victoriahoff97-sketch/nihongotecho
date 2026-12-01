@@ -1,0 +1,212 @@
+/* Nihongo Techō – Adventskalender (1. Dezember bis 6. Januar)
+   Einmal pro Saison und Gerät der große Auftritt: kurz warten, Schnee rieselt über die ganze App, dann öffnet sich
+   der Kalender langsam als eigenes Fenster. Danach jederzeit über das Geschenk-Symbol oben in der Leiste.
+   Inhalte + Logik: js/advent-logic.js · Bild: js/advent-art.js. Ein Fehler hier darf die App nie stören. */
+'use strict';
+(function (App) {
+  if (typeof document === 'undefined') return;
+  const L = App.adventLogic, { esc } = App;
+  const KEY = 'advent'; // localStorage „nt-advent“
+  const now = () => new Date();
+  const state = () => L.parse(App.lsGet(KEY), now().getFullYear() - (now().getMonth() === 0 ? 1 : 0));
+  const save = (st) => App.lsSet(KEY, JSON.stringify(st));
+  const reduced = () => window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const safe = (fn) => (...a) => { try { return fn(...a); } catch (e) { console.error('Adventskalender:', e); } };
+
+  // ---------- Schnee über der ganzen App ----------
+  const snow = (() => {
+    let cv = null, ctx = null, flakes = [], raf = 0, level = 0, target = 0, w = 0, h = 0, dpr = 1;
+    const size = () => { dpr = Math.min(2, window.devicePixelRatio || 1); w = innerWidth; h = innerHeight; cv.width = w * dpr; cv.height = h * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); };
+    const make = (top) => { const z = Math.random(); return { x: Math.random() * w, y: top ? -10 - Math.random() * h * 0.3 : Math.random() * h, r: 0.8 + z * z * 3.6, vy: 0.35 + z * 1.25, sway: 0.4 + Math.random() * 1.2, ph: Math.random() * 6.3, a: 0.45 + z * 0.5 }; };
+    const frame = () => {
+      level += (target - level) * 0.015;
+      ctx.clearRect(0, 0, w, h);
+      const n = Math.round(flakes.length * Math.min(1, level));
+      for (let i = 0; i < flakes.length; i++) {
+        const f = flakes[i];
+        f.ph += 0.012; f.y += f.vy; f.x += Math.sin(f.ph) * f.sway * 0.35;
+        if (f.y > h + 8) { if (i < n) Object.assign(f, make(true)); else { f.y = h + 9; continue; } }
+        if (f.y > h + 8) continue;
+        ctx.globalAlpha = f.a * Math.min(1, level * 1.4);
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, 6.283); ctx.fill();
+        if (f.r > 2.6) { ctx.globalAlpha *= 0.25; ctx.beginPath(); ctx.arc(f.x, f.y, f.r * 2.2, 0, 6.283); ctx.fill(); }
+      }
+      if (target === 0 && level < 0.02) { cancelAnimationFrame(raf); raf = 0; cv.remove(); cv = null; return; }
+      raf = requestAnimationFrame(frame);
+    };
+    return {
+      start: (amount = 1) => {
+        if (reduced()) return;
+        target = amount;
+        if (!cv) {
+          cv = document.createElement('canvas'); cv.className = 'adv-snow'; cv.setAttribute('aria-hidden', 'true');
+          document.body.appendChild(cv); ctx = cv.getContext('2d'); size();
+          const count = Math.round(Math.min(260, (w * h) / 6500));
+          flakes = Array.from({ length: count }, () => make(true));
+          addEventListener('resize', () => cv && size());
+        }
+        if (!raf) raf = requestAnimationFrame(frame);
+      },
+      stop: () => { target = 0; },
+    };
+  })();
+
+  // ---------- Girlande (Tannenzweige mit Lichtern, Schleifen, Kugeln) ----------
+  const garland = () => {
+    const W = 1000, swags = 4, sw = W / swags, o = [];
+    let seed = 7; const r = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+    const pt = (k, t) => { const x0 = k * sw, x1 = x0 + sw, cx = x0 + sw / 2; return [(1 - t) * (1 - t) * x0 + 2 * t * (1 - t) * cx + t * t * x1, (1 - t) * (1 - t) * 6 + 2 * t * (1 - t) * 66 + t * t * 6]; };
+    const COLS = ['#ff5a5a', '#ffd24a', '#5ad1ff', '#7dff8a', '#ff8ad8', '#ffb347'];
+    for (let k = 0; k < swags; k++) {
+      o.push(`<path d="M${k * sw} 6 Q${k * sw + sw / 2} 66 ${(k + 1) * sw} 6" stroke="#173d2c" stroke-width="18" fill="none" stroke-linecap="round"/>`);
+      for (let i = 0; i < 70; i++) {
+        const [x, y] = pt(k, r()), a = r() * 6.28, len = 6 + r() * 7;
+        o.push(`<path d="M${(x - Math.cos(a) * len).toFixed(1)} ${(y - Math.sin(a) * len).toFixed(1)} L${(x + Math.cos(a) * len).toFixed(1)} ${(y + Math.sin(a) * len).toFixed(1)}" stroke="${r() < 0.5 ? '#2c6b4a' : '#1f5139'}" stroke-width="2.2" stroke-linecap="round"/>`);
+      }
+      for (let i = 0; i < 14; i++) if (r() < 0.25) { const [x, y] = pt(k, r()); o.push(`<circle cx="${x.toFixed(1)}" cy="${(y - 4).toFixed(1)}" r="2.4" fill="#f4f7ff" opacity=".9"/>`); }
+      for (let i = 1; i < 8; i++) { const [x, y] = pt(k, i / 8), c = COLS[(i + k) % COLS.length]; o.push(`<circle cx="${x.toFixed(1)}" cy="${(y + 8).toFixed(1)}" r="7" fill="${c}" opacity=".3"/><circle class="adv-blink" style="animation-delay:${(r() * 2.4).toFixed(2)}s" cx="${x.toFixed(1)}" cy="${(y + 8).toFixed(1)}" r="3.4" fill="${c}"/>`); }
+      const [bx, by] = pt(k, 0.5);
+      const bc = ['#d42a3a', '#e8b23a', '#2f6fd6', '#b02ad4'][k % 4];
+      o.push(`<path d="M${bx} ${by + 6} v12" stroke="#c9a253" stroke-width="1.2"/><circle cx="${bx}" cy="${by + 26}" r="9" fill="${bc}"/><circle cx="${bx - 3}" cy="${by + 23}" r="2.8" fill="#fff" opacity=".7"/><rect x="${bx - 3}" y="${by + 15}" width="6" height="3" fill="#c9a253"/>`);
+    }
+    // Schleifen an den Aufhängepunkten
+    for (let k = 0; k <= swags; k++) {
+      const x = Math.min(W - 18, Math.max(18, k * sw));
+      o.push(`<g transform="translate(${x} 10)"><path d="M0 0 C-22 -16 -26 12 0 2 Z M0 0 C22 -16 26 12 0 2 Z" fill="#c8222f" stroke="#8e1420" stroke-width="1"/><path d="M-2 3 L-10 26 L-4 22 L-1 28Z M2 3 L10 26 L4 22 L1 28Z" fill="#b01d29"/><circle r="4.5" fill="#e0303c"/><path d="M-14 -5 q4 -4 8 -1" stroke="#ff8a8a" stroke-width="1.4" fill="none" opacity=".7"/></g>`);
+    }
+    return `<svg class="adv-garland" viewBox="0 0 ${W} 100" preserveAspectRatio="none" aria-hidden="true">${o.join('')}</svg>`;
+  };
+
+  // ---------- Kalender-Fenster ----------
+  const doorHtml = (n, st, d) => {
+    const [x, y] = L.SPOTS[n], D = L.DOORS[n - 1];
+    const open = st.open.includes(n), can = L.canOpen(n, d);
+    const glyph = D.glyph || (D.word.kanji || D.word.kana).slice(0, 2);
+    return `<button type="button" class="adv-door${n === 24 ? ' big' : ''}${open ? ' open' : ''}${can && !open ? ' ready' : ''}" data-n="${n}" style="left:${(x / 16).toFixed(2)}%;top:${(y / 10).toFixed(2)}%"
+      aria-label="Türchen ${n}${open ? ' (offen)' : can ? '' : ' (noch zu)'}"><span class="adv-in" lang="ja">${esc(glyph)}</span><span class="adv-flap"><b>${n}</b></span></button>`;
+  };
+
+  const hasVocab = (w) => App.itemsOf('vocab').find((v) => (v.kana || '') === w.kana && (v.kanji || '') === (w.kanji || ''));
+  const hasPhrase = (D) => App.itemsOf('phrase').find((p) => L.plain(p.jp || '') === L.plain(D.jp));
+
+  const cardHtml = (n) => {
+    const D = L.DOORS[n - 1], w = D.word, v = hasVocab(w), p = hasPhrase(D);
+    const wordLabel = `${w.kanji ? `${esc(w.kanji)} (${esc(w.kana)})` : esc(w.kana)}`;
+    return `<div class="adv-card" data-card="${n}">
+      <div class="adv-card-top"><span class="adv-day">${n}. Dezember</span><span class="adv-kind">${D.proverb ? 'Sprichwort 諺' : 'Satz zum Mitnehmen'}</span>
+        <button type="button" class="icon-btn" data-speak="${esc(L.plain(D.jp))}" title="Vorlesen" aria-label="Vorlesen">${App.icon('speak')}</button><button type="button" class="icon-btn" data-adv-x title="Zurück zum Bild" aria-label="Zurück zum Bild">${App.icon('close')}</button></div>
+      <div class="adv-jp" lang="ja">${App.jp.ruby(D.jp)}</div>
+      <div class="adv-de">${esc(D.de)}</div>
+      <p class="adv-note">${esc(D.note)}</p>
+      <div class="adv-word"><span class="adv-word-l">Wort des Türchens</span><span lang="ja" class="adv-word-jp">${w.kanji ? App.jp.ruby(App.jp.notate ? App.jp.notate(w.kanji, w.kana) : w.kanji) : esc(w.kana)}</span><span class="adv-word-de">${esc(w.de)}</span></div>
+      <div class="adv-actions">
+        ${v ? `<a class="btn btn-sm" href="${App.link(v)}" data-adv-go>${App.icon('check')} ${wordLabel} ist schon in deinen Vokabeln</a>` : `<button type="button" class="btn btn-sm btn-primary" data-adv-word="${n}">${App.icon('plus')} ${wordLabel} in meine Vokabeln</button>`}
+        ${p ? `<a class="btn btn-sm" href="${App.link(p)}" data-adv-go>${App.icon('check')} Satz ist schon bei deinen Ausdrücken</a>` : `<button type="button" class="btn btn-sm" data-adv-phrase="${n}">${App.icon('plus')} ${D.proverb ? 'Sprichwort' : 'Satz'} als Ausdruck übernehmen</button>`}
+      </div></div>`;
+  };
+
+  let md = null;
+  const open = safe(({ intro = false } = {}) => {
+    if (md) return;
+    const d = now();
+    let st = state();
+    const today = L.today(d);
+    const body = document.createElement('div');
+    body.className = 'adv-wrap';
+    body.innerHTML = `${garland()}
+      <div class="adv-frame"><div class="adv-scroll"><div class="adv-stage">${App.adventArt.svg()}
+        <div class="adv-doors">${Array.from({ length: 24 }, (_, i) => doorHtml(i + 1, st, d)).join('')}</div>
+        ${intro ? '<div class="adv-curtain l"></div><div class="adv-curtain r"></div><div class="adv-bow"><svg viewBox="0 0 160 120" aria-hidden="true"><defs><linearGradient id="adv-bowg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff1b0"/><stop offset=".5" stop-color="#f0c24a"/><stop offset="1" stop-color="#b07a16"/></linearGradient></defs><path d="M80 58 C40 10 0 18 12 50 C20 74 56 70 80 58Z" fill="url(#adv-bowg)" stroke="#9a6a10" stroke-width="2"/><path d="M80 58 C120 10 160 18 148 50 C140 74 104 70 80 58Z" fill="url(#adv-bowg)" stroke="#9a6a10" stroke-width="2"/><path d="M74 62 L52 116 L64 108 L72 118 L82 66Z M86 62 L108 116 L96 108 L88 118 L78 66Z" fill="url(#adv-bowg)" stroke="#9a6a10" stroke-width="2"/><path d="M30 34 C44 30 60 40 70 52" stroke="#fff6cc" stroke-width="3" fill="none" opacity=".7"/><ellipse cx="80" cy="58" rx="14" ry="12" fill="url(#adv-bowg)" stroke="#9a6a10" stroke-width="2"/></svg></div>' : ''}
+      </div></div><div class="adv-pop" hidden></div></div>
+      <div class="adv-below"><p class="adv-hint">${today ? (st.open.includes(today) ? 'Das heutige Türchen ist schon offen – morgen wartet das nächste.' : `Such im Bild das Türchen <b>${today}</b> und tippe es an.`) : 'Alle Türchen sind offen – frohe Feiertage!'}</p></div>`;
+    md = App.modal({
+      title: '<span class="adv-title-jp" lang="ja">アドベントカレンダー</span> Adventskalender', body, foot: false, wide: true, cls: `advent-modal${intro ? ' adv-intro' : ''}`,
+      onClose: () => { md = null; snow.stop(); refreshBtn(); if (intro && App.news) setTimeout(() => App.news.boot(), 600); },
+    });
+    snow.start(intro ? 1 : 0.55);
+    if (intro) setTimeout(() => snow.start(0.55), 9000);
+    const below = body.querySelector('.adv-pop');
+    const show = (n) => { below.hidden = false; below.innerHTML = cardHtml(n); App.hydrateIcons && App.hydrateIcons(below); below.querySelector('.adv-card').classList.add('in'); };
+    const hide = () => { below.hidden = true; below.innerHTML = ''; body.querySelectorAll('.adv-door.sel').forEach((x) => x.classList.remove('sel')); };
+    const stage = body.querySelector('.adv-stage');
+    // auf schmalen Bildschirmen: Bild verschiebbar, beim Öffnen zum heutigen Türchen schieben
+    const sc = body.querySelector('.adv-scroll');
+    const focusDoor = (n) => { const el = stage.querySelector(`[data-n="${n}"]`); if (el && sc.scrollWidth > sc.clientWidth) sc.scrollLeft = el.offsetLeft - sc.clientWidth / 2; };
+    if (today) requestAnimationFrame(() => focusDoor(today));
+    stage.addEventListener('click', safe((e) => {
+      const b = e.target.closest('.adv-door'); if (!b) return;
+      const n = +b.dataset.n;
+      if (!L.canOpen(n, now())) { b.classList.remove('shake'); void b.offsetWidth; b.classList.add('shake'); App.toast(L.waitText(n, now())); return; }
+      if (!b.classList.contains('open')) { b.classList.add('open'); b.classList.remove('ready'); st = L.opened(state(), n); save(st); sparkle(b); refreshBtn(); }
+      stage.querySelectorAll('.adv-door.sel').forEach((x) => x.classList.remove('sel')); b.classList.add('sel');
+      setTimeout(() => show(n), b.classList.contains('open') ? 350 : 0);
+    }));
+    below.addEventListener('click', safe((e) => {
+      const wb = e.target.closest('[data-adv-word]'), pb = e.target.closest('[data-adv-phrase]');
+      if (e.target.closest('[data-adv-go]')) { md && md.close(); return; }
+      if (e.target.closest('[data-adv-x]') || e.target === below) { hide(); return; }
+      if (wb) {
+        const n = +wb.dataset.advWord, D = L.DOORS[n - 1], w = D.word;
+        App.editItem({ type: 'vocab', single: true, title: 'Aus dem Adventskalender', defaults: { kana: w.kana, kanji: w.kanji, de: w.de, pos: w.pos, source: 'Adventskalender', tags: ['adventskalender'], examples: [{ jp: D.jp, de: D.de }] }, onSaved: () => show(n) });
+      }
+      if (pb) {
+        const n = +pb.dataset.advPhrase, D = L.DOORS[n - 1];
+        App.editItem({ type: 'phrase', single: true, title: 'Aus dem Adventskalender', defaults: { jp: D.jp, de: D.de, note: D.note, group: D.proverb ? 'Sprichwörter' : 'Redewendungen', source: 'Adventskalender', tags: ['adventskalender'] }, onSaved: () => show(n) });
+      }
+    }));
+    if (intro) {
+      st.intro = true; save(st);
+      setTimeout(() => body.classList.add('opening'), 900);
+      setTimeout(() => { body.querySelectorAll('.adv-curtain,.adv-bow').forEach((x) => x.remove()); const t = today && stage.querySelector(`[data-n="${today}"]`); if (t) t.classList.add('glow'); }, 5200);
+    } else if (today) { const t = stage.querySelector(`[data-n="${today}"]`); if (t && !t.classList.contains('open')) t.classList.add('glow'); }
+  });
+
+  // kleiner Sternenregen beim Öffnen eines Türchens
+  const sparkle = (b) => {
+    if (reduced()) return;
+    for (let i = 0; i < 14; i++) {
+      const s = document.createElement('i'); s.className = 'adv-spark';
+      const a = (i / 14) * 6.283, dist = 30 + Math.random() * 26;
+      s.style.setProperty('--dx', `${Math.cos(a) * dist}px`); s.style.setProperty('--dy', `${Math.sin(a) * dist}px`);
+      s.style.background = ['#ffd24a', '#fff', '#ff8ad8', '#5ad1ff'][i % 4];
+      b.appendChild(s); setTimeout(() => s.remove(), 900);
+    }
+  };
+
+  // ---------- saisonaler Menüpunkt (unter Bibliothek, kursiv) ----------
+  const GIFT = '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="9" width="17" height="11.5" rx="1.5"/><path d="M2.5 9h19M12 9v11.5M12 9c-2-4.5-6.5-4.5-6-1.5.3 1.4 3.2 1.5 6 1.5zm0 0c2-4.5 6.5-4.5 6-1.5-.3 1.4-3.2 1.5-6 1.5z"/></svg>';
+  const todayClosed = () => { const t = L.today(now()); return !!t && !state().open.includes(t); };
+  const navHtml = () => {
+    try {
+      if (!L.inSeason(now())) return '';
+      return `<a class="nav-link nav-season" role="button" tabindex="0" data-advent-open title="Adventskalender – jeden Tag ein Türchen"><span class="dot">${GIFT}</span><span class="lbl">Adventskalender</span><span class="jp-mini" lang="ja">冬</span>${todayClosed() ? '<span class="advent-dot" aria-label="Heutiges Türchen ist noch zu"></span>' : ''}</a>`;
+    } catch (e) { return ''; }
+  };
+  const refreshBtn = safe(() => {
+    const a = document.querySelector('.nav-season'); if (!a) return;
+    const dot = a.querySelector('.advent-dot');
+    if (dot && !todayClosed()) dot.remove();
+  });
+  document.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('[data-advent-open]')) { document.body.classList.remove('sidebar-open'); open(); } });
+  document.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target.closest && e.target.closest('[data-advent-open]')) { e.preventDefault(); open(); } });
+
+  // ---------- Start ----------
+  let pending = false;
+  const boot = safe(() => {
+    refreshBtn();
+    const d = now();
+    if (!L.inSeason(d) || state().intro) return;
+    pending = true;
+    const t0 = Date.now();
+    const go = () => {
+      // erst, wenn nichts anderes offen ist (Willkommensbrief, Tour, ein Fenster) – höchstens 3 Minuten warten
+      if (document.querySelector('.modal-back') || (App.tour && App.tour.active())) { if (Date.now() - t0 < 180000) setTimeout(go, 1500); else pending = false; return; }
+      snow.start(1);
+      setTimeout(() => { pending = false; if (document.querySelector('.modal-back')) { snow.stop(); return; } open({ intro: true }); }, 3800);
+    };
+    setTimeout(go, 3000);
+  });
+
+  App.advent = { open: (o) => open(o), boot, navHtml, introPending: () => pending, snow };
+})(window.App);

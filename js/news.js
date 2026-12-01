@@ -21,6 +21,7 @@
     boot: () => { waiting = true; return setTimeout(() => {
       try {
         if ($('.modal-back') || (App.tour && App.tour.active())) return;
+        if (App.advent && App.advent.introPending()) return; // erst der Adventskalender, „Was ist neu“ kommt danach
         const L = App.newsLogic;
         const { show, seen } = L.pick({ news: App.NEWS || [], seen: L.parse(App.lsGet(KEY)), fresh: App.backup.isEmptyLocal() });
         App.lsSet(KEY, JSON.stringify(seen));

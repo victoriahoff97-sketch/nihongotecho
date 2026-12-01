@@ -7,6 +7,12 @@
 (function (App) {
   App.NEWS = [
     {
+      id: '2026-12-01-weihnachtszeit', date: '1. Dezember',
+      items: [
+        { t: 'Es ist Weihnachtszeit', d: 'メリークリスマス – schau dich ruhig ein bisschen um. 🎄' },
+      ],
+    },
+    {
       id: '2026-12-01-leiste-flackern', date: '1. Dezember',
       items: [
         { t: 'Kein Flackern mehr links', d: 'Wenn du beim Wiederholen mit dem Stift schreibst, blinkt im Menü links kein Punkt (z. B. „Unterricht“) mehr auf.' },

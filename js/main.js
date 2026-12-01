@@ -31,7 +31,7 @@
       const active = base === '/' ? path === '/' : path === base || path.startsWith(base + '/') || (base === '/vokabeln' && (path === '/gleichklang' || path === '/bedeutung'));
       const extra = ic === 'practice' && due ? `<span class="badge count">${due}</span>` : `<span class="jp-mini">${jp}</span>`;
       return `<a class="nav-link ${cls} ${active ? 'active' : ''}" href="${href}" title="${label}"><span class="dot">${icon(ic)}</span><span class="lbl">${label}</span>${extra}</a>`;
-    }).join('');
+    }).join('') + (App.advent ? App.advent.navHtml() : ''); // Adventskalender: nur 1. Dezember bis 6. Januar
     // Nur neu aufbauen, wenn sich etwas geändert hat: Beim Schreiben mit dem Stift in einer Runde
     // kommen laufend Datenänderungen – jedes Neuaufbauen ließ den Menüpunkt unter dem Stift flackern.
     const nav = $('#nav');
@@ -148,6 +148,8 @@
     App.render();
     // allererstes Öffnen auf diesem Gerät: Willkommensbrief, danach das Tutorial (js/hallo.js)
     if (App.hallo) App.hallo.boot();
+    // Adventskalender: Geschenk-Knopf + einmal pro Saison Schnee und großer Auftritt (vor „Was ist neu“, js/advent.js)
+    if (App.advent) App.advent.boot();
     // nach einem Update kurz zeigen, was neu ist (js/news.js)
     if (App.news) App.news.boot();
     // ein paar Tage nicht wiederholt: gleich anbieten, die verpassten Tage zu überspringen (js/pause.js)
