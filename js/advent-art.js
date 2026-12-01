@@ -86,7 +86,10 @@
   // ---------- Festschmuck ----------
   const BULBS = ['#ff5a5a', '#ffd24a', '#5ad1ff', '#7dff8a', '#ff8ad8', '#ffb347'];
   const BAUBLES = ['#d42a3a', '#e8b23a', '#2f6fd6', '#b02ad4', '#e85a2a', '#c9c9d6'];
-  const bulb = (x, y, c, s, d) => `<circle cx="${f(x)}" cy="${f(y)}" r="${f(s * 3.2)}" fill="${c}" opacity=".3"/><circle class="adv-blink" style="animation-delay:${f(d)}s" cx="${f(x)}" cy="${f(y)}" r="${f(s)}" fill="${c}"/>`;
+  // Lichter-Ebene: die blinkenden Kerne der Lampen, in drei Gruppen (nur drei Animationen statt Hunderten)
+  let LIT = [[], [], []];
+  const lit = (x, y, c, s, d) => { LIT[Math.floor(d * 10) % 3].push(`<circle cx="${f(x)}" cy="${f(y)}" r="${f(s)}" fill="${c}"/>`); return ''; };
+  const bulb = (x, y, c, s, d) => `<circle cx="${f(x)}" cy="${f(y)}" r="${f(s * 3.2)}" fill="${c}" opacity=".3"/><circle cx="${f(x)}" cy="${f(y)}" r="${f(s * 0.7)}" fill="${c}" opacity=".55"/>` + lit(x, y, c, s, d);
   // hängende Lichterkette zwischen zwei Punkten
   const lights = (r, x1, y1, x2, y2, sag, n, s = 2.2) => {
     const o = [`<path d="M${f(x1)} ${f(y1)} Q${f((x1 + x2) / 2)} ${f((y1 + y2) / 2 + sag * 2)} ${f(x2)} ${f(y2)}" stroke="#1a1410" stroke-width=".8" fill="none" opacity=".7"/>`];
@@ -142,7 +145,7 @@
     for (let i = 0; i < nw; i++) {
       if (r() < 0.2) continue;
       const ww = w / nw * 0.55, wx = x + (w / nw) * (i + 0.22), wy = y - h * 0.78, wh = h * 0.45;
-      p.push(`<rect x="${f(wx)}" y="${f(wy)}" width="${f(ww)}" height="${f(wh)}" fill="url(#adv-window)" filter="url(#adv-glow)"/>`);
+      p.push(`<rect x="${f(wx - 4)}" y="${f(wy - 4)}" width="${f(ww + 8)}" height="${f(wh + 8)}" rx="4" fill="#ffc46a" opacity=".22"/><rect x="${f(wx)}" y="${f(wy)}" width="${f(ww)}" height="${f(wh)}" fill="url(#adv-window)"/>`);
       p.push(`<path d="M${f(wx + ww / 2)} ${f(wy)}v${f(wh)}M${f(wx)} ${f(wy + wh / 2)}h${f(ww)}" stroke="#7a4b2a" stroke-width="1" opacity=".7"/>`);
     }
     // Dach: dunkle Traufe, darauf dicker Schnee mit blauer Schattenseite
@@ -151,7 +154,7 @@
     // Eiszapfen
     for (let i = 0; i < w / 9; i++) if (r() < 0.45) { const ix = x - eave + 8 + r() * (w + eave * 2 - 16); p.push(`<path d="M${f(ix - 1.5)} ${f(y - h + 4)} L${f(ix)} ${f(y - h + 8 + r() * 9)} L${f(ix + 1.5)} ${f(y - h + 4)}Z" fill="#dfe9fb"/>`); }
     // Rauch aus manchen Häusern
-    if (r() < 0.45) { const sx = x + w * (0.25 + r() * 0.5), sy = y - h - roofH * 0.6; p.push(`<path d="M${f(sx)} ${f(sy)} c-8 -20 14 -30 4 -52 c-8 -18 12 -26 6 -44" stroke="rgba(220,226,240,.28)" stroke-width="7" fill="none" stroke-linecap="round" filter="url(#adv-soft)"/>`); }
+    if (r() < 0.45) { const sx = x + w * (0.25 + r() * 0.5), sy = y - h - roofH * 0.6; p.push(`<path d="M${f(sx)} ${f(sy)} c-8 -20 14 -30 4 -52 c-8 -18 12 -26 6 -44" stroke="rgba(220,226,240,.16)" stroke-width="9" fill="none" stroke-linecap="round"/>`); }
     return p.join('');
   };
 
@@ -161,7 +164,7 @@
     for (let i = 0; i < 5; i++) {
       const by = y - i * 26 * s, bw = (34 - i * 4.2) * s, rw = bw + 15 * s;
       p.push(`<rect x="${f(x - bw / 2)}" y="${f(by - 20 * s)}" width="${f(bw)}" height="${f(20 * s)}" fill="#8e2e28"/>`);
-      p.push(`<rect x="${f(x - bw / 2 + 3 * s)}" y="${f(by - 15 * s)}" width="${f(bw - 6 * s)}" height="${f(8 * s)}" fill="#ffc874" opacity=".75" filter="url(#adv-glow)"/>`);
+      p.push(`<rect x="${f(x - bw / 2 + 3 * s)}" y="${f(by - 15 * s)}" width="${f(bw - 6 * s)}" height="${f(8 * s)}" fill="#ffc874" opacity=".75"/>`);
       p.push(`<path d="M${f(x - rw / 2)} ${f(by - 18 * s)} Q${f(x)} ${f(by - 30 * s)} ${f(x + rw / 2)} ${f(by - 18 * s)} L${f(x + rw / 2 + 4 * s)} ${f(by - 22 * s)} Q${f(x)} ${f(by - 38 * s)} ${f(x - rw / 2 - 4 * s)} ${f(by - 22 * s)}Z" fill="#2b1a19"/>`);
       p.push(`<path d="M${f(x - rw / 2 - 4 * s)} ${f(by - 22 * s)} Q${f(x)} ${f(by - 40 * s)} ${f(x + rw / 2 + 4 * s)} ${f(by - 22 * s)} Q${f(x)} ${f(by - 33 * s)} ${f(x - rw / 2 - 4 * s)} ${f(by - 22 * s)}Z" fill="#f2f6ff"/>`);
     }
@@ -200,7 +203,7 @@
   const santa = () => {
     const c = '#141a33';
     const team = [[1010, 196, 0.95, true], [1062, 210, 0.95], [1048, 186, 0.9], [1100, 199, 0.9], [1150, 214, 1.0], [1138, 190, 0.95]];
-    return `<g class="adv-sleigh">
+    return `<g>
       <path d="M1335 262 C1420 300 1500 280 1600 330" stroke="url(#adv-trail)" stroke-width="3" fill="none" stroke-dasharray="1 7" stroke-linecap="round"/>
       <path d="M1335 262 C1430 290 1500 300 1600 360" stroke="url(#adv-trail)" stroke-width="1.6" fill="none" stroke-dasharray="1 10" stroke-linecap="round"/>
       ${[[1360, 270, 2.2], [1395, 279, 1.6], [1440, 288, 1.9], [1490, 294, 1.3], [1530, 306, 1.6], [1575, 318, 1.1]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#fff1b5"/>`).join('')}
@@ -225,6 +228,7 @@
   // ---------- Bild zusammensetzen ----------
   const build = () => {
     const r = rnd(20261201);
+    LIT = [[], [], []];
     const o = [];
     o.push(`<svg class="adv-art" viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Verschneite Winterlandschaft: der Fuji bei Nacht über einem See, davor ein Dorf mit Pagode und Torii – vor dem Mond fliegt der Weihnachtsmann mit seinen Rentieren vorbei">
     <defs>
@@ -244,26 +248,23 @@
       <radialGradient id="adv-lampGlow"><stop offset="0" stop-color="#ffcf7a" stop-opacity=".55"/><stop offset="1" stop-color="#ffcf7a" stop-opacity="0"/></radialGradient>
       <radialGradient id="adv-starGlow"><stop offset="0" stop-color="#fff0a8" stop-opacity=".7"/><stop offset="1" stop-color="#fff0a8" stop-opacity="0"/></radialGradient>
       <linearGradient id="adv-gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff4b8"/><stop offset=".5" stop-color="#f2c442"/><stop offset="1" stop-color="#c98a1c"/></linearGradient>
+      <radialGradient id="adv-mist"><stop offset="0" stop-color="#dde3f6"/><stop offset=".55" stop-color="#cfd7f0" stop-opacity=".6"/><stop offset="1" stop-color="#cfd7f0" stop-opacity="0"/></radialGradient>
       <radialGradient id="adv-nose"><stop offset="0" stop-color="#ff6b6b" stop-opacity=".8"/><stop offset="1" stop-color="#ff6b6b" stop-opacity="0"/></radialGradient>
       <radialGradient id="adv-vignette" cx=".5" cy=".45" r=".75"><stop offset=".6" stop-color="#050818" stop-opacity="0"/><stop offset="1" stop-color="#050818" stop-opacity=".55"/></radialGradient>
       <radialGradient id="adv-village" cx=".5" cy=".5"><stop offset="0" stop-color="#ffb866" stop-opacity=".35"/><stop offset="1" stop-color="#ffb866" stop-opacity="0"/></radialGradient>
-      <filter id="adv-glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
-      <filter id="adv-soft" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="3"/></filter>
-      <filter id="adv-haze" x="-20%" y="-50%" width="140%" height="200%"><feGaussianBlur stdDeviation="14"/></filter>
-      <filter id="adv-ripple" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".004 .09" numOctaves="2" seed="4"/><feDisplacementMap in="SourceGraphic" scale="14"/><feGaussianBlur stdDeviation="1.2"/></filter>
     </defs>
     <rect width="${W}" height="${H}" fill="url(#adv-sky)"/>`);
 
     // Milchstraße + Sterne
-    o.push(`<g filter="url(#adv-haze)" opacity=".5"><ellipse cx="420" cy="150" rx="420" ry="60" transform="rotate(-18 420 150)" fill="#8f9fd6" opacity=".35"/><ellipse cx="520" cy="120" rx="260" ry="30" transform="rotate(-18 520 120)" fill="#c9cff0" opacity=".3"/></g>`);
+    o.push(`<g opacity=".5"><ellipse cx="420" cy="150" rx="420" ry="60" transform="rotate(-18 420 150)" fill="url(#adv-mist)" opacity=".35"/><ellipse cx="520" cy="120" rx="260" ry="30" transform="rotate(-18 520 120)" fill="url(#adv-mist)" opacity=".3"/></g>`);
     const stars = [];
     for (let i = 0; i < 340; i++) {
       const x = r() * W, y = Math.pow(r(), 1.5) * 560, rr = r() < 0.93 ? 0.4 + r() * 0.9 : 1.3 + r() * 1.1;
-      stars.push(`<circle cx="${f(x)}" cy="${f(y)}" r="${f(rr)}" fill="${r() < 0.15 ? '#ffe9c4' : '#ffffff'}" opacity="${f(0.35 + r() * 0.65)}"${rr > 1.4 ? ` class="adv-tw" style="animation-delay:${f(r() * 4)}s"` : ''}/>`);
+      stars.push(`<circle cx="${f(x)}" cy="${f(y)}" r="${f(rr)}" fill="${r() < 0.15 ? '#ffe9c4' : '#ffffff'}" opacity="${f(0.35 + r() * 0.65)}"${rr > 1.4 ? (r(), '') : ''}/>`);
     }
     o.push(`<g>${stars.join('')}</g>`);
     // funkelnde Sterne mit Strahlen
-    [[300, 90], [610, 70], [140, 300], [1450, 90], [930, 60]].forEach(([x, y], i) => o.push(`<g class="adv-tw" style="animation-delay:${i * 0.7}s"><path d="M${x} ${y - 9} L${x + 1.2} ${y - 1.2} L${x + 9} ${y} L${x + 1.2} ${y + 1.2} L${x} ${y + 9} L${x - 1.2} ${y + 1.2} L${x - 9} ${y} L${x - 1.2} ${y - 1.2}Z" fill="#fff8dc"/></g>`));
+    [[300, 90], [610, 70], [140, 300], [1450, 90], [930, 60]].forEach(([x, y], i) => o.push(`<g><path d="M${x} ${y - 9} L${x + 1.2} ${y - 1.2} L${x + 9} ${y} L${x + 1.2} ${y + 1.2} L${x} ${y + 9} L${x - 1.2} ${y + 1.2} L${x - 9} ${y} L${x - 1.2} ${y - 1.2}Z" fill="#fff8dc"/></g>`));
 
     // Mond mit Hof
     o.push(`<circle cx="1265" cy="215" r="260" fill="url(#adv-moonHalo)"/><circle cx="1265" cy="215" r="82" fill="url(#adv-moon)"/>
@@ -280,12 +281,12 @@
       return `<polygon points="${pts(p)}" fill="${col}"/>`;
     };
     o.push(range(620, 70, '#3d4f86', 1));
-    o.push(`<g filter="url(#adv-haze)"><ellipse cx="800" cy="610" rx="900" ry="40" fill="#c7cfe9" opacity=".35"/></g>`);
+    o.push(`<g><ellipse cx="800" cy="610" rx="900" ry="40" fill="url(#adv-mist)" opacity=".35"/></g>`);
 
     // Fuji
     o.push(`<g id="adv-fuji-g">${fuji(r)}</g>`);
     // Wolkenband vor dem Fuß
-    o.push(`<g filter="url(#adv-haze)" opacity=".75"><ellipse cx="420" cy="560" rx="260" ry="22" fill="#dfe5f7" opacity=".55"/><ellipse cx="1120" cy="540" rx="300" ry="20" fill="#dfe5f7" opacity=".45"/><ellipse cx="790" cy="640" rx="620" ry="34" fill="#c9d2ec" opacity=".5"/></g>`);
+    o.push(`<g opacity=".75"><ellipse cx="420" cy="560" rx="260" ry="22" fill="url(#adv-mist)" opacity=".55"/><ellipse cx="1120" cy="540" rx="300" ry="20" fill="url(#adv-mist)" opacity=".45"/><ellipse cx="790" cy="640" rx="620" ry="34" fill="url(#adv-mist)" opacity=".5"/></g>`);
 
     // bewaldete Hügel davor
     const hills = (y0, amp, freq, col, treeC, snowC, count, th) => {
@@ -303,7 +304,7 @@
     // See mit Spiegelung
     o.push(`<rect x="0" y="752" width="${W}" height="80" fill="url(#adv-lake)"/>`);
     o.push(`<clipPath id="adv-lakeclip"><rect x="0" y="752" width="${W}" height="80"/></clipPath>`);
-    o.push(`<g clip-path="url(#adv-lakeclip)"><g filter="url(#adv-ripple)" opacity=".42"><use href="#adv-fuji-g" transform="translate(0 1475) scale(1 -1)"/><circle cx="1265" cy="1290" r="82" fill="#f6eccb" opacity=".7"/></g>
+    o.push(`<g clip-path="url(#adv-lakeclip)"><g opacity=".34"><use href="#adv-fuji-g" transform="translate(0 1475) scale(1 -1)"/><circle cx="1265" cy="1290" r="82" fill="#f6eccb" opacity=".7"/></g>
       ${Array.from({ length: 26 }, () => { const x = 1180 + r() * 170, y = 760 + r() * 66; return `<path d="M${f(x)} ${f(y)} h${f(10 + r() * 40)}" stroke="#fff3cc" stroke-width="1" opacity="${f(0.2 + r() * 0.4)}"/>`; }).join('')}
       ${Array.from({ length: 40 }, () => { const x = r() * W, y = 756 + r() * 72; return `<path d="M${f(x)} ${f(y)} h${f(20 + r() * 80)}" stroke="#9fb0de" stroke-width=".8" opacity="${f(0.15 + r() * 0.25)}"/>`; }).join('')}</g>`);
     o.push(torii(1080, 812, 0.9, true));
@@ -349,6 +350,25 @@
     return o.join('');
   };
 
-  let cache = null;
-  App.adventArt = { W, H, svg: () => cache || (cache = build()) };
+  let cache = null, litSvg = '', img = null;
+  const svg = () => { if (!cache) { cache = build(); litSvg = `<svg class="adv-lights" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${LIT.map((g, i) => `<g class="adv-blink adv-b${i}">${g.join('')}</g>`).join('')}</svg>`; } return cache; };
+  // Das Bild einmal in ein fertiges Foto (JPEG) umrechnen: danach muss der Browser beim Blinken und Schneien
+  // nicht mehr die ganze Landschaft neu zeichnen. Fällt das aus, nimmt die Oberfläche das SVG direkt.
+  const image = () => img || (img = new Promise((res, rej) => {
+    try {
+      const url = URL.createObjectURL(new Blob([svg()], { type: 'image/svg+xml' }));
+      const im = new Image();
+      im.onload = () => {
+        try {
+          const c = document.createElement('canvas'); c.width = 2000; c.height = 1250;
+          c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+          URL.revokeObjectURL(url);
+          c.toBlob((b) => (b ? res(URL.createObjectURL(b)) : rej(new Error('toBlob'))), 'image/jpeg', 0.9);
+        } catch (e) { rej(e); }
+      };
+      im.onerror = () => rej(new Error('SVG lädt nicht'));
+      im.src = url;
+    } catch (e) { rej(e); }
+  }).catch((e) => { img = null; throw e; }));
+  App.adventArt = { W, H, svg, lights: () => (svg(), litSvg), image };
 })(window.App = window.App || {});

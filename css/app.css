@@ -3067,7 +3067,12 @@ html.kb-open #toasts { bottom: auto; top: calc(var(--vvh) - 16px); transform: tr
 .adv-garland { position: absolute; top: -4px; left: -6px; width: calc(100% + 12px); height: 74px; z-index: 3; pointer-events: none; }
 .adv-scroll { overflow-x: auto; border-radius: 14px; box-shadow: 0 0 0 2px rgba(233, 196, 106, .45), 0 10px 30px rgba(0, 0, 0, .4); }
 .adv-stage { position: relative; aspect-ratio: 16 / 10; min-width: 680px; perspective: 1400px; overflow: hidden; border-radius: 14px; }
-.adv-stage > .adv-art { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.adv-bg { position: absolute; inset: 0; background: #142252; }
+.adv-bg > .adv-art, .adv-stage > .adv-lights { position: absolute; inset: 0; width: 100%; height: 100%; display: block; object-fit: cover; }
+.adv-stage > .adv-lights { pointer-events: none; }
+.adv-garland + .adv-garland { z-index: 4; }
+.adv-b1 { animation-delay: -.8s; } .adv-b2 { animation-delay: -1.6s; }
+.modal-back:has(> .advent-modal) { backdrop-filter: none; background: rgba(8, 12, 32, .55); }
 .adv-blink { animation: adv-blink 2.4s ease-in-out infinite; }
 .adv-tw { animation: adv-blink 3.2s ease-in-out infinite; }
 @keyframes adv-blink { 50% { opacity: .3; } }
@@ -3078,7 +3083,7 @@ html.kb-open #toasts { bottom: auto; top: calc(var(--vvh) - 16px); transform: tr
 .adv-door.big { width: 6.2%; }
 .adv-in { position: absolute; inset: 0; border-radius: 6px; background: radial-gradient(circle at 50% 45%, #3a2a55, #120c22); box-shadow: inset 0 0 12px rgba(0, 0, 0, .7); display: grid; place-items: center; color: #ffd27a; font-family: var(--font-kanji, serif); font-size: clamp(11px, 1.6vw, 22px); text-shadow: 0 0 10px rgba(255, 200, 90, .9); }
 .adv-door.big .adv-in { font-size: clamp(14px, 2.2vw, 30px); }
-.adv-flap { position: absolute; inset: 0; border-radius: 6px; transform-origin: left center; transition: transform 1.1s cubic-bezier(.3, .7, .3, 1); backface-visibility: hidden;
+.adv-flap { position: absolute; inset: 0; border-radius: 6px; transform-origin: left center; will-change: transform; transition: transform 1.1s cubic-bezier(.3, .7, .3, 1); backface-visibility: hidden;
   background: linear-gradient(145deg, #fffaf0, #f1e2c8); border: 2px dashed rgba(160, 40, 50, .55); box-shadow: 0 3px 8px rgba(0, 0, 0, .35), inset 0 0 0 3px #fffaf0; display: grid; place-items: center; }
 .adv-flap b { font-family: Georgia, 'Times New Roman', serif; font-size: clamp(12px, 1.7vw, 24px); color: #9a1f2b; }
 .adv-door:nth-child(3n) .adv-flap { background: linear-gradient(145deg, #c8323c, #9e1f2a); border-color: rgba(255, 220, 140, .8); box-shadow: 0 3px 8px rgba(0, 0, 0, .35), inset 0 0 0 3px #c8323c; }
@@ -3098,7 +3103,7 @@ html.kb-open #toasts { bottom: auto; top: calc(var(--vvh) - 16px); transform: tr
 @keyframes adv-spark { to { transform: translate(var(--dx), var(--dy)) scale(.2); opacity: 0; } }
 /* großer Auftritt: Fenster schwebt herein, das Geschenkpapier geht langsam auf */
 .adv-intro { animation: adv-in 1.8s cubic-bezier(.2, .8, .2, 1) both; }
-@keyframes adv-in { from { opacity: 0; transform: scale(.86) translateY(30px); filter: blur(6px); } }
+@keyframes adv-in { from { opacity: 0; transform: scale(.9) translateY(30px); } }
 .adv-curtain { position: absolute; top: 0; bottom: 0; width: 50.5%; z-index: 4; transition: transform 3.4s cubic-bezier(.55, 0, .25, 1), opacity 1s ease-in 2.9s;
   background: linear-gradient(transparent calc(50% - 15px), #f0c24a calc(50% - 15px), #fff1b0 50%, #c98a1c calc(50% + 15px), transparent calc(50% + 15px)), repeating-linear-gradient(45deg, rgba(255, 255, 255, .07) 0 14px, transparent 14px 28px), radial-gradient(circle at 30% 30%, #d8394a, #8e1520); box-shadow: inset 0 0 40px rgba(0, 0, 0, .35); }
 .adv-curtain::after { content: ""; position: absolute; top: 0; bottom: 0; width: 30px; background: linear-gradient(90deg, #f6d37a, #c98a1c, #f6d37a); }
