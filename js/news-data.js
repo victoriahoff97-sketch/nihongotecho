@@ -7,6 +7,12 @@
 (function (App) {
   App.NEWS = [
     {
+      id: '2026-12-01-leiste-flackern', date: '1. Dezember',
+      items: [
+        { t: 'Kein Flackern mehr links', d: 'Wenn du beim Wiederholen mit dem Stift schreibst, blinkt im Menü links kein Punkt (z. B. „Unterricht“) mehr auf.' },
+      ],
+    },
+    {
       id: '2026-11-30-faellig-zaehler', date: '30. November',
       items: [
         { t: 'Fällig-Zahl stimmt wieder', d: 'Unter Üben stand bei „Jetzt wiederholen“ manchmal „1 fällig“, obwohl keine Karte kam. Schuld war das Zeichen 々 – es zählt jetzt nicht mehr mit.' },

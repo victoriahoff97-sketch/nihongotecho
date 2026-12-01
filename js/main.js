@@ -20,10 +20,11 @@
   ];
   App.NAV = NAV; // auch für die Leiste unten in der Handy-Ansicht (js/view-mode.js)
   // Pakete und Einstellungen stehen als Symbole in der Fußzeile
+  let navHtml = '';
   const renderNav = () => {
     const path = App.parseHash().path;
     const due = App.dueCount();
-    $('#nav').innerHTML = NAV.map((n) => {
+    const html = NAV.map((n) => {
       if (!n) return '<div class="nav-sep"></div>';
       const [ic, label, href, cls, jp] = n;
       const base = href.slice(1);
@@ -31,6 +32,10 @@
       const extra = ic === 'practice' && due ? `<span class="badge count">${due}</span>` : `<span class="jp-mini">${jp}</span>`;
       return `<a class="nav-link ${cls} ${active ? 'active' : ''}" href="${href}" title="${label}"><span class="dot">${icon(ic)}</span><span class="lbl">${label}</span>${extra}</a>`;
     }).join('');
+    // Nur neu aufbauen, wenn sich etwas geändert hat: Beim Schreiben mit dem Stift in einer Runde
+    // kommen laufend Datenänderungen – jedes Neuaufbauen ließ den Menüpunkt unter dem Stift flackern.
+    const nav = $('#nav');
+    if (!nav.firstChild || navHtml !== html) { nav.innerHTML = html; navHtml = html; }
     $$('.foot-btn[href]').forEach((a) => a.classList.toggle('active', path === a.getAttribute('href').slice(1)));
   };
   // Geparkte Kartenrunde (practice.js): Leiste unter der Kopfzeile führt von jeder anderen Seite zurück zur offenen Karte
