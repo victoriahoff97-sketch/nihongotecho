@@ -44,6 +44,9 @@
       ${exField(`<input class="input" data-ex="de" placeholder="Deutsche Übersetzung (füllt sich von selbst)" value="${esc(App.exMeaning(ex))}">`, micBtn('de-DE', 'Deutsch diktieren'))}
       ${exField(`<input class="input" data-ex="src" placeholder="Fundstelle (optional, z. B. NHK Easy 12.09.)" value="${esc(ex.src || '')}">`)}
       <div class="ex-note small muted" data-ex-note hidden></div></div>`;
+  // Vorgeschlagener Satz (Automatisch ausfüllen, Satz vorschlagen): Lesung und Übersetzung gelten als automatisch –
+  // schreibt man einen eigenen Satz hinein, kommen neue statt der alten zum vorgeschlagenen Satz stehenzubleiben
+  const suggestedRow = (ex) => exRow(ex).replace('<div class="ex-row"', `<div class="ex-row" data-autokana="${esc(ex.kana || (ex.jp && JP.hasNotation(ex.jp) ? JP.kana(ex.jp) : ''))}" data-autode="${esc(App.exMeaning(ex))}"`);
   // suggest: Knopf „Satz vorschlagen“ (holt kurze Sätze zum Wort von Tatoeba, braucht Internet)
   const exBlock = (exs, suggest) => `<div class="field"><label>Beispielsätze <small class="ex-order-hint">der oberste wird beim Abfragen gezeigt</small></label><div class="stack" data-exs>${(exs && exs.length ? exs : [{}]).map(exRow).join('')}</div>
       <div class="row"><button type="button" class="btn btn-sm" data-add-ex>${icon('plus')} Beispielsatz</button>
@@ -113,8 +116,11 @@
       if (!jp || !App.lookupLogic.isJp(jp)) return;
       const my = (row._fill = (row._fill || 0) + 1);
       const stale = () => row._fill !== my || !row.isConnected || field(row, 'jp').value.trim() !== jp;
+      // eigener Satz statt des vorgeschlagenen: dessen englische Übersetzung gehört nicht mehr dazu
+      if (row.dataset.en && 'autode' in row.dataset && free(row, 'de')) { row.dataset.en = ''; row.dataset.hadDe = ''; }
       const msgs = [];
       if (only !== 'de' && JP.hasKanji(jp) && free(row, 'kana')) msgs.push(await readKana(row, jp, stale));
+      else if (only !== 'de' && free(row, 'kana')) setAuto(row, 'kana', ''); // ohne Kanji keine Lesung nötig – alte automatische weg
       if (stale()) return;
       if (free(row, 'de') && !declined) {
         if (!App.store.settings.trConsent) return note(row, msgs.filter(Boolean).concat(ASK).join(' '));
@@ -188,7 +194,7 @@
         if (!ex) return;
         const list = root.querySelector('[data-exs]');
         const empty = $$('.ex-row', list).find((r) => !r.querySelector('[data-ex="jp"]').value.trim());
-        if (empty) empty.outerHTML = exRow(ex); else list.insertAdjacentHTML('beforeend', exRow(ex));
+        if (empty) empty.outerHTML = suggestedRow(ex); else list.insertAdjacentHTML('beforeend', suggestedRow(ex));
         App.hydrateIcons(list);
         take.remove();
       }
@@ -223,7 +229,7 @@
       if (!alive()) return;
     }
     const empty = root.querySelector('[data-exs] .ex-row');
-    if (ex && empty && noExample()) { empty.outerHTML = exRow(ex); App.hydrateIcons(root.querySelector('[data-exs]')); }
+    if (ex && empty && noExample()) { empty.outerHTML = suggestedRow(ex); App.hydrateIcons(root.querySelector('[data-exs]')); }
   };
 
   // ---------- Automatisch ausfüllen (Vokabel-Formular, aus dem Offline-Wörterbuch) ----------

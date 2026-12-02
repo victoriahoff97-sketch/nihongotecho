@@ -7,6 +7,12 @@
 (function (App) {
   App.NEWS = [
     {
+      id: '2026-12-02-beispielsatz', date: '2. Dezember',
+      items: [
+        { t: 'Eigener Beispielsatz wird neu übersetzt', d: 'Ersetzt du im Vokabel-Formular den vorgeschlagenen Beispielsatz durch einen eigenen, holt die App Lesung und Übersetzung jetzt neu.' },
+      ],
+    },
+    {
       id: '2026-12-02-uebernehmen', date: '2. Dezember',
       items: [
         { t: '„Übernehmen“ hängt nicht mehr', d: 'Liegt im Sicherungsordner ein Stand von einem anderen Gerät, der nicht vollständig angekommen ist, fragt die App jetzt nach und bietet „Trotzdem übernehmen“ an.' },
