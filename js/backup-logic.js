@@ -237,13 +237,17 @@
 
   // Sicherung lesen und prüfen: BACKUP_NONE ohne daten.json, BACKUP_CORRUPT bei unlesbarem Inhalt; fehlende stand.json ist kein Fehler
   // BACKUP_SYNCING: stand.json ist schon neu, daten.json aber noch die alte (Google Drive o. Ä. gleicht noch ab)
-  B.readBackup = async (dir) => {
-    const t = await readText(dir, 'daten.json');
-    if (t === null) throw fail('BACKUP_NONE', 'In diesem Ordner liegt keine Sicherung');
+  // opts.loose: daten.json auch dann nehmen, wenn sie nicht zur stand.json passt (ausdrücklich „Trotzdem übernehmen“)
+  B.readBackup = async (dir, opts = {}) => {
+    const f = await fileOf(dir, 'daten.json');
+    if (!f) throw fail('BACKUP_NONE', 'In diesem Ordner liegt keine Sicherung');
+    const t = await f.text();
     let stand = null;
     try { stand = await B.readStand(dir); } catch (e) { if (e.code !== 'BACKUP_CORRUPT') throw e; }
     const daten = parseDaten(t);
-    if (stand && stand.hash && B.hash(t) !== stand.hash) throw fail('BACKUP_SYNCING', 'Der Ordner wird noch abgeglichen');
+    if (!opts.loose && stand && stand.hash && B.hash(t) !== stand.hash) {
+      throw Object.assign(fail('BACKUP_SYNCING', 'Der Ordner wird noch abgeglichen'), { stand, datenSaved: f.lastModified || 0 });
+    }
     return { stand, daten };
   };
 
@@ -255,9 +259,9 @@
   };
 
   // Ganzen Stand aus dem Ordner holen. Die Senke wird erst berührt, wenn alles gelesen und geprüft ist.
-  // opts = { now, local? } – local: bisheriger lokaler Stand (B.buildDaten), wird vorher in versionen/ abgelegt
+  // opts = { now, local?, loose? } – local: bisheriger lokaler Stand (B.buildDaten), wird vorher in versionen/ abgelegt; loose: siehe readBackup
   B.restore = async (dir, sink, state, opts) => {
-    const { stand, daten } = await B.readBackup(dir);
+    const { stand, daten } = await B.readBackup(dir, { loose: !!opts.loose });
     const dFiles = await subDirIf(dir, DIR_FILES), dInk = await subDirIf(dir, DIR_INK);
     const have = dFiles ? await list(dFiles) : [];
     const entries = [];
@@ -285,7 +289,8 @@
     state.rev = stand ? stand.rev : 0;
     state.saved = stand ? stand.saved : 0;
     state.seen = stand ? { device: stand.device.id, rev: stand.rev } : null;
-    state.dirty = Object.assign(cleanDirty(), { full: !stand || miss > 0 });
+    // „Trotzdem übernommen“: danach einmal alles neu schreiben, damit daten.json und stand.json wieder zusammenpassen
+    state.dirty = Object.assign(cleanDirty(), { full: !stand || miss > 0 || !!opts.loose });
     return { missing: miss, stand };
   };
 

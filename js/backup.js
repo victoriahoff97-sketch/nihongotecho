@@ -214,30 +214,63 @@
       });
       md.el.querySelectorAll('[data-k]').forEach((b) => { b.onclick = () => { done = true; res(b.dataset.k || null); md.close(); }; });
     }),
+    // Fenster „läuft gerade“ ohne Knöpfe (bis zum Neuladen bzw. bis close()); ohne Oberfläche (Tests) ein Nichts
+    busy: (title, text) => {
+      if (!App.modal) return { close() {} };
+      const md = App.modal({ title, body: `<p>${App.esc(text)}</p>`, foot: false });
+      const x = md.el.querySelector('[data-x]'); if (x) x.hidden = true;
+      return md;
+    },
+    // Meldung, die stehen bleibt, bis man sie wegtippt (Fehler beim Übernehmen); ohne Fenster ein Hinweis unten
+    tell: (title, text, more) => {
+      if (!App.modal) { App.toast(text); return; }
+      const md = App.modal({
+        title, body: `<p>${App.esc(text)}</p>${more ? `<p class="muted small">${App.esc(more)}</p>` : ''}`,
+        foot: '<button class="btn btn-primary" data-ok>OK</button>',
+      });
+      md.el.querySelector('[data-ok]').onclick = () => md.close();
+    },
   };
   const CORRUPT_Q = 'Die Sicherung im Ordner ist beschädigt. Neu anlegen? Frühere Tagesstände bleiben erhalten.';
   const askCorrupt = () => App.confirm(CORRUPT_Q, { ok: 'Neu anlegen', title: 'Sicherung beschädigt' });
   const standText = (stand, word) => (stand ? `Im Ordner liegt ${word} von ${stand.device.name || 'einem anderen Gerät'}, ${when(stand.saved)}.` : `Im Ordner liegt schon ${word}.`);
 
   // ---------- Wiederherstellen ----------
+  const FAIL_T = 'Hat nicht geklappt';
   const restoreError = (e) => {
-    if (e && e.code === 'BACKUP_CORRUPT') App.toast('Die Sicherung im Ordner ist beschädigt – es wurde nichts geändert.');
-    else if (e && e.code === 'BACKUP_NONE') App.toast('In diesem Ordner liegt keine Sicherung.');
-    else if (e && e.code === 'BACKUP_SYNCING') App.toast('Der Ordner wird gerade noch abgeglichen (z. B. von Google Drive) – bitte gleich noch einmal versuchen.');
-    else { console.error('Wiederherstellen fehlgeschlagen', e); App.toast('Wiederherstellen fehlgeschlagen: ' + ((e && e.message) || e)); }
+    if (e && e.code === 'BACKUP_CORRUPT') K.ui.tell(FAIL_T, 'Die Sicherung im Ordner ist beschädigt – es wurde nichts geändert.');
+    else if (e && e.code === 'BACKUP_NONE') K.ui.tell(FAIL_T, 'In diesem Ordner liegt keine Sicherung.');
+    else {
+      console.error('Wiederherstellen fehlgeschlagen', e);
+      K.ui.tell(FAIL_T, 'Wiederherstellen fehlgeschlagen: ' + ((e && e.message) || e) + ' Es wurde nichts geändert.', 'Technisch: ' + ((e && (e.name || e.code)) || 'Fehler'));
+    }
+  };
+  // daten.json passt nicht zur stand.json. Kurz nach dem Schreiben gleicht der Ordner meist noch ab (Google Drive o. Ä.);
+  // bleibt es so (Heike: Stand neun Tage alt), half das bloße „gleich noch einmal“ nie → ausdrücklich trotzdem übernehmen lassen.
+  const askLoose = (e) => {
+    const from = e.stand ? `vom Stand von ${(e.stand.device && e.stand.device.name) || 'einem anderen Gerät'}, ${when(e.stand.saved)}` : 'von einem anderen Gerät';
+    const datum = e.datenSaved ? ` (zuletzt geändert ${when(e.datenSaved)})` : '';
+    return K.ui.choose('Ordner noch nicht vollständig',
+      `Im Ordner liegt die Kennung ${from} – aber die Datei mit den Daten (daten.json${datum}) gehört nicht dazu. Meist gleicht Google Drive o. Ä. noch ab: dann in ein paar Minuten noch einmal versuchen. „Trotzdem übernehmen“ holt die Daten, die jetzt im Ordner liegen. Dein jetziger Stand wird vorher im Ordner abgelegt.`,
+      [{ key: 'loose', label: 'Trotzdem übernehmen' }]);
   };
   // Ganzen Stand aus dem Ordner holen und neu laden → true bei Erfolg
-  const doRestore = async () => {
-    await K.idle();
-    stopTimer();
-    restoring = true;
+  const doRestore = async (o = {}) => {
+    const wait = K.ui.busy('Stand wird übernommen …', 'Einen Moment – die Daten aus dem Ordner werden eingelesen. Danach startet die App neu.');
+    let err = null;
     try {
-      const r = await L().restore(dir, sink, state, { now: Date.now(), local: await localDaten() });
+      await K.idle();
+      stopTimer();
+      restoring = true;
+      const r = await L().restore(dir, sink, state, { now: Date.now(), local: await localDaten(), loose: !!o.loose });
       await saveState();
       try { if (r.missing) sessionStorage.setItem('nt-backup-missing', String(r.missing)); } catch (e) { /* egal */ }
       location.reload(); // restoring bleibt gesetzt: bis zum Neuladen wird nichts mehr geschrieben
       return true;
-    } catch (e) { restoring = false; restoreError(e); return false; }
+    } catch (e) { restoring = false; err = e; } finally { if (err) wait.close(); }
+    if (err && err.code === 'BACKUP_SYNCING' && !o.loose) return (await askLoose(err)) === 'loose' ? doRestore({ loose: true }) : false;
+    restoreError(err);
+    return false;
   };
   K.restoreFromFolder = async () => {
     if (!dir) return K.pick({ mode: 'restore' });

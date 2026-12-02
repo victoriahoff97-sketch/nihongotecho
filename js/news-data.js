@@ -7,6 +7,12 @@
 (function (App) {
   App.NEWS = [
     {
+      id: '2026-12-02-uebernehmen', date: '2. Dezember',
+      items: [
+        { t: '„Übernehmen“ hängt nicht mehr', d: 'Liegt im Sicherungsordner ein Stand von einem anderen Gerät, der nicht vollständig angekommen ist, fragt die App jetzt nach und bietet „Trotzdem übernehmen“ an.' },
+      ],
+    },
+    {
       id: '2026-12-02-wk-quelle', date: '2. Dezember',
       items: [
         { t: 'WaniKani-Filter findet alles', d: 'Kanji und Wörter aus WaniKani, die es schon aus Genki oder JLPT gibt, tragen jetzt beide Markierungen. Der Filter „WaniKani“ zeigt sie mit.' },
