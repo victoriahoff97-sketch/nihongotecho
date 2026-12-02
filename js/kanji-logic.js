@@ -54,6 +54,20 @@
     return out;
   };
 
-  const P = { entry, kunParts, kunText, kunRaw, firstKanji, kanjiChars, exampleWords, wordLines, newChars, strokeFixes };
+  // Kanji-Quiz „Kanji → Bedeutung“: falsche Antworten zuerst von Kanji, die ähnlich AUSSEHEN (similar = Zeichen aus
+  // packs/lookalike-index.js, ähnlichstes zuerst; meaningOf(c) = Bedeutung eines eigenen Kanji oder ''), aus den
+  // ähnlichsten fünf zufällig gewählt, damit es nicht jedes Mal dieselben sind. Gibt es zu wenige, füllen zufällige
+  // Bedeutungen (others) auf. Nie die richtige Bedeutung, nie zweimal dieselbe.
+  const lookalikeWrong = (correct, similar, meaningOf, others, n, shuffle) => {
+    const seen = new Set([String(correct).trim()]);
+    const take = (t) => { t = String(t || '').trim(); if (!t || seen.has(t)) return false; seen.add(t); return true; };
+    const near = [];
+    for (const c of similar || []) { const t = meaningOf(c); if (take(t)) near.push(t); if (near.length >= 5) break; }
+    const out = shuffle(near).slice(0, n);
+    for (const t of shuffle((others || []).slice())) { if (out.length >= n) break; if (take(t)) out.push(String(t).trim()); }
+    return out;
+  };
+
+  const P = { entry, kunParts, kunText, kunRaw, firstKanji, kanjiChars, exampleWords, wordLines, newChars, strokeFixes, lookalikeWrong };
   if (typeof module !== 'undefined' && module.exports) module.exports = P; else root.App.kanjiLogic = P;
 })(typeof window !== 'undefined' ? window : globalThis);

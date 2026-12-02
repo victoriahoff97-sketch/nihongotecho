@@ -934,7 +934,12 @@
   // ohne queue = freie Zufallsrunde (alle drei Arten): nichts wird bewertet, der Lernstand bleibt unberührt – wie „Frei üben“ bei den Karteikarten
   // free (nur „schreiben“): feste Liste statt 10 zufälliger – „Lernschlange üben“; ebenfalls ohne Bewertung, Falsches kommt noch einmal
   // nextChunk: noch etwas übrig von „Frei üben“ / „Lernschlange üben“ – der Abschluss bietet die nächste Runde an
+  // ähnlich aussehende Kanji fürs Quiz „Kanji → Bedeutung“: erst bei Bedarf geladen, ohne Datei geht es zufällig weiter
+  let lookalike = null, lookalikeLoading = null;
+  const lookalikeLoad = () => (lookalike ? Promise.resolve(lookalike) : (lookalikeLoading = lookalikeLoading || App.loadScript('packs/lookalike-index.js').then(() => (lookalike = window.KANJI_LOOKALIKE || {})).catch(() => { lookalikeLoading = null; return null; })));
   function runKanjiQuiz(stage, pool, mode, queue, more, free, nextChunk) {
+    const ownMeaning = new Map(); // Zeichen → Bedeutung aller eigenen Kanji (nicht nur der Auswahl)
+    if (mode === 'read') App.itemsOf('kanji').forEach((k) => { const t = App.meaning(k).text; if (k.char && t && !ownMeaning.has(k.char)) ownMeaning.set(k.char, t); });
     // für „Wort → Lesung“ die Beispielwörter sammeln
     const words = [];
     pool.forEach((k) => (k.words || []).forEach((w) => words.push({ k, w })));
@@ -980,8 +985,10 @@
         };
       } else {
         const correct = mode === 'reading' ? JP.kana(cur.w.jp) : App.meaning(cur).text;
-        const distract = App.shuffle(mode === 'reading' ? words.filter((x) => JP.kana(x.w.jp) !== correct).map((x) => JP.kana(x.w.jp)) : pool.filter((x) => x !== cur).map((x) => App.meaning(x).text).filter(Boolean));
-        const opts = App.shuffle([correct].concat(Array.from(new Set(distract)).slice(0, 3)));
+        // Kanji → Bedeutung: falsche Antworten möglichst von Kanji, die ähnlich aussehen (packs/lookalike-index.js)
+        const wrong = mode === 'reading' ? Array.from(new Set(App.shuffle(words.filter((x) => JP.kana(x.w.jp) !== correct).map((x) => JP.kana(x.w.jp))))).slice(0, 3)
+          : App.kanjiLogic.lookalikeWrong(correct, (lookalike || {})[cur.char] || '', (c) => ownMeaning.get(c) || '', pool.filter((x) => x !== cur).map((x) => App.meaning(x).text), 3, App.shuffle);
+        const opts = App.shuffle([correct].concat(wrong));
         stage.innerHTML = `<div class="card pad-lg" style="max-width:720px;margin:0 auto;text-align:center"><div class="small muted">${i + 1} / ${qs.length}</div>
           <div style="font-family:${mode === 'reading' ? 'var(--font-jp)' : 'var(--font-kanji)'};font-size:${mode === 'reading' ? 54 : 110}px;line-height:1.3" lang="ja">${esc(mode === 'reading' ? JP.plain(cur.w.jp) : cur.char)}</div>
           <div class="grid cols-2" style="margin-top:14px">${opts.map((o) => `<button class="btn" style="min-height:64px;font-size:18px" data-o="${esc(o)}" ${mode === 'reading' ? 'lang="ja"' : ''}>${esc(o)}</button>`).join('')}</div><div data-fb style="margin-top:12px"></div></div>`;
@@ -1009,6 +1016,6 @@
         i++; next();
       });
     };
-    next();
+    if (mode === 'read' && !lookalike) lookalikeLoad().then(() => { if (stage.isConnected) next(); }); else next();
   }
 })(window.App);

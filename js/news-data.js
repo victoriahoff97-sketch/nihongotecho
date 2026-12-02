@@ -7,6 +7,12 @@
 (function (App) {
   App.NEWS = [
     {
+      id: '2026-12-02-kanji-aehnlich', date: '2. Dezember',
+      items: [
+        { t: 'Kanji-Quiz mit Verwechslern', d: 'Üben › Kanji-Quiz › „Kanji → Bedeutung“: Die falschen Antworten kommen jetzt von Kanji, die ähnlich aussehen (未 und 末, 待 und 持) – sonst zufällig wie bisher.' },
+      ],
+    },
+    {
       id: '2026-12-02-beispielsatz', date: '2. Dezember',
       items: [
         { t: 'Eigener Beispielsatz wird neu übersetzt', d: 'Ersetzt du im Vokabel-Formular den vorgeschlagenen Beispielsatz durch einen eigenen, holt die App Lesung und Übersetzung jetzt neu.' },
