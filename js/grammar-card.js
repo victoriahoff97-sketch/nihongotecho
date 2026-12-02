@@ -119,7 +119,7 @@
     const box = stage.querySelector('[data-gsol]');
     let done = false, waiting = false, finished = false;
     const solHtml = (verdict, extra = '') => `<div class="solution">${verdict}
-      <div class="small muted" style="margin-top:8px">Lösung</div><div class="sol-jp" lang="ja">${JP.ruby(sol)} ${App.speakBtn(JP.plain(sol))}</div>${extra}</div>`;
+      <div class="small muted" style="margin-top:8px">Lösung</div><div class="sol-jp" lang="ja">${JP.ruby(sol)} ${App.speakBtn(sol)}</div>${extra}</div>`;
     const why = () => `<div class="small" style="margin-top:8px">${JP.ruby(t.why || '')}</div>`;
     const finish = (ok) => { if (finished) return; finished = true; o.onDone(ok); };
     // Ergebnis steht fest: richtig → „Weiter“; falsch → Erklärung + „Eintrag öffnen“ (parkt die Runde) + „Weiter“

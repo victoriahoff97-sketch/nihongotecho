@@ -104,7 +104,7 @@
     const wordLabel = `${w.kanji ? `${esc(w.kanji)} (${esc(w.kana)})` : esc(w.kana)}`;
     return `<div class="adv-card" data-card="${n}">
       <div class="adv-card-top"><span class="adv-day">${n}. Dezember</span><span class="adv-kind">${D.proverb ? 'Sprichwort 諺' : 'Satz zum Mitnehmen'}</span>
-        <button type="button" class="icon-btn" data-speak="${esc(L.plain(D.jp))}" title="Vorlesen" aria-label="Vorlesen">${App.icon('speak')}</button><button type="button" class="icon-btn" data-adv-x title="Zurück zum Bild" aria-label="Zurück zum Bild">${App.icon('close')}</button></div>
+        <button type="button" class="icon-btn" data-speak="${esc(D.jp)}" title="Vorlesen" aria-label="Vorlesen">${App.icon('speak')}</button><button type="button" class="icon-btn" data-adv-x title="Zurück zum Bild" aria-label="Zurück zum Bild">${App.icon('close')}</button></div>
       <div class="adv-jp" lang="ja">${App.jp.ruby(D.jp)}</div>
       <div class="adv-de">${esc(D.de)}</div>
       <p class="adv-note">${esc(D.note)}</p>

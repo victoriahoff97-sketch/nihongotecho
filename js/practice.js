@@ -339,11 +339,11 @@
       const ex = it.examples && it.examples[0];
       return { front: `<div class="front de-front">${esc(it.pat.de)}</div><div class="muted">Mit Partikel antworten</div>`,
         back: `<div class="ans jp use-line" lang="ja">${JP.useRuby(it.pat.jp)}</div><div lang="ja">${JP.wordRuby(it)} – ${App.meaningHtml(it)}</div>${App.levelBadge(it)} ${App.verbClsBadge(it)}${ex ? `<div style="margin-top:6px">${App.exampleHtml(ex)}</div>` : ''}`,
-        speak: JP.plain(it.pat.jp.split('|').join('')) };
+        speak: it.pat.jp.split('|').join('') }; // mit Lesung, sonst rät die Stimme (物=ぶつ, 町中=まちなか)
     }
     if (dir === 'de' && it.slotLine) {
       return { front: `<div class="front de-front">${esc(it.de)}</div><div class="slot-line">${esc(it.slotLine)}</div>`,
-        back: `<div class="ans jp" lang="ja">${JP.ruby(it.jp)}</div>${it.note ? `<div class="small muted">${esc(it.note)}</div>` : ''}`, speak: JP.plain(it.jp) };
+        back: `<div class="ans jp" lang="ja">${JP.ruby(it.jp)}</div>${it.note ? `<div class="small muted">${esc(it.note)}</div>` : ''}`, speak: it.jp };
     }
     const jpHtml = it.type === 'vocab' ? JP.wordRuby(it) : JP.ruby(it.jp);
     const reading = it.type === 'vocab' ? it.kana : JP.kana(it.jp);

@@ -14,7 +14,7 @@
   };
   const words = () => App.itemsOf('vocab');
   const poolOf = (o) => G.pool(words(), { lesson: o.lesson, all: o.all, long: o.long, status: (it) => App.vocabStatus(it.id) });
-  const sayOf = (t) => JP.plain(t.jp.replace(/\|/g, ''));
+  const sayOf = (t) => t.jp.replace(/\|/g, ''); // mit Lesung, sonst rät die Stimme
 
   App.route('/ueben/luecken', (view) => {
     const o = opts();
