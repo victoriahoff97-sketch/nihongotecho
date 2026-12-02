@@ -7,6 +7,12 @@
 (function (App) {
   App.NEWS = [
     {
+      id: '2026-12-02-forum-flamme', date: '2. Dezember',
+      items: [
+        { t: 'Forum-Flamme ohne Joker', d: 'Die 🔥-Zahl im Forum zählt jetzt nur Tage, an denen du wirklich einen Satz des Tages geschrieben hast. Joker und Urlaub gelten nur noch für die To-dos auf der Startseite.' },
+      ],
+    },
+    {
       id: '2026-12-01-weihnachtszeit', date: '1. Dezember',
       items: [
         { t: 'Es ist Weihnachtszeit', d: 'メリークリスマス – schau dich ruhig ein bisschen um. 🎄' },

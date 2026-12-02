@@ -24,7 +24,6 @@
   let dayDirty = false;
 
   const fmtTech = (step, e) => '\n\nTechnisch: ' + step + ' – ' + String((e && (e.code || e.message)) || e);
-  const vacation = () => (App.pause && App.pause.vacation ? App.pause.vacation() : App.store.settings.vacation);
   const me = () => (m && (D.uid() || m.ctx.uid)) || null;
   // alle Geräte der eigenen Person (Handy + Tablet): ein Satz von dort zählt hier als „heute geschafft“
   const isMine = (uid) => { const u = me(); return !!u && F.myUids(m.ctx.members, u).includes(uid); };
@@ -299,8 +298,8 @@
     const wrote = sent || mm.streakPending || (mm.lists[t] || []).some((x) => mineIds.includes(x.uid));
     mm.streakPending = false;
     if (!cur && !wrote) return; // noch nie geschrieben: nichts zu speichern
-    const off = K.offDays(App.store.settings && App.store.settings.vacationLog, vacation(), t);
-    const next = F.makeStreak(((cur && cur.days) || []).concat(wrote ? [t] : []), off, t, K.futureOff(vacation(), t));
+    // Forum-Flamme ohne Joker und ohne Urlaub: nur echte Satz-des-Tages-Tage in Folge
+    const next = F.makeStreak(((cur && cur.days) || []).concat(wrote ? [t] : []), t);
     if (cur && cur.n === next.n && cur.hold === next.hold && cur.days.join() === next.days.join()) return;
     D.setStreak(mm.ctx.code, next).catch(() => { /* Regeln alt oder offline: beim nächsten Öffnen wieder */ });
   };
