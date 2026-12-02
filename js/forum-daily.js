@@ -8,6 +8,7 @@
   const F = App.forumLogic;
   const K = App.streakLogic;
   const D = App.forumDb;
+  const vacation = () => (App.pause && App.pause.vacation ? App.pause.vacation() : App.store.settings.vacation);
 
   const KIND = { word: 'Wort des Tages', question: 'Frage des Tages', grammar: 'Grammatik des Tages', today: 'Ein Satz über heute', chain: 'Mini-Kette' };
   const LOCKED = 'Genki I freischalten, um den Anstoß zu sehen';
@@ -298,8 +299,9 @@
     const wrote = sent || mm.streakPending || (mm.lists[t] || []).some((x) => mineIds.includes(x.uid));
     mm.streakPending = false;
     if (!cur && !wrote) return; // noch nie geschrieben: nichts zu speichern
-    // Forum-Flamme ohne Joker und ohne Urlaub: nur echte Satz-des-Tages-Tage in Folge
-    const next = F.makeStreak(((cur && cur.days) || []).concat(wrote ? [t] : []), t);
+    // Forum-Flamme ohne Wochen-Joker; Urlaub unterbricht sie nicht
+    const off = K.offDays(App.store.settings && App.store.settings.vacationLog, vacation(), t);
+    const next = F.makeStreak(((cur && cur.days) || []).concat(wrote ? [t] : []), off, t, K.futureOff(vacation(), t));
     if (cur && cur.n === next.n && cur.hold === next.hold && cur.days.join() === next.days.join()) return;
     D.setStreak(mm.ctx.code, next).catch(() => { /* Regeln alt oder offline: beim nächsten Öffnen wieder */ });
   };

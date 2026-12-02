@@ -211,20 +211,13 @@
   // Im Member-Dokument: { n, hold, days } – n Tage in Folge, hold = letzter Tag, an dem die Flamme ohne Eintrag noch lebt
   F.MAX_STREAK_DAYS = 60;
   const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
-  // Streng Tag für Tag: kein Wochen-Joker, kein Urlaub (die gelten nur für die To-dos der App) – ein fehlender Tag beendet sie.
-  // Zählt ab heute (wenn heute geschrieben) bzw. ab gestern.
-  F.strictStreak = (days, today) => {
-    const K = App.streakLogic, set = new Set(days || []);
-    let n = 0;
-    for (let d = set.has(today) ? today : K.addDays(today, -1); set.has(d) && n < 10000; d = K.addDays(d, -1)) n++;
-    return n;
-  };
-  F.makeStreak = (days, today) => {
+  // Ohne Wochen-Joker (der gilt nur für die To-dos der App): ein verpasster Tag beendet sie. Urlaub unterbricht sie nicht.
+  F.makeStreak = (days, off, today, futureOff) => {
+    const K = App.streakLogic, opts = { noJoker: true };
     const list = [...new Set(days)].sort();
-    const n = F.strictStreak(list, today);
-    // hold = letzter Tag, an dem sie ohne neuen Satz noch steht: morgen (heute geschrieben) bzw. heute (nur gestern)
-    const hold = n ? (list.includes(today) ? App.streakLogic.addDays(today, 1) : today) : null;
-    return { n, hold, days: list.slice(-F.MAX_STREAK_DAYS) };
+    const set = new Set(list);
+    const { n } = K.streak(set, off, today, opts);
+    return { n, hold: K.holdUntil(set, off, today, futureOff, opts), days: list.slice(-F.MAX_STREAK_DAYS) };
   };
   F.cleanStreak = (v) => {
     if (!v || typeof v !== 'object') return null;
@@ -234,15 +227,8 @@
       || !v.days.every((d) => typeof d === 'string' && DATE_RE.test(d))) return null;
     return { n: v.n, hold: v.hold, days: v.days.slice() };
   };
-  // Aus den gespeicherten Tagen neu gerechnet – so zeigt auch ein altes n (früher mit Joker/Urlaub) sofort die echte Zahl.
-  // Nur wenn alle gespeicherten Tage (max. 60) lückenlos in der Reihe liegen, darf das gespeicherte n länger sein.
-  F.flameOf = (streak, today) => {
-    if (!streak) return 0;
-    const old = streak.n >= 1 && streak.hold && today <= streak.hold ? streak.n : 0;
-    if (!streak.days || !streak.days.length) return old;
-    const n = F.strictStreak(streak.days, today);
-    return n && n >= F.MAX_STREAK_DAYS ? Math.max(n, old) : n;
-  };
+  // Gespeicherte Zahl (jedes Gerät rechnet die eigene mit seinem Urlaub; den Urlaub der anderen kennt es nicht)
+  F.flameOf = (streak, today) => (streak && streak.n >= 1 && streak.hold && today <= streak.hold ? streak.n : 0);
 
   // ---------- Eine Person, mehrere Geräte ----------
   // Firebase kennt nur Geräte (anonyme uid). Ein Mitglied-Eintrag mit person = <uid> gehört zu derselben Person wie

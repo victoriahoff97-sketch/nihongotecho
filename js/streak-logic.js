@@ -22,7 +22,8 @@
 
   // Zählt rückwärts ab heute (heute nur, wenn erledigt; sonst ab gestern).
   // Erledigt → n+1; Urlaub → überspringen; verpasst → Joker (einer je Woche), sonst Ende.
-  K.streak = (done, off, today) => {
+  // opts.noJoker (Forum-Flamme): ohne Wochen-Joker – ein verpasster Tag außerhalb vom Urlaub beendet die Reihe
+  K.streak = (done, off, today, opts) => {
     let earliest = null;
     for (const d of done) if (earliest === null || d < earliest) earliest = d;
     const res = { n: 0, jokers: [] };
@@ -32,6 +33,7 @@
     for (let i = 0; i < MAX_BACK && d >= earliest; i++, d = K.addDays(d, -1)) {
       if (done.has(d)) res.n++;
       else if (off.has(d)) continue;
+      else if (opts && opts.noJoker) break;
       else {
         const wk = K.weekKey(d);
         if (usedWeeks.has(wk)) break;
@@ -44,14 +46,14 @@
 
   // Letzter Tag, an dem die Flamme ohne neue Einträge noch lebt (n ≥ 1). Tage nach heute mit futureOff(d) zählen als Urlaub.
   // null, wenn sie heute schon aus ist; höchstens heute + 60.
-  K.holdUntil = (done, off, today, futureOff) => {
-    if (K.streak(done, off, today).n < 1) return null;
+  K.holdUntil = (done, off, today, futureOff, opts) => {
+    if (K.streak(done, off, today, opts).n < 1) return null;
     const offT = new Set(off);
     let last = today;
     for (let i = 1; i <= MAX_AHEAD; i++) {
       const t = K.addDays(today, i);
       if (futureOff(t)) offT.add(t);
-      if (K.streak(done, offT, t).n < 1) break;
+      if (K.streak(done, offT, t, opts).n < 1) break;
       last = t;
     }
     return last;

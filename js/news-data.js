@@ -7,6 +7,12 @@
 (function (App) {
   App.NEWS = [
     {
+      id: '2026-12-02-forum-urlaub', date: '2. Dezember',
+      items: [
+        { t: 'Urlaub zählt im Forum wieder', d: 'Wenn du in der App Urlaub eingetragen hast, bleibt deine 🔥-Zahl im Forum stehen. Nur den Wochen-Joker gibt es dort weiterhin nicht.' },
+      ],
+    },
+    {
       id: '2026-12-02-forum-flamme', date: '2. Dezember',
       items: [
         { t: 'Forum-Flamme ohne Joker', d: 'Die 🔥-Zahl im Forum zählt jetzt nur Tage, an denen du wirklich einen Satz des Tages geschrieben hast. Joker und Urlaub gelten nur noch für die To-dos auf der Startseite.' },
