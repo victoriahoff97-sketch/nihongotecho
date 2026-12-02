@@ -7,6 +7,12 @@
 (function (App) {
   App.NEWS = [
     {
+      id: '2026-12-02-wk-quelle', date: '2. Dezember',
+      items: [
+        { t: 'WaniKani-Filter findet alles', d: 'Kanji und Wörter aus WaniKani, die es schon aus Genki oder JLPT gibt, tragen jetzt beide Markierungen. Der Filter „WaniKani“ zeigt sie mit.' },
+      ],
+    },
+    {
       id: '2026-12-02-forum-urlaub', date: '2. Dezember',
       items: [
         { t: 'Urlaub zählt im Forum wieder', d: 'Wenn du in der App Urlaub eingetragen hast, bleibt deine 🔥-Zahl im Forum stehen. Nur den Wochen-Joker gibt es dort weiterhin nicht.' },

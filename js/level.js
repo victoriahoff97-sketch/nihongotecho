@@ -99,7 +99,13 @@
   // Prüft, ob ein Eintrag zum Niveau-Filter passt: lvl ist 'N5'…'N1', 'none' (= kein Niveau), mehrere davon oder leer (= kein Filter)
   App.levelMatch = (it, lvl) => !lvl || App.qList(lvl).some((l) => (l === 'none' ? !it.level : it.level === l));
   // Quellen eines Eintrags: seine Quelle (Einträge ohne Quelle = „Eigene“) und weitere aus moreSources; Dateien nur ihre Quelle
-  App.srcsOf = (it) => [it.source || (it.type ? 'Eigene' : '')].concat(it.moreSources || []).filter(Boolean);
+  // Weitere Quellen: gespeicherte (moreSources) und „WaniKani“, wenn der Eintrag in einem eingeschalteten WaniKani-Level steht
+  // (js/wanikani.js – solche Einträge legt WaniKani nicht doppelt an, sie bleiben bei ihrer eigentlichen Quelle)
+  App.moreSrcs = (it) => {
+    const more = (it && it.moreSources) || [];
+    return it && it.type && App.wk && App.wk.alsoSrc && !more.includes('WaniKani') && App.wk.alsoSrc(it) ? more.concat('WaniKani') : more;
+  };
+  App.srcsOf = (it) => [it.source || (it.type ? 'Eigene' : '')].concat(App.moreSrcs(it)).filter(Boolean);
   // Prüft, ob ein Eintrag (oder eine Datei) zum Quellen-Filter passt
   App.srcMatch = (it, src) => !src || App.qList(src).some((s) => App.srcsOf(it).includes(s));
   // Die Quelle, wenn genau eine gewählt ist (Vorbelegung für neue Einträge und Uploads), sonst ''

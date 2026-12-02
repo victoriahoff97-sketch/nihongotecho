@@ -213,6 +213,31 @@
     return [...out];
   };
 
+  // ---------- Zweite Quelle „WaniKani“ ----------
+  // Einträge, die es schon aus Genki, JLPT oder eigenen gibt, legt WaniKani nicht noch einmal an – sie bleiben bei ihrer
+  // Quelle. Damit der Filter „WaniKani“ (und das Abzeichen) sie trotzdem zeigt, gilt WaniKani für sie als weitere Quelle:
+  // Kanji eines eingeschalteten Kanji-Levels; Vokabeln/Ausdrücke, die in einem eingeschalteten Vokabel-Level ab Master
+  // stehen (gleiche Schreibung und Lesung oder eine Schreibweise mit Kanji laut Wörterbuch, z. B. 入口 = 入り口).
+  // alts(Eintrag) = weitere Schlüssel wie bei vFresh. Liefert { kanji: Set, vocab: Set }.
+  K.srcIndex = (state, kLevels, vLevels, alts) => {
+    const kanji = new Set(), vocab = new Set();
+    Object.entries(state.kanji || {}).forEach(([c, k]) => { if ((kLevels || []).includes(k.level)) kanji.add(c); });
+    (vLevels || []).forEach((l) => (K.vLevels(state).get(l) || []).filter((id) => K.vReady(state, id)).forEach((id) => {
+      const it = vEntry(id, state.vocab[id]);
+      vocab.add(App.vocabKey(it));
+      (alts ? alts(it) : []).filter((k) => KANJI.test(k.split('|')[0])).forEach((k) => vocab.add(k));
+    }));
+    return { kanji, vocab };
+  };
+  // Gehört ein Eintrag (nicht selbst aus WaniKani) auch zu WaniKani? phraseKeys = App.phraseKeys für Ausdrücke
+  K.alsoWk = (idx, it, phraseKeys) => {
+    if (!idx || !it || it._wk || it.source === 'WaniKani') return false;
+    if (it.type === 'kanji') return idx.kanji.has(it.char);
+    if (it.type === 'vocab') return idx.vocab.has(App.vocabKey(it));
+    if (it.type === 'phrase' && phraseKeys) return phraseKeys(it).some((k) => idx.vocab.has(k));
+    return false;
+  };
+
   // ---------- Deutsche Bedeutung ----------
   // Nie aus dem Wörterbuch: dessen Deutsch hängt bei vielen Wörtern am falschen Eintrag (一 „f-Rauschen“, 三つ „Mawashi“).
   // Zuerst die geprüfte Bedeutung aus dem Satz-Index der Pakete (gleiches Wort, auch in anderer Schreibweise mit Kanji),

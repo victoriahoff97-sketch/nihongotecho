@@ -188,7 +188,7 @@
   };
   App.srcBadge = (it) => {
     // weitere Quellen (moreSources, z. B. „Eigene“) als eigene Abzeichen ohne Lektion
-    const more = (it.moreSources || []).map((s) => `<span class="badge src" style="--c:${App.sourceColor(s)}">${esc(s)}</span>`).join(' ');
+    const more = App.moreSrcs(it).map((s) => `<span class="badge src" style="--c:${App.sourceColor(s)}">${esc(s)}</span>`).join(' ');
     if (!it.source) return more;
     const l = it.lesson !== '' && it.lesson != null ? ` · L${esc(it.lesson)}` : '';
     return `<span class="badge src" style="--c:${App.sourceColor(it.source)}">${esc(it.source)}${l}</span>${more ? ' ' + more : ''}`;

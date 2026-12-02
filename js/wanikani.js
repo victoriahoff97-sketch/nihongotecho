@@ -244,6 +244,15 @@
   wk.info = (char) => { const k = wk.state.kanji[char]; return k ? { level: k.level, stage: wk.state.stage[char], name: K.stageName(wk.state.stage[char]), on: wk.levels().includes(k.level) } : null; };
   // Vokabel aus WaniKani: Level und Stufe (null = nicht von dort oder nicht verbunden)
   wk.vInfo = (it) => { const id = it && it._wk && it.type === 'vocab' ? String(it.id).slice(4) : '', v = wk.state.vocab[id]; return v ? { level: v.level, stage: wk.state.vstage[id], name: K.stageName(wk.state.vstage[id]) } : null; };
+  // Gehört ein vorhandener Eintrag (Genki, JLPT, eigene) auch zu einem eingeschalteten WaniKani-Level? → zweite Quelle
+  // „WaniKani“ in Filter und Abzeichen (App.moreSrcs). Der Index wird neu gebaut, sobald sich Abgleich oder Level ändern.
+  let srcMemo = null;
+  wk.alsoSrc = (it) => {
+    if (!wk.connected()) return false;
+    const sig = [wk.state.syncedAt, wk.levels().join(','), wk.vLevels().join(','), altCache.size].join('|');
+    if (!srcMemo || srcMemo.sig !== sig) srcMemo = { sig, idx: K.srcIndex(wk.state, wk.levels(), wk.vLevels(), altsOf) };
+    return K.alsoWk(srcMemo.idx, it, App.phraseKeys);
+  };
   // Zahlen einer Level-Zeile der Einstellungen
   wk.vStats = () => {
     const keys = haveKeys(true);

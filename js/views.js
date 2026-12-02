@@ -16,7 +16,7 @@
     const on = App.qList(src);
     const put = (k, it) => { if (!m.has(k)) m.set(k, []); m.get(k).push(it); };
     items.forEach((it) => { if (!on.length || on.includes(it.source || 'Eigene')) put(lessonKey(it), it); });
-    items.forEach((it) => (it.moreSources || []).forEach((s) => { if (!on.length || on.includes(s)) put(s === 'Eigene' ? 'Eigene Einträge' : s, it); }));
+    items.forEach((it) => App.moreSrcs(it).forEach((s) => { if (!on.length || on.includes(s)) put(s === 'Eigene' ? 'Eigene Einträge' : s, it); }));
     return m;
   };
   App.furiClass = () => (S.settings.furigana === 'hover' ? 'hide-furigana' : '');
