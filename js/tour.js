@@ -213,7 +213,7 @@
   const askOnce = () => {
     const busy = asking || !!cur || !!$('.modal-back') || !!$('.viewer');
     const setup = !!(App.welcome && App.welcome.card());
-    if (!L.shouldAsk({ asked: !!App.store.settings.tourAsked, path: App.parseHash().path, busy, inApp: inAppBrowser(), setup })) return;
+    if (!L.shouldAsk({ asked: !!(App.store.settings || {}).tourAsked, path: App.parseHash().path, busy, inApp: inAppBrowser(), setup })) return;
     asking = true;
     // sofort merken – auch wer jetzt neu lädt, wird nicht noch einmal gefragt
     App.saveSettings({ tourAsked: true });
@@ -228,7 +228,8 @@
     md.el.querySelector('[data-no]').onclick = () => md.close();
   };
 
-  const askSoon = () => { if (!App.store.settings.tourAsked) { clearTimeout(askTimer); askTimer = setTimeout(askOnce, 600); } };
+  // Start: die Update-Meldung (js/pwa.js) kann vor dem Laden der Einstellungen kommen – dann noch nichts tun
+  const askSoon = () => { const s = App.store.settings; if (s && !s.tourAsked) { clearTimeout(askTimer); askTimer = setTimeout(askOnce, 600); } };
 
   // Seite gewechselt: Tour beenden. Nur neu gezeichnet (z. B. Abgleich im Hintergrund): Schritt neu ausrichten.
   App.onChange((w) => {
