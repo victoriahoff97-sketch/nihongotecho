@@ -339,7 +339,7 @@
     let out = '';
     for (let i = 0; i < x.length;) {
       const g = fu.at.get(off + i);
-      if (g && x.startsWith(g.t, i)) { out += `<ruby>${esc(g.t)}<rt>${esc(g.r)}</rt></ruby>`; i += g.t.length; }
+      if (g && x.startsWith(g.t, i)) { out += App.jp && App.jp.rubyGroup ? App.jp.rubyGroup(g.t, g.r) : `<ruby>${esc(g.t)}<rt>${esc(g.r)}</rt></ruby>`; i += g.t.length; }
       else { out += esc(x[i]); i += 1; }
     }
     return out;

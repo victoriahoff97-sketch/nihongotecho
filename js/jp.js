@@ -9,13 +9,66 @@
   JP.hasKanji = (s) => reKanji.test(s || '');
 
   // ---------- Furigana-Notation ----------
+  // ---------- Furigana je Kanji (nur Anzeige) ----------
+  // 会議 + かいぎ → [[会,かい],[議,ぎ]]: die Lesung bleibt Zeichen für Zeichen dieselbe, sie wird nur auf die Kanji
+  // verteilt. Aufgeteilt wird nur, wenn GENAU EINE Verteilung zu den Lesungen aus packs/kanji-index.js passt
+  // (On/Kun, mit Trübung か→が und Verdopplung がく→がっ); sonst (今日 きょう, unbekannte Zeichen) null = wie bisher.
+  const DAK = { か: 'が', き: 'ぎ', く: 'ぐ', け: 'げ', こ: 'ご', さ: 'ざ', し: 'じ', す: 'ず', せ: 'ぜ', そ: 'ぞ', た: 'だ', ち: 'ぢ', つ: 'づ', て: 'で', と: 'ど', は: 'ば', ひ: 'び', ふ: 'ぶ', へ: 'べ', ほ: 'ぼ' };
+  const HAN = { は: 'ぱ', ひ: 'ぴ', ふ: 'ぷ', へ: 'ぺ', ほ: 'ぽ' };
+  // Sonderlesungen, die nur zufällig zu Einzel-Lesungen passen: Furigana bleibt über dem ganzen Wort
+  const WHOLE = new Set(['一人', '二人', '上手', '下手', '一日', '二日', '大人', '今日', '明日', '昨日', '今朝', '今年', '日本']);
+  const readsOf = (ch, idx) => {
+    const e = idx && idx[ch];
+    if (!e) return [];
+    const out = new Set();
+    for (const r of String(e[0] || '').split(',')) if (r) out.add(JP.toHira(r));
+    for (const r of String(e[1] || '').split(',')) { const s = r.replace(/-/g, '').split('.')[0]; if (s) out.add(s); }
+    return [...out];
+  };
+  const variants = (r, notFirst, notLast) => {
+    const out = new Set([r]);
+    if (notFirst) { if (DAK[r[0]]) out.add(DAK[r[0]] + r.slice(1)); if (HAN[r[0]]) out.add(HAN[r[0]] + r.slice(1)); }
+    for (const v of [...out]) {
+      if (notLast && v.length > 1 && 'つくちきふ'.includes(v[v.length - 1])) out.add(v.slice(0, -1) + 'っ');
+      // ぢ/づ werden meist じ/ず geschrieben
+      if (v.includes('ぢ') || v.includes('づ')) out.add(v.replace(/ぢ/g, 'じ').replace(/づ/g, 'ず'));
+    }
+    return [...out];
+  };
+  JP.splitReading = (base, reading, idx = (typeof window !== 'undefined' ? window.KANJI_INDEX : null)) => {
+    const chars = [...String(base || '')], rd = String(reading || '');
+    if (chars.length < 2 || !idx || !rd || !chars.every((c) => reKanji.test(c)) || WHOLE.has(base)) return null;
+    const hira = JP.toHira(rd);
+    if (hira.length !== rd.length) return null;
+    const cands = chars.map((c, i) => {
+      const src = c === '々' && i > 0 ? chars[i - 1] : c;
+      const list = readsOf(src, idx).flatMap((r) => variants(r, i > 0 || c === '々', i < chars.length - 1));
+      return [...new Set(list)];
+    });
+    if (cands.some((l) => !l.length)) return null;
+    const found = [];
+    const walk = (i, pos, acc) => {
+      if (found.length > 1) return;
+      if (i === chars.length) { if (pos === hira.length) found.push(acc); return; }
+      for (const r of cands[i]) if (hira.startsWith(r, pos)) walk(i + 1, pos + r.length, [...acc, [chars[i], rd.slice(pos, pos + r.length)]]);
+    };
+    walk(0, 0, []);
+    return found.length === 1 ? found[0] : null;
+  };
+  // Eine Furigana-Gruppe als HTML: je Kanji eigene Lesung, wenn eindeutig, sonst wie bisher über der ganzen Gruppe
+  JP.rubyGroup = (base, reading) => {
+    const parts = JP.splitReading(base, reading);
+    return parts ? parts.map(([b, r]) => `<ruby>${esc(b)}<rt>${esc(r)}</rt></ruby>`).join('')
+      : `<ruby>${esc(base)}<rt>${esc(reading)}</rt></ruby>`;
+  };
+
   // 食[た]べる → <ruby>食<rt>た</rt></ruby>べる · skip(Basis) = true lässt die Lesung über dieser Gruppe weg
   JP.ruby = (s, skip) => {
     s = String(s ?? '');
     let out = '', last = 0;
     s.replace(reFuri, (m, g1, r1, k2, r2, idx) => {
       out += esc(s.slice(last, idx));
-      out += skip && skip(g1 || k2) ? esc(g1 || k2) : `<ruby>${esc(g1 || k2)}<rt>${esc(r1 || r2)}</rt></ruby>`;
+      out += skip && skip(g1 || k2) ? esc(g1 || k2) : JP.rubyGroup(g1 || k2, r1 || r2);
       last = idx + m.length;
       return m;
     });

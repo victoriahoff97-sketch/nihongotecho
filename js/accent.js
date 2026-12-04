@@ -120,6 +120,16 @@
       + pts.map((p, i) => `<circle cx="${p[0]}" cy="${p[1]}" r="4"${i === last ? ' class="part"' : ''}/>`).join('')
       + pts.map((p, i) => `<text x="${p[0]}" y="46"${i === last ? ' class="part"' : ''}>${i === last ? 'が' : App.esc(morae[i])}</text>`).join('')
       + '</svg>';
-    return `<span class="pitch" lang="ja">${svg}${a.alt.length ? `<span class="pitch-alt" lang="de">auch: ${a.alt.join(', ')}</span>` : ''}</span>`;
+    // weitere übliche Betonungen: statt einer rätselhaften Zahl („auch: 2“) als kleine Kurve daneben
+    const alts = a.alt.filter((n) => n !== a.main).map((n) => {
+      const p = App.pitchPattern(morae.length, n), s = 14, x = 6, h = 4, l = 14;
+      const q = p.map((hi, i) => [x + i * s, hi ? h : l]);
+      return `<svg class="pitch-svg pitch-mini" width="${x * 2 + (q.length - 1) * s}" height="18" aria-hidden="true">`
+        + `<polyline points="${q.map((v) => v.join(',')).join(' ')}"/>`
+        + q.map((v, i) => `<circle cx="${v[0]}" cy="${v[1]}" r="2.5"${i === q.length - 1 ? ' class="part"' : ''}/>`).join('') + '</svg>';
+    });
+    const altHtml = alts.length
+      ? `<span class="pitch-alt" lang="de" title="Diese Betonung hört man auch (Akzent ${a.alt.join(', ')})">auch so üblich: ${alts.join('')}</span>` : '';
+    return `<span class="pitch" lang="ja">${svg}${altHtml}</span>`;
   };
 })(window.App);

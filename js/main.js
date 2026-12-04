@@ -145,6 +145,9 @@
     if (App.invite) await App.invite.boot();
     // Teilen-Menü (?text=…&url=…) in die Eingangs-Adresse umsetzen – synchron, wirft nie
     if (App.inbox) App.inbox.bootShare();
+    // Kanji-Index vor dem ersten Zeichnen: damit stehen Furigana je Kanji (会議 → かい | ぎ, JP.splitReading) –
+    // höchstens kurz warten, sonst erst ab dem nächsten Zeichnen
+    if (App.kanjiIndex) await Promise.race([App.kanjiIndex(), new Promise((r) => setTimeout(r, 800))]);
     App.render();
     // allererstes Öffnen auf diesem Gerät: Willkommensbrief, danach das Tutorial (js/hallo.js)
     if (App.hallo) App.hallo.boot();

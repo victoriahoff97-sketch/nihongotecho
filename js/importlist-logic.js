@@ -15,6 +15,7 @@
   // Spaltenköpfe von Wortlisten (auf Japanisch oder Deutsch) → Feld des Imports
   const HEADS = [
     [/^(ドイツ語|意味|訳|deutsch|bedeutung|übersetzung)$/i, 'de'],
+    [/^(英語|えいご|english|englisch|meaning)$/i, 'en'],
     [/^(例|例文|れい|れいぶん|beispiel|beispielsatz|beispielsätze)$/i, 'exjp'],
     [/^(読み|読み方|よみ|よみかた|ひらがな|lesung|kana)$/i, 'kana'],
     [/^(漢字|かんじ|kanji|schreibung)$/i, 'kanji'],
@@ -46,13 +47,129 @@
     return sentences(s).filter(isSentence);
   };
 
+  // ---------- Wortliste mit Romaji darunter (Marugoto Words / „Marugoto no Kotoba“) ----------
+  // Aufbau je Wort: links das Wort in Kana (jedes Zeichen ein eigenes Textstück), direkt darunter kleiner die Romaji,
+  // rechts die englische Bedeutung (lange Bedeutungen brechen in die Romaji-Zeile um). Oben auf Seite 1 klein Kurs,
+  // Lektionen und Wortarten, unten die Seitenzahl „3/32“. Ergebnis: Zeilen „Wort ⇥ Englisch“; head = Spaltenköpfe für den Import.
+  const reJpCh = /[぀-ヿ㐀-鿿々〆]/;
+  const reRomaji = /^[A-Za-zÀ-ž~'"’\-\/(). ,!?]+$/;
+  // Kana → Romaji (grob, nur zum Vergleichen): ist die kleine Zeile darunter wirklich die Umschrift des Worts?
+  // Sonst hält man Lehrer-Blätter mit Deutsch unter dem Japanischen (車 / くるま / Auto) für so eine Liste.
+  const KR = {};
+  [['あいうえお', 'a i u e o'], ['かきくけこ', 'ka ki ku ke ko'], ['がぎぐげご', 'ga gi gu ge go'], ['さしすせそ', 'sa shi su se so'], ['ざじずぜぞ', 'za ji zu ze zo'],
+    ['たちつてと', 'ta chi tsu te to'], ['だぢづでど', 'da ji zu de do'], ['なにぬねの', 'na ni nu ne no'], ['はひふへほ', 'ha hi fu he ho'], ['ばびぶべぼ', 'ba bi bu be bo'],
+    ['ぱぴぷぺぽ', 'pa pi pu pe po'], ['まみむめも', 'ma mi mu me mo'], ['やゆよ', 'ya yu yo'], ['らりるれろ', 'ra ri ru re ro'], ['わをん', 'wa o n'], ['ぁぃぅぇぉ', 'a i u e o'], ['ゔ', 'vu']]
+    .forEach(([k, r]) => { const rs = r.split(' '); Array.from(k).forEach((c, i) => { KR[c] = rs[i]; }); });
+  const kanaRomaji = (s) => {
+    let out = '', dbl = false;
+    for (const c0 of String(s)) {
+      const c = c0 >= 'ァ' && c0 <= 'ヶ' ? String.fromCharCode(c0.charCodeAt(0) - 0x60) : c0;
+      if (c === 'っ') { dbl = true; continue; }
+      if (c === 'ー') { out += out.slice(-1); continue; }
+      const y = { ゃ: 'a', ゅ: 'u', ょ: 'o' }[c];
+      if (y) { out = /(sh|ch|j)i$/.test(out) ? out.slice(0, -1) + y : out.replace(/i$/, '') + 'y' + y; continue; }
+      const r = KR[c];
+      if (!r) continue;
+      out += (dbl ? r[0] : '') + r;
+      dbl = false;
+    }
+    return out;
+  };
+  const lev = (a, b) => {
+    let p = Array.from({ length: b.length + 1 }, (_, j) => j);
+    for (let i = 1; i <= a.length; i++) {
+      const q = [i];
+      for (let j = 1; j <= b.length; j++) q[j] = Math.min(p[j] + 1, q[j - 1] + 1, p[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      p = q;
+    }
+    return p[b.length];
+  };
+  const romajiFits = (jp, rom) => {
+    const a = kanaRomaji(jp.replace(/\/.*$/, '')), b = String(rom).toLowerCase().replace(/\/.*$/, '').replace(/[^a-z]/g, '');
+    return !!a && !!b && lev(a, b) <= Math.max(1, Math.round(a.length * 0.3));
+  };
+  const romajiList = (items) => {
+    const cnt = new Map();
+    items.forEach((i) => { const k = Math.round(i.h * 2) / 2; cnt.set(k, (cnt.get(k) || 0) + 1); });
+    const H = [...cnt].sort((a, b) => b[1] - a[1])[0][0];
+    const isRom = (i) => i.h < H * 0.85 && i.h > H * 0.5 && reRomaji.test(i.s.trim()) && /[A-Za-z]/.test(i.s);
+    // Zeilen nach Höhe; Romaji-Stücke getrennt sammeln
+    const rows = [];
+    items.slice().sort((a, b) => b.y - a.y || a.x - b.x).forEach((it) => {
+      const r = rows.find((row) => Math.abs(row.y - it.y) < Math.min(row.h, it.h) * 0.4);
+      if (r) r.items.push(it); else rows.push({ y: it.y, h: it.h, items: [it] });
+    });
+    rows.forEach((r) => {
+      r.items.sort((a, b) => a.x - b.x);
+      r.jp = r.items.filter((i) => i.h > H * 0.85 && reJpCh.test(i.s));
+      r.rom = r.items.filter(isRom);
+    });
+    // Wortzeilen: Kana links, und dicht darunter (höchstens 1,6 Zeilen) beginnen Romaji an derselben Stelle
+    const jpRows = rows.filter((r) => r.jp.length);
+    const below = (r) => rows.find((o) => o !== r && r.y - o.y > H * 0.4 && r.y - o.y < H * 1.6 && o.rom.some((i) => Math.abs(i.x - r.items[0].x) < H * 0.6));
+    // … und die Romaji sind die Umschrift der Kana davor (nicht „Auto“ unter くるま)
+    const fits = (r) => {
+      const o = below(r);
+      if (!o) return false;
+      const x0 = r.items[0].x, rom = o.rom.filter((i) => Math.abs(i.x - x0) < H * 0.6 || i.x < x0 + H * 12);
+      const jp = r.items.filter((i) => reJpCh.test(i.s) || /^[~～〜()（）/]+$/.test(i.s.trim())).filter((i) => !/[A-Za-z]{2}/.test(i.s));
+      return romajiFits(jp.map((i) => i.s).join('').replace(/[~～〜()（）\s]/g, ''), rom.map((i) => i.s).join(''));
+    };
+    const withRom = jpRows.filter(fits);
+    if (withRom.length < 3 || withRom.length < jpRows.length * 0.6) return null;
+    // Spalte der Bedeutung: erstes lateinisches Stück rechts vom Wort, häufigste Lage
+    const xs = withRom.map((r) => r.items.find((i) => i.x > r.items[0].x && i.h > H * 0.85 && /[A-Za-z]{2}/.test(i.s) && !reJpCh.test(i.s))).filter(Boolean).map((i) => Math.round(i.x));
+    const xc = new Map(); xs.forEach((x) => xc.set(x, (xc.get(x) || 0) + 1));
+    if (!xc.size) return null;
+    const mx = [...xc].sort((a, b) => b[1] - a[1])[0][0] - H * 0.5;
+    const latin = (list) => list.reduce((s, i, k) => {
+      const t = i.s.trim(); if (!k) return t;
+      const p = list[k - 1];
+      return s + (i.x - (p.x + (p.w || 0)) > Math.min(p.h, i.h) * 0.12 ? ' ' : '') + t;
+    }, '').replace(/\s+/g, ' ').trim();
+    const romSet = new Set(withRom.map(below).flatMap((o) => o.rom.filter((i) => i.x < mx)));
+    const lines = [], meta = [];
+    let last = null;
+    rows.forEach((r) => {
+      const rest = r.items.filter((i) => !romSet.has(i));
+      if (!rest.length) return;
+      const left = rest.filter((i) => i.x < mx), right = rest.filter((i) => i.x >= mx);
+      if (r.jp.length) {
+        // „~をみせてください“: Tilde wie in der App als 〜; Alternativen „おさけ/さけ“ → erste Form, die andere hinten an die Bedeutung
+        // „そうだん(します)“ → das Nomen; die Bedeutung nennt das Verb ohnehin („consultation (to consult)“)
+        let w = left.map((i) => i.s.trim()).join('').replace(/[~～]/g, '〜').replace(/\s+/g, '').replace(/[(（]します[)）]$/, '');
+        const alt = w.split('/');
+        let also = '';
+        if (alt.length > 1 && alt.every((a) => reJpCh.test(a))) { w = alt[0]; also = ' (also: ' + alt.slice(1).join(', ') + ')'; }
+        last = { w, en: latin(right).replace(/""/g, '"'), also };
+        lines.push(last);
+        return;
+      }
+      const small = rest.every((i) => i.h < H * 0.85);
+      const text = latin(rest);
+      if (/^\d+\s*\/\s*\d+$/.test(text)) return; // Seitenzahl
+      // umgebrochene Bedeutung: Text nur rechts, dicht unter dem Wort davor
+      if (!small && last && !left.length && right.length) { last.en = (last.en + ' ' + latin(right)).trim(); return; }
+      if (small && !lines.length) { meta.push(text); return; }
+      if (text) lines.push({ head: text });
+    });
+    const out = [];
+    if (meta.length) out.push('# ' + meta.join(' · '));
+    lines.forEach((l) => out.push(l.head ? '# ' + l.head : l.w + '\t' + l.en.replace(/\s*\/\s*/g, ' / ') + l.also));
+    return { lines: out, split: false, head: ['言葉', 'English'] };
+  };
+
   // ---------- eine PDF-Seite → Zeilen ----------
   // items: Textstücke { s, x, y, w, h } (PDF-Koordinaten: y wächst nach oben).
   // Ergebnis: { lines, split } – lines sind Tab-getrennte Zellen; Überschriften und Spaltenköpfe als „# …“ (der Import überspringt sie).
   // Furigana (kleine Kana direkt über Kanji) werden als Notation 練習[れんしゅう] an ihr Kanji gehängt, statt eigene Zeilen zu bilden.
+  // Listen mit Romaji unter jedem Wort und englischer Bedeutung (Marugoto) haben ein eigenes Layout: romajiList; dann steht in head
+  // die Spaltenzeile, die der Import einmal vor alle Seiten setzt.
   const pageLines = (items, { twoCols = 'auto' } = {}) => {
     items = items.filter((i) => i.s && i.s.trim());
     if (!items.length) return { lines: [], split: false };
+    const rl = romajiList(items);
+    if (rl) return rl;
     const body = median(items.flatMap((i) => Array(Math.min(20, Array.from(i.s.trim()).length)).fill(i.h)));
     const rubyCand = items.filter((i) => i.h <= body * 0.8 && isKana(i.s));
     const group = (list) => {
@@ -205,6 +322,8 @@
       return { kanji: reKj.test(kanji) ? kanji : '', kana: reading(s).replace(/\s/g, ''), na };
     }
     const m = s.match(/^(.+?)\s*[（(【]\s*([぀-ヿー・\s]+)\s*[）)】]$/);
+    // Lesung in Klammern nur hinter Kanji – „〜や(さん)“ ist ein Wort in Kana mit freiem Teil
+    if (m && !reKj.test(m[1])) return { kanji: '', kana: s.replace(/\s/g, ''), na };
     if (m) return { kanji: m[1].trim(), kana: m[2].replace(/\s/g, ''), na };
     const num = s.match(/^([0-9][0-9,.]*)\s*([぀-ヿー]+)$/);
     if (num) { const k = numKanji(+num[1].replace(/[,.]/g, '')); return { kanji: k || num[1], kana: num[2], na }; }

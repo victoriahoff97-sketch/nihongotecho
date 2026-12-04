@@ -173,6 +173,45 @@
     return { de: best, alts: list.filter((g) => g !== best) };
   };
 
-  const P = { rank, sure, wordForms, fill, guessClass, sentenceData, dupes, glossList, pickGerman };
+  // ---------- Englische Bedeutung aus der Liste ↔ Wörterbuch ----------
+  // Listen wie Marugoto geben nur Kana + Englisch: あめ „(hard) candy“ ist 飴, nicht 雨. enParts zerlegt die Bedeutung
+  // in vergleichbare Stücke („(my) elder brother / to keep (an animal)“ → „elder brother“, „keep“), enScore zählt Treffer
+  // in den englischen Bedeutungen eines Eintrags (gleiches Stück 3, Stück als ganzes Wort darin 1).
+  // Klammern auch verschachtelt entfernen: „dog (Canis (lupus) familiaris)“ → „dog“
+  const noParens = (s) => { let t = String(s || ''), p; do { p = t; t = t.replace(/\([^()]*\)/g, ' '); } while (t !== p); return t; };
+  const enNorm = (s) => noParens(String(s || '').toLowerCase()).replace(/[~〜.!?"'’]/g, ' ')
+    .replace(/^\s*(to|a|an|the|be)\s+/, '').replace(/\s+/g, ' ').trim();
+  const enParts = (s) => {
+    const out = [];
+    String(s || '').replace(/\(also:[^)]*\)/gi, '').split(/[\/;,]/).forEach((p) => { const n = enNorm(p); if (n && !out.includes(n)) out.push(n); });
+    return out;
+  };
+  const enScore = (entryEn, listEn) => {
+    const want = enParts(listEn);
+    if (!want.length) return 0;
+    const have = glossList(entryEn).flatMap((g) => g.split(',')).map(enNorm).filter(Boolean);
+    const word = (a, b) => new RegExp('(^| )' + b.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '( |$)').test(a);
+    return want.reduce((s, w) => s + (have.includes(w) ? 3 : have.some((h) => word(h, w) || word(w, h)) ? 1 : 0), 0);
+  };
+  // alle Einträge mit der besten Übereinstimmung (いぬ „dog“: 犬 und 戌) – leer, wenn keiner passt
+  const allByEnglish = (list, listEn) => {
+    const sc = (list || []).map((e) => ({ e, s: enScore(e.en, listEn) }));
+    const top = Math.max(0, ...sc.map((x) => x.s));
+    return top ? sc.filter((x) => x.s === top).map((x) => x.e) : [];
+  };
+  // bester Eintrag zur englischen Bedeutung (null, wenn keiner passt); bei Gleichstand bleibt die Reihenfolge von list
+  const byEnglish = (list, listEn) => allByEnglish(list, listEn)[0] || null;
+
+  // Deutsch eines Wörterbuch-Eintrags, das zur übersetzten englischen Bedeutung passt (フランス: „Frankreich“ statt
+  // „Anatole France“). mt = Übersetzung des Englischen („Frankreich“, „Bild / Foto“). Null, wenn keine Bedeutung passt.
+  const deCore = (g) => noParens(String(g || '').toLowerCase()).replace(/^\s*(der|die|das|ein|eine|zu|sich)\s+/, '')
+    .replace(/[.!?…„“"]/g, ' ').replace(/\s+/g, ' ').trim();
+  const germanLike = (de, mt) => {
+    const want = String(mt || '').split(/[\/;,]/).map(deCore).filter(Boolean);
+    if (!want.length) return null;
+    return glossList(de).find((g) => want.includes(deCore(g))) || null;
+  };
+
+  const P = { rank, sure, wordForms, fill, guessClass, sentenceData, dupes, glossList, pickGerman, enParts, enScore, byEnglish, allByEnglish, germanLike };
   if (typeof module !== 'undefined' && module.exports) module.exports = P; else root.App.autofillLogic = P;
 })(typeof window !== 'undefined' ? window : globalThis);

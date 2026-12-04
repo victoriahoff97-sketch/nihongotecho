@@ -44,7 +44,7 @@
       let h;
       if (b.p) h = esc(b.k);
       else {
-        h = JP.hasKanji(b.k) && b.r && b.r !== b.k ? `<ruby>${esc(b.k)}<rt>${esc(b.r)}</rt></ruby>` : esc(b.k);
+        h = JP.hasKanji(b.k) && b.r && b.r !== b.k ? JP.rubyGroup(b.k, b.r) : esc(b.k);
         const st = res && res.blocks[i] && res.blocks[i].st;
         if (st) h = `<span class="ra-${st}">${h}</span>`;
       }

@@ -1606,7 +1606,9 @@ details.set-more .vac-field > label { display: none; }
 .pitch-svg circle.part { fill: var(--card); }
 .pitch-svg text { font-family: var(--font-jp); font-size: 15px; text-anchor: middle; fill: var(--ink); }
 .pitch-svg text.part { fill: var(--muted); }
-.pitch-alt { font-size: 13px; color: var(--muted); font-family: var(--font-ui); }
+.pitch-alt { font-size: 13px; color: var(--muted); font-family: var(--font-ui); display: inline-flex; align-items: center; gap: 6px; }
+.pitch-mini polyline { stroke: var(--muted); stroke-width: 1.5; }
+.pitch-mini circle { fill: var(--muted); stroke: var(--muted); stroke-width: 1.5; }
 .flash .pitch, .check-ans .pitch { display: flex; margin-top: 6px; }
 .flash .pitch { justify-content: center; }
 

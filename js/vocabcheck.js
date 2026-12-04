@@ -488,7 +488,7 @@
   // =========================================================
   // Import
   // =========================================================
-  const FIELDS = [['skip', '– ignorieren –'], ['jp', 'Japanisch (automatisch: Kanji/Kana/Furigana)'], ['kanji', 'Kanji-Schreibweise'], ['kana', 'Lesung (Kana)'], ['de', 'Deutsch'], ['exjp', 'Beispielsatz (Japanisch)'], ['exde', 'Beispielsatz (Deutsch)'], ['lesson', 'Lektion'], ['tags', 'Schlagwörter']];
+  const FIELDS = [['skip', '– ignorieren –'], ['jp', 'Japanisch (automatisch: Kanji/Kana/Furigana)'], ['kanji', 'Kanji-Schreibweise'], ['kana', 'Lesung (Kana)'], ['de', 'Deutsch'], ['en', 'Englisch (hilft beim Deutsch)'], ['exjp', 'Beispielsatz (Japanisch)'], ['exde', 'Beispielsatz (Deutsch)'], ['lesson', 'Lektion'], ['tags', 'Schlagwörter']];
   const clean = (s) => String(s || '').replace(/\[sound:[^\]]*\]/g, '').replace(/<br\s*\/?>/gi, ' ').replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').trim();
   const isJp = (s) => /[぀-ヿ㐀-鿿]/.test(s);
   const hasLatin = (s) => /[a-zäöüß]{2,}/i.test(s);
@@ -508,6 +508,10 @@
     out.push(cur);
     return out;
   };
+  // Bedeutungs-Spalte auf Englisch? (Listen ohne Kopfzeile, z. B. eingefügt) – typische kleine Wörter zählen
+  const EN_W = /\b(to|the|a|an|of|my|is|are|be|someone|else's|you|it|please|me|and|or|with|for|at|in)\b/i;
+  const DE_W = /\b(der|die|das|ein|eine|zu|und|oder|mit|für|ich|sie|es|ist|sein|jmdn?\.?|etw\.?)\b|[äöüß]/i;
+  const looksEnglish = (vals) => { const en = vals.filter((v) => EN_W.test(v)).length, de = vals.filter((v) => DE_W.test(v)).length; return en >= Math.max(2, vals.length * 0.2) && en > de * 2; };
   const detect = (text) => {
     const lines = text.split(/\r?\n/).filter((l) => l.trim() && !/^[#>]/.test(l));
     const sample = lines.slice(0, 40);
@@ -529,6 +533,7 @@
       const avgLen = vals.reduce((a, v) => a + v.length, 0) / Math.max(1, vals.length);
       let f = 'skip';
       if (hf && (hf === 'skip' || !map.includes(hf))) { f = hf; if (f === 'de') deUsed = true; if (f === 'exjp') exjp = c; }
+      else if (!header && !deUsed && !map.includes('en') && vals.some(hasLatin) && looksEnglish(vals)) f = 'en';
       else if (/lektion|lesson|kapitel/.test(h)) f = 'lesson';
       else if (/tag/.test(h)) f = 'tags';
       else if (jpShare > 0.6) {
@@ -562,7 +567,7 @@
     if (map.includes('jp') && get('kanji')) kanji = get('kanji');
     if (map.includes('jp') && get('kana')) kana = get('kana');
     const exjp = get('exjp');
-    return { eid: 'e' + (from + i), kanji: kanji || '', kana: kana || '', na: !!na, de: get('de'), exjp: /\[/.test(exjp) ? ankiFuri(exjp) : exjp, exde: get('exde'), lesson: get('lesson'), tags: get('tags') };
+    return { eid: 'e' + (from + i), kanji: kanji || '', kana: kana || '', na: !!na, de: get('de'), en: get('en'), exjp: /\[/.test(exjp) ? ankiFuri(exjp) : exjp, exde: get('exde'), lesson: get('lesson'), tags: get('tags') };
   });
   // Zeilen mit „> “ = Ausdruck (aus der PDF: Sätze außerhalb der Tabelle, importlist-logic.js; beim Einfügen auch von Hand)
   const toPhrases = (text, from) => text.split(/\r?\n/).filter((l) => /^>\s*\S/.test(l)).map((l, i) => ({ pid: 'p' + (from + i), jp: clean(l.replace(/^>\s*/, '')), de: '' }));
@@ -598,12 +603,16 @@
       seen.add(key);
       const it = { id: App.uid('v'), type: 'vocab', kana, kanji, de: e.de, pos: e.na ? 'na-adj' : guessPos(kana, e.de), cat: [], source: opts.source, lesson: e.lesson || opts.lesson, tags: opts.tags.concat(e.tags ? e.tags.split(/[\s,]+/).map((t) => t.toLowerCase()).filter(Boolean) : []), level: '', examples: [], imported: Date.now(), _eid: e.eid };
       if (e.deOwn) it._deOwn = 1;
+      if (e.en) it.en = e.en; // englische Bedeutung aus der Liste: bleibt am Wort und hilft beim Nachschlagen (enrich)
       it.level = App.levelFor(it); // JLPT-Niveau aus dem Index (Import speichert direkt, ohne saveItem)
       if (it.lesson !== '' && !isNaN(+it.lesson)) it.lesson = +it.lesson;
       if (ex) it.examples.push(ex);
       const cands = App.autofillLogic.dupes(vocab, { kanji, kana }).map((d) => d.it).slice(0, 4);
       if (cands.length) {
-        const pick = (opts.choice && opts.choice.get(key)) || cands[0].id;
+        // ohne Wahl: der erste Treffer – außer die englische Bedeutung zeigt auf ein anderes Wort (あめ „candy“ = 飴, vorhanden ist 雨)
+        const hint = e.en && opts.match && opts.match.get(key);
+        const auto = !(hint && hint.length) ? cands[0].id : (cands.find((c) => hint.includes(c.kanji || c.kana)) || { id: 'new' }).id;
+        const pick = (opts.choice && opts.choice.get(key)) || auto;
         const same = cands.find((c) => c.id === pick);
         out.maybe.push({ key, it, cands, pick: same ? same.id : 'new', ex });
         if (same) { out.dup++; const n = out.addEx.length; exTo(same, ex); if (out.addEx[n]) out.addEx[n].maybe = 1; continue; }
@@ -629,7 +638,8 @@
   // ---------- Fehlendes Deutsch ergänzen ----------
   // Bedeutung: zuerst das Offline-Wörterbuch, sonst der Google-Übersetzer; Beispielsätze ohne Deutsch: Übersetzer.
   // Ergebnisse bleiben im cache (je Import-Fenster), damit Vorschau und Import nicht doppelt nachschlagen.
-  const newCache = () => ({ word: new Map(), sent: new Map() });
+  // match: Schlüssel des Listenworts → Schreibungen des Wörterbuch-Eintrags, der zur englischen Bedeutung der Liste passt
+  const newCache = () => ({ word: new Map(), sent: new Map(), match: new Map(), masu: new Set() });
   const wordKey = (it) => App.vocabKey(it);
   const sentences = (r) => r.items.flatMap((it) => it.examples).concat(r.addEx.map((a) => a.ex), r.ph || []).filter((e) => !e._own && !String(e.de || '').trim());
   // trägt ein, was der cache schon weiß (r ist frisch aus buildItems); _fill/_mt markieren Ergänztes für die Vorschau
@@ -639,7 +649,7 @@
       if (!w) return;
       it._fill = w.src;
       it.de = w.de || '';
-      if (w.en) it.en = w.en;
+      if (w.en && !it.en) it.en = w.en;
       if (w.pos && !it.pos) it.pos = w.pos;
     });
     sentences(r).forEach((e) => { const de = cache.sent.get(JP.plain(e.jp)); if (de) { e.de = de; e._mt = 1; } });
@@ -650,44 +660,103 @@
     r.addEx.forEach((a) => { delete a.ex._mt; delete a.ex._own; });
     (r.ph || []).forEach((p) => { delete p._mt; delete p._own; });
   };
-  const translateMany = async (texts, out) => {
+  const translateMany = async (texts, out, sl) => {
     const T = App.exfillLogic;
     for (let i = 0; i < texts.length; i += 25) {
       const part = texts.slice(i, i + 25);
       // mehrere Zeilen in einer Anfrage; kommt nicht genau eine Übersetzung je Zeile zurück, einzeln
-      const res = (await T.translate(part.join('\n'), fetch)).split('\n').map((s) => s.trim());
+      const res = (await T.translate(part.join('\n'), fetch, sl)).split('\n').map((s) => s.trim());
       if (res.length === part.length && res.every(Boolean)) part.forEach((t, j) => out.set(t, res[j]));
-      else for (const t of part) out.set(t, await T.translate(t, fetch));
+      else for (const t of part) out.set(t, await T.translate(t, fetch, sl));
     }
   };
+  // Verben in der ます-Form (Marugoto: ききます „to listen“) → Grundform wie in der App (きく), damit Wörterbuch und
+  // „hast du schon“ (聞く) greifen. Nur reine Kana mit englischer Bedeutung; welche Grundform, sagt das Wörterbuch
+  // (ききます → きく oder ききる? Die mit passender Bedeutung, sonst die einzige, die es gibt). Ändert entries; true = geändert.
+  const masuToBase = async (r, cache, entries) => {
+    const list = r.items.filter((it) => it.en && !it.kanji && /^[ぁ-ゖ]+ます$/.test(it.kana) && !cache.masu.has(it._eid));
+    if (!list.length || !App.dict.installed() || !App.deinflect) return false;
+    const bases = new Map(list.map((it) => [it, [...new Set(App.deinflect(it.kana).filter((c) => c.rules.length === 1 && c.rules[0] === 'masu').map((c) => c.base))]]));
+    let hits = new Map();
+    try { hits = await App.dict.lookup([...new Set([...bases.values()].flat())]); } catch (e) { console.error(e); return false; }
+    let changed = false;
+    list.forEach((it) => {
+      cache.masu.add(it._eid);
+      const cands = bases.get(it).flatMap((b) => (hits.get(b) || []).filter((e) => (e.r || []).includes(b)).map((e) => ({ b, e })));
+      const best = App.autofillLogic.byEnglish(cands.map((c) => c.e), it.en);
+      const pick = best ? cands.find((c) => c.e === best) : new Set(cands.map((c) => c.b)).size === 1 ? cands[0] : null;
+      const e = pick && entries.find((x) => x.eid === it._eid);
+      if (e && e.kana === it.kana) { e.kana = pick.b; changed = true; }
+    });
+    return changed;
+  };
+  // englische Bedeutung zum Übersetzen: ohne „(also: …)“, Platzhalter ~ als …
+  const enSrc = (it) => it.en.replace(/\s*\(also:[^)]*\)/i, '').replace(/~/g, '…');
   const enrich = async (r, cache) => {
     const AL = App.autofillLogic;
     // wie im Vokabel-Formular: leichte JLPT-Wörter zuerst – nur in Kana (きらい) soll 嫌い gewinnen, nicht 機雷
     const LV = { N5: 6, N4: 5, N3: 4, N2: 3, N1: 2 };
     const bonus = (e) => (LV[App.jlptOf({ type: 'vocab', kanji: (e.k || [])[0] || '', kana: (e.r || [])[0] || '' })] || 0) + (e.de ? 1 : 0);
     const todo = r.items.filter((it) => !it.de && !it._deOwn && !cache.word.has(wordKey(it)));
-    if (todo.length && App.dict.installed()) {
+    // Wörter mit englischer Bedeutung aus der Liste, die „vielleicht schon vorhanden“ sind: welches Wort meint die Liste?
+    const ask = (r.maybe || []).map((m) => m.it).filter((it) => it.en && !cache.match.has(wordKey(it)));
+    const look = todo.concat(ask.filter((it) => !todo.includes(it)));
+    let changed = false;
+    const found = new Map(); // Wort mit Englisch → passender Wörterbuch-Eintrag (oder null)
+    if (look.length && App.dict.installed()) {
       let hits = new Map();
-      try { hits = await App.dict.lookup([...new Set(todo.flatMap((it) => [it.kanji, it.kana].filter(Boolean)))]); } catch (e) { console.error(e); }
-      todo.forEach((it) => {
+      try { hits = await App.dict.lookup([...new Set(look.flatMap((it) => [it.kanji, it.kana].filter(Boolean)))]); } catch (e) { console.error(e); }
+      look.forEach((it) => {
         const typed = { kanji: it.kanji, kana: it.kana };
         const hira = JP.toHira(it.kana);
         const list = AL.rank([].concat(hits.get(it.kanji) || [], hits.get(it.kana) || []), typed, bonus)
           .filter((e) => (!it.kanji || (e.k || []).includes(it.kanji)) && (e.r || []).some((x) => JP.toHira(x) === hira));
-        const e = list[0];
-        if (e && (e.de || e.en)) cache.word.set(wordKey(it), { src: 'dict', de: App.firstGloss(e.de), en: App.firstGloss(e.en), pos: App.mapPos(e.p || [], it.kanji || it.kana).pos });
+        if (!it.en) {
+          const e = list[0];
+          if (todo.includes(it) && e && (e.de || e.en)) cache.word.set(wordKey(it), { src: 'dict', de: App.firstGloss(e.de), en: App.firstGloss(e.en), pos: App.mapPos(e.p || [], it.kanji || it.kana).pos });
+          return;
+        }
+        // mit Englisch aus der Liste: die Einträge, deren englische Bedeutung passt (あめ „candy“ → 飴, いぬ „dog“ → 犬/戌);
+        // match = ihre Schreibungen fürs „hast du schon“, das Deutsch wählt unten die Übersetzung des Englischen mit aus
+        const top = AL.allByEnglish(list, it.en);
+        if (!cache.match.has(wordKey(it))) { cache.match.set(wordKey(it), top.flatMap((e) => (e.k || []).concat(e.r || []))); if (ask.includes(it) && top.length) changed = true; }
+        if (todo.includes(it)) found.set(it, top.find((e) => e.de) || null);
       });
     }
-    const rest = todo.filter((it) => !cache.word.has(wordKey(it)));
+    const todoEn = todo.filter((it) => it.en && !cache.word.has(wordKey(it)));
+    const rest = todo.filter((it) => !it.en && !cache.word.has(wordKey(it)));
     const sents = [...new Set(sentences(r).map((e) => JP.plain(e.jp)).filter((s) => !cache.sent.has(s)))];
+    // Englisch → Deutsch: Bedeutung aus dem Wörterbuch, die zur Übersetzung passt (mit Artikel: „das Bild“); passt keine,
+    // gilt die Übersetzung (genauer als irgendeine Bedeutung des Kana-Worts: いま „living room“ → Wohnzimmer, nicht „jetzt“).
+    // Ohne Internet: die kurze, zur Wortart passende Bedeutung des Eintrags (wie im Vokabel-Formular).
+    // Reihenfolge: 1) Wörterbuch-Bedeutung = Übersetzung, 2) Englisch steht genau so im Eintrag (あめ „candy“ → das Bonbon)
+    // → dessen kurze Bedeutung, 3) die Übersetzung, 4) ohne Internet die kurze Bedeutung. Lange Erklärungen in Klammern
+    // („Sushi (meist ovale Reisbällchen …)“) fallen weg, doppelte Teile der Übersetzung („studieren / studieren“) auch.
+    const tidy = (g) => String(g || '').replace(/\s*\((?:[^()]*\s){3,}[^()]*\)/g, '').trim();
+    const uniq = (s) => [...new Set(String(s || '').split(/\s*\/\s*/).map((x) => x.trim()).filter(Boolean))].join(' / ');
+    const setEn = (mt) => todoEn.forEach((it) => {
+      if (cache.word.has(wordKey(it))) return;
+      const e = found.get(it), pos = e ? App.mapPos(e.p || [], it.kana).pos : '';
+      const tr = mt ? uniq(mt.get(enSrc(it))) : '';
+      const like = e && tr && AL.germanLike(e.de, tr);
+      const short = e && (!tr || AL.enScore(e.en, it.en) >= 3) ? AL.pickGerman(e.de, pos).de : '';
+      const de = (like ? tidy(like) : short ? tidy(short) : tr).replace(/…\.+/g, '…');
+      if (de) cache.word.set(wordKey(it), { src: like || short ? 'dict' : 'mt', de, pos });
+    });
     try {
       if (rest.length) {
         const m = new Map();
         await translateMany([...new Set(rest.map((it) => it.kanji || it.kana))], m);
         rest.forEach((it) => { const de = m.get(it.kanji || it.kana); if (de) cache.word.set(wordKey(it), { src: 'mt', de }); });
       }
+      if (todoEn.length) {
+        const m = new Map();
+        await translateMany([...new Set(todoEn.map(enSrc))], m, 'en');
+        setEn(m);
+      }
       if (sents.length) await translateMany(sents, cache.sent);
-    } catch (e) { console.error(e); } // ohne Internet bleibt es beim Wörterbuch
+    } catch (e) { console.error(e); setEn(null); } // ohne Internet bleibt es beim Wörterbuch
+    r._rematch = changed; // die englische Bedeutung ändert, was als „schon vorhanden“ gilt: Vorschau neu bauen
     return applyCache(r, cache);
   };
 
@@ -713,7 +782,7 @@
     }).promise;
     const list = parsePages(pages, pdf.numPages);
     const lines = [];
-    let chars = 0;
+    let chars = 0, head = null;
     for (const n of list) {
       const page = await pdf.getPage(n);
       const tc = await page.getTextContent();
@@ -725,8 +794,11 @@
       // Zeilen und Spalten nach der Lage auf der Seite, Furigana an ihr Kanji, Überschriften als „# …“ (importlist-logic.js)
       const r = App.importLogic.pageLines(items, { twoCols });
       lines.push(...r.lines);
+      if (r.head && !head) head = r.head;
       if (r.split) splitPages++;
     }
+    // Spaltenköpfe eines eigenen Layouts (Marugoto: 言葉 | English) einmal vor alle Seiten
+    if (head) lines.unshift(head.join('\t'));
     return { text: lines.join('\n'), pages: list.length, total: pdf.numPages, chars, splitPages };
   };
 
@@ -930,7 +1002,7 @@
     };
 
     // Vorschau: Einträge → Wörter; fehlendes Deutsch wird nachgeschlagen (Wörterbuch, sonst Übersetzer) – Ergänztes ist markiert
-    const opts0 = () => ({ source: '', lesson: '', tags: [], choice, phrases });
+    const opts0 = () => ({ source: '', lesson: '', tags: [], choice, phrases, match: cache.match });
     const prev = async () => {
       const my = ++run;
       const r = buildItems(entries, opts0());
@@ -938,9 +1010,11 @@
       const need = r.items.some((v) => !v.de && !v._deOwn) || sentences(r).length > 0;
       busy = need;
       draw(applyCache(r, cache));
+      if (await masuToBase(r, cache, entries)) { if (s2.isConnected) prev(); return; }
       if (!need) return;
       await enrich(r, cache);
       if (my !== run || !s2.isConnected) return;
+      if (r._rematch) return prev();
       busy = false;
       draw(r);
     };
@@ -953,7 +1027,8 @@
       const ex = v.examples[0];
       const de = e.deOwn ? e.de : v.de || '';
       const exde = ex ? (e.exdeOwn ? e.exde : ex.de || '') : '';
-      const hint = it && it._fill && !e.deOwn ? `<span class="imp-hint ${it._fill}">${FILL[it._fill]}</span>` : '';
+      // englische Bedeutung aus der Liste (Marugoto): zum Prüfen, ob das Deutsch passt
+      const hint = (it && it._fill && !e.deOwn ? `<span class="imp-hint ${it._fill}">${FILL[it._fill]}</span>` : '') + (e.en && de ? `<span class="imp-hint">engl.: ${esc(e.en)}</span>` : '');
       return `<div class="imp-row${e.off ? ' off' : ''}" data-eid="${e.eid}">
         <label class="imp-on" title="übernehmen"><input type="checkbox" data-on ${e.off ? '' : 'checked'}></label>
         <span class="imp-w"><input class="imp-in w jp-in" lang="ja" data-f="kanji" value="${esc(e.kanji)}" placeholder="ohne Kanji" ${e.off ? 'disabled' : ''}><input class="imp-in w sm jp-in" lang="ja" data-f="kana" value="${esc(e.kana)}" placeholder="Lesung" ${e.off ? 'disabled' : ''}></span>
@@ -1119,7 +1194,7 @@
       if (S.settings.importSource !== source) await App.saveSettings({ importSource: source }, { silent: true });
       const tags = s2.querySelector('[data-w="tags"]').value.split(',').map((t) => t.trim().toLowerCase()).filter(Boolean);
       const lesson = s2.querySelector('[data-w="lesson"]').value.trim();
-      const r = applyCache(buildItems(entries, { source, lesson, tags, choice, phrases }), cache);
+      const r = applyCache(buildItems(entries, { source, lesson, tags, choice, phrases, match: cache.match }), cache);
       unmark(r);
       const status = form.status;
       nextB.disabled = true; nextB.textContent = 'Wird übernommen …';

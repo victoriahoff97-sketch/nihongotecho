@@ -7,6 +7,19 @@
 (function (App) {
   App.NEWS = [
     {
+      id: '2026-12-04-furigana', date: '4. Dezember',
+      items: [
+        { t: 'Furigana über dem richtigen Kanji', d: 'Bei Wörtern wie 会議 steht die Lesung jetzt genau über dem Kanji, zu dem sie gehört (かい über 会, ぎ über 議). Sonderlesungen wie 今日 bleiben über dem ganzen Wort.' },
+        { t: 'Zweite Betonung als Kurve', d: 'Wo man ein Wort auch anders betonen kann, steht neben der Tonhöhenkurve jetzt „auch so üblich“ mit einer kleinen zweiten Kurve statt einer Zahl.' },
+      ],
+    },
+    {
+      id: '2026-12-02-marugoto', date: '2. Dezember',
+      items: [
+        { t: 'Marugoto-Wortlisten importieren', d: 'Vokabel-Listen von der Marugoto-Website (PDF mit Kana, Romaji und Englisch) liest „Speichern › Vokabel-Liste importieren“ jetzt sauber ein – mit passendem Deutsch.' },
+      ],
+    },
+    {
       id: '2026-12-02-kosoado', date: '2. Dezember',
       items: [
         { t: 'これ, この, ここ … klar unterscheidbar', d: 'Die Bedeutung sagt jetzt immer, ob ein Ding, die Form vor einem Nomen oder ein Ort gemeint ist – und ob bei mir, bei dir oder weiter weg.' },
