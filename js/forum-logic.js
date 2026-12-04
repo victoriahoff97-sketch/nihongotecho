@@ -292,10 +292,11 @@
   };
 
   // ---------- Liste ----------
-  // Eine Liste ohne Vorfilter: neueste Änderung zuerst (neuer Beitrag, Antwort, bearbeitet oder „besprochen“).
+  // Eine Liste ohne Vorfilter: neueste Änderung zuerst (neuer Beitrag, Antwort oder bearbeitet).
+  // „besprochen“ zählt bewusst nicht – sonst springen alte Themen beim Aufräumen nach oben (Heike, 4.12.).
   // 💬/💡 und „besprochen“ stehen nur noch im Beitrag selbst.
   // Ein gerade abgeschickter Beitrag hat evtl. noch keinen Server-Zeitstempel: zählt als „jetzt“.
-  F.changedAt = (p, now) => Math.max(p.lastActivityAt ?? now, p.editedAt || 0, p.doneAt || 0);
+  F.changedAt = (p, now) => Math.max(p.lastActivityAt ?? now, p.editedAt || 0);
   F.recent = (posts, now) => Array.from(posts).sort((a, b) => F.changedAt(b, now) - F.changedAt(a, now));
   // Auswahl in der Leiste: 'neu' = neueste zuerst · 'offen' = noch nicht besprochene oben · 'nur' = nur nicht besprochene
   F.SORTS = ['neu', 'offen', 'nur'];

@@ -7,6 +7,12 @@
 (function (App) {
   App.NEWS = [
     {
+      id: '2026-12-04-forum', date: '4. Dezember',
+      items: [
+        { t: 'Forum: Reihenfolge bleibt ruhig', d: 'Wird ein altes Thema als „besprochen“ markiert, rutscht es nicht mehr nach oben. „Neueste zuerst“ richtet sich nur nach neuen Beiträgen, Antworten und Änderungen.' },
+      ],
+    },
+    {
       id: '2026-12-04-furigana', date: '4. Dezember',
       items: [
         { t: 'Furigana über dem richtigen Kanji', d: 'Bei Wörtern wie 会議 steht die Lesung jetzt genau über dem Kanji, zu dem sie gehört (かい über 会, ぎ über 議). Sonderlesungen wie 今日 bleiben über dem ganzen Wort.' },
