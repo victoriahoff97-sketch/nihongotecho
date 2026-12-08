@@ -7,6 +7,13 @@
 (function (App) {
   App.NEWS = [
     {
+      id: '2026-12-08-grammatik', date: '8. Dezember',
+      items: [
+        { t: 'Grammatik üben: Rückgängig', d: 'Verklickt? Unter Üben › Grammatik üben holt „↶ Rückgängig“ oben (oder Strg+Z) die letzte Aufgabe zurück – auch noch vom Ergebnisbild aus.' },
+        { t: 'Lange Sätze mit dem Stift', d: 'Schreibst du einen ganzen Satz ins Antwortfeld, wird er jetzt bis zum Ende erkannt – vorher fiel ab etwa dem achten Zeichen der Rest weg.' },
+      ],
+    },
+    {
       id: '2026-12-04-forum', date: '4. Dezember',
       items: [
         { t: 'Forum: Reihenfolge bleibt ruhig', d: 'Wird ein altes Thema als „besprochen“ markiert, rutscht es nicht mehr nach oben. „Neueste zuerst“ richtet sich nur nach neuen Beiträgen, Antworten und Änderungen.' },

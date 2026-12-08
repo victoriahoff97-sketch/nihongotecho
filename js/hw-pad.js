@@ -27,7 +27,7 @@
     const recognizeNow = async () => {
       const n = ++run;
       if (!strokes.length) { clear(); return; }
-      if (strokes.length > HW.MAX_STROKES) { onMsg('Zu viel geschrieben – bitte ein Wort'); return; }
+      if (strokes.length > HW.MAX_LINE_STROKES) { onMsg('Zu viel geschrieben – bitte kürzer'); return; }
       if (!(await App.hw.consent('Zum Erkennen werden die Striche aus dem Schreibfeld an Google gesendet (nur diese Linien). Einverstanden?'))) { if (n === run) clear(); return; }
       if (n !== run) return;
       onMsg('…');

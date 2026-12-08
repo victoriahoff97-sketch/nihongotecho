@@ -56,31 +56,51 @@
     const byId = (id) => App.item(id);
     const ents = list.map((task) => ({ it: byId(task.g), kind: 'gram', task, part: 0, of: 1 })).filter((e) => e.it);
     const missed = [];
-    let i = 0, right = 0, card = null;
-    const onKey = (e) => { if (e.target.matches && e.target.matches('input, textarea')) return; if (card && card.key(e)) e.preventDefault(); };
+    let i = 0, right = 0, card = null, counted = false;
+    // „Rückgängig“ wie in den Kartenrunden: holt die zuletzt beantwortete Aufgabe frisch zurück (ein Schritt).
+    // Der Lernstand ändert sich hier ohnehin nicht – zurück gehen Zählung, „Zum Wiederholen“ und der Kompass-Zähler.
+    let last = null, made = null;
+    const undoBtn = () => (last ? ` <button class="btn btn-sm btn-ghost" data-gundo title="Letzte Antwort zurücknehmen (Strg+Z)">${icon('undo')} Rückgängig</button>` : '');
+    const undo = () => {
+      if (!last) return;
+      const l = last;
+      last = null;
+      ({ i, right } = l);
+      missed.length = l.missed;
+      delete ents[i].result; // die Aufgabe kommt frisch
+      App.saveSettings({ gramMade: l.made }, { silent: true });
+      show();
+    };
+    stage.addEventListener('click', (e) => { if (e.target.closest('[data-gundo]')) undo(); });
+    const onKey = (e) => {
+      if (e.target.matches && e.target.matches('input, textarea')) return;
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); undo(); return; }
+      if (card && card.key(e)) e.preventDefault();
+    };
     document.addEventListener('keydown', onKey);
     App.onLeave(() => { document.removeEventListener('keydown', onKey); if (card) card.stop(); });
     const show = () => {
       if (card) { card.stop(); card = null; }
       if (i >= ents.length) {
         const n = ents.length;
-        if (App.manhole) { App.manhole.bump('translations', n); App.manhole.check(); } // Gullideckel „Übersetzen“: fertige Aufgaben
+        if (App.manhole && !counted) { counted = true; App.manhole.bump('translations', n); App.manhole.check(); } // Gullideckel „Übersetzen“: fertige Aufgaben
         const pts = Array.from(new Set(missed.map((e) => e.it))); // je Punkt einmal verlinken
         stage.innerHTML = `<div class="ex-card"><div class="card pad-lg" style="text-align:center"><div class="score-ring">${right} / ${n}</div>
           <h2>${right === n ? '完璧！ Perfekt!' : right > n / 2 ? 'よくできました！' : 'がんばって！ Dranbleiben!'}</h2>
           <p class="muted">Frei geübt – an deinem Lernstand hat sich nichts geändert.</p>
           ${missed.length ? `<div class="section-title">Zum Wiederholen</div><div class="stack" style="text-align:left">${missed.map((e) => `<div class="example"><div class="grow"><div class="jp-s" lang="ja">${App.jp.ruby(App.grammarTask.solution(e.task))}</div><div class="de-s">${esc(e.task.de || '')}</div></div></div>`).join('')}</div>
           <div class="row" style="justify-content:center;gap:6px;margin-top:10px">${pts.map((it) => `<a class="badge" href="${App.link(it)}" lang="ja">${esc(M.shortTitle(it))}</a>`).join('')}</div>` : ''}
-          <div class="row" style="justify-content:center;margin-top:16px">${App.backBtn('Übersicht')}<button class="btn btn-primary" data-again>Neue Runde</button></div></div></div>`;
+          <div class="row" style="justify-content:center;margin-top:16px">${undoBtn()}${App.backBtn('Übersicht')}<button class="btn btn-primary" data-again>Neue Runde</button></div></div></div>`;
         stage.querySelector('[data-again]').onclick = () => App.render(); // neu gezogen: zuletzt Gesehenes kommt nach hinten
         return;
       }
       const ent = ents[i];
-      const head = `<div class="row between small muted" style="margin-bottom:8px"><span>Aufgabe ${i + 1} / ${ents.length} · freies Üben</span></div>
+      const head = `<div class="row between small muted" style="margin-bottom:8px"><span>Aufgabe ${i + 1} / ${ents.length} · freies Üben${undoBtn()}</span></div>
         <div class="progress" style="margin-bottom:10px"><i style="width:${(i / ents.length) * 100}%"></i></div>`;
+      made = S.settings.gramMade; // Kompass-Zähler vor dieser Aufgabe (die Karte zählt beim Beantworten hoch)
       card = App.grammarCard.render(stage, ent, {
         head,
-        onDone: (ok) => { if (ok) right++; else missed.push(ent); i++; show(); },
+        onDone: (ok) => { last = { i, right, missed: missed.length, made }; if (ok) right++; else missed.push(ent); i++; show(); },
       });
     };
     show();

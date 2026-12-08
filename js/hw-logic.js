@@ -2,6 +2,7 @@
 'use strict';
 (function (root) {
   const MAX_STROKES = 150;
+  const MAX_LINE_STROKES = 400; // Antwortfelder: ganze Sätze (werden für die Erkennung in Stücke geteilt)
   const HW_URL = (lang) => `https://inputtools.google.com/request?itc=${lang}-t-i0-handwrit&app=translate`;
 
   // Strahl-Test
@@ -63,6 +64,41 @@
     };
   };
 
+  // Lange Zeile in Stücke teilen: Google erkennt pro Anfrage nur rund 8–10 Zeichen, der Rest eines langen Satzes
+  // fiel einfach weg. Geteilt wird nur, wo ein Strich rechts von allem bisher Geschriebenen beginnt (Lücke in der
+  // Schreibreihenfolge = meist eine Zeichengrenze), und zwar an der größten Lücke, sodass ein Stück höchstens
+  // maxChars Zeichenhöhen breit ist. Mehrzeiliges oder Kurzes bleibt ein Stück.
+  const LINE_CHARS = 6;
+  const splitLine = (strokes, maxChars = LINE_CHARS) => {
+    const bx = strokes.map((s) => { let a = Infinity, b = -Infinity; s.pts.forEach((q) => { a = Math.min(a, q[0]); b = Math.max(b, q[0]); }); return [a, b]; });
+    let minY = Infinity, maxY = -Infinity;
+    strokes.forEach((s) => s.pts.forEach((q) => { minY = Math.min(minY, q[1]); maxY = Math.max(maxY, q[1]); }));
+    const lim = maxChars * (maxY - minY);
+    if (!(lim > 0) || !strokes.length) return [strokes];
+    const cand = [];
+    let right = -Infinity;
+    bx.forEach(([a, b], j) => { if (j && a > right) cand.push({ j, gap: a - right, x: a }); right = Math.max(right, b); });
+    const end = Math.max(...bx.map((b) => b[1]));
+    const out = [];
+    let start = 0, x0 = bx[0][0];
+    while (end - x0 > lim) {
+      const win = cand.filter((c) => c.j > start && c.x - x0 > lim * 0.5 && c.x - x0 <= lim);
+      if (!win.length) break;
+      const best = win.reduce((a, c) => (c.gap > a.gap ? c : a));
+      out.push(strokes.slice(start, best.j));
+      start = best.j; x0 = best.x;
+    }
+    out.push(strokes.slice(start));
+    return out;
+  };
+  // Vorschläge der Stücke zusammensetzen: erst alle besten, dann je ein Stück mit seinem nächsten Vorschlag
+  const joinCands = (lists, max) => {
+    const best = lists.map((l) => l[0] || '');
+    const out = [best.join('')];
+    lists.forEach((l, i) => l.slice(1).forEach((alt) => { const v = best.slice(); v[i] = alt; out.push(v.join('')); }));
+    return out.filter((s, i) => s && out.indexOf(s) === i).slice(0, max);
+  };
+
   // Antwort: ["SUCCESS", [[id, [Vorschläge …], …]]]
   const parseCandidates = (json, max) => {
     if (!Array.isArray(json) || json[0] !== 'SUCCESS' || !Array.isArray(json[1]) || !Array.isArray(json[1][0]) || !Array.isArray(json[1][0][1])) return [];
@@ -102,6 +138,6 @@
     return (links || []).filter((l) => !same(l)).concat(link);
   };
 
-  const P = { MAX_STROKES, INK_SIZE, HW_URL, pointInPoly, strokesInLasso, inkPayload, parseCandidates, bestGuess, wordBox, linkAt, addLink };
+  const P = { MAX_STROKES, MAX_LINE_STROKES, INK_SIZE, HW_URL, pointInPoly, strokesInLasso, inkPayload, LINE_CHARS, splitLine, joinCands, parseCandidates, bestGuess, wordBox, linkAt, addLink };
   if (typeof module !== 'undefined' && module.exports) module.exports = P; else root.App.hwLogic = P;
 })(this);
