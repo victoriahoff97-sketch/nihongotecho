@@ -7,6 +7,12 @@
 (function (App) {
   App.NEWS = [
     {
+      id: '2026-12-09-furigana-2', date: '9. Dezember',
+      items: [
+        { t: 'Furigana bei 裸足 & Co.', d: 'Wörter, deren Lesung im Wort kürzer wird, haben die Furigana jetzt auch über dem richtigen Kanji: 裸足 (はだ über 裸, し über 足), 切手, 景色, 息子 und ein paar mehr.' },
+      ],
+    },
+    {
       id: '2026-12-09-vorlesen', date: '9. Dezember',
       items: [
         { t: 'Vorlesen: に入る richtig', d: 'Die Vorlese-Stimme sagt bei 部屋に入る oder お風呂に入る jetzt „ni hairu“ statt „ni wa iru“ – auch bei 始まる, 話す & Co. hinter einer Partikel.' },

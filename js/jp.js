@@ -17,6 +17,21 @@
   const HAN = { は: 'ぱ', ひ: 'ぴ', ふ: 'ぷ', へ: 'ぺ', ほ: 'ぽ' };
   // Sonderlesungen, die nur zufällig zu Einzel-Lesungen passen: Furigana bleibt über dem ganzen Wort
   const WHOLE = new Set(['一人', '二人', '上手', '下手', '一日', '二日', '大人', '今日', '明日', '昨日', '今朝', '今年', '日本']);
+  // Übliche Aufteilung bei Wörtern, deren Lesung sich im Wort verkürzt (裸足 はだ|し: はだか → はだ, あし → し) –
+  // passt nicht zu den Einzel-Lesungen, ist aber eindeutig. Nur die Position ändert sich, nie die Lesung.
+  const FIXED = {
+    '裸足|はだし': ['はだ', 'し'], '切手|きって': ['き', 'って'], '切符|きっぷ': ['きっ', 'ぷ'], '字引|じびき': ['じ', 'びき'],
+    '醤油|しょうゆ': ['しょう', 'ゆ'], '石鹸|せっけん': ['せっ', 'けん'], '一日|いちにち': ['いち', 'にち'], '景色|けしき': ['け', 'しき'],
+    '布団|ふとん': ['ふ', 'とん'], '息子|むすこ': ['むす', 'こ'], '胡椒|こしょう': ['こ', 'しょう'], '小包|こづつみ': ['こ', 'づつみ'],
+    '今日|こんにち': ['こん', 'にち'], '芝生|しばふ': ['しば', 'ふ'], '贅沢|ぜいたく': ['ぜい', 'たく'], '本当|ほんと': ['ほん', 'と'],
+    '迷子|まいご': ['まい', 'ご'], '真似|まね': ['ま', 'ね'], '文字|もじ': ['も', 'じ'], '物語|ものがたり': ['もの', 'がたり'],
+  };
+  const fixedSplit = (chars, rd, hira) => {
+    const f = FIXED[chars.join('') + '|' + hira];
+    if (!f || f.length !== chars.length || f.join('') !== hira) return null;
+    let pos = 0;
+    return chars.map((c, i) => { const r = rd.slice(pos, pos + f[i].length); pos += f[i].length; return [c, r]; });
+  };
   const readsOf = (ch, idx) => {
     const e = idx && idx[ch];
     if (!e) return [];
@@ -42,9 +57,12 @@
   };
   JP.splitReading = (base, reading, idx = (typeof window !== 'undefined' ? window.KANJI_INDEX : null)) => {
     const chars = [...String(base || '')], rd = String(reading || '');
-    if (chars.length < 2 || !idx || !rd || !chars.every((c) => reKanji.test(c)) || WHOLE.has(base)) return null;
+    if (chars.length < 2 || !idx || !rd || !chars.every((c) => reKanji.test(c))) return null;
     const hira = JP.toHira(rd);
     if (hira.length !== rd.length) return null;
+    const fixed = fixedSplit(chars, rd, hira);
+    if (fixed) return fixed;
+    if (WHOLE.has(base)) return null;
     const cands = chars.map((c, i) => {
       const src = c === '々' && i > 0 ? chars[i - 1] : c;
       const list = readsOf(src, idx).flatMap((r) => variants(r, i > 0 || c === '々', i < chars.length - 1));
