@@ -7,6 +7,12 @@
 (function (App) {
   App.NEWS = [
     {
+      id: '2026-12-09-vergleichen', date: '9. Dezember',
+      items: [
+        { t: 'Vergleichen: aufgedeckte Karte offen', d: 'Schon aufgedeckte Karten zeigt ⇄ Vergleichen gleich offen statt zugedeckt. Eine kleine Zeile erklärt jetzt: Gelb heißt, das Zeichen kommt im anderen Wort nicht vor.' },
+      ],
+    },
+    {
       id: '2026-12-09-furigana', date: '9. Dezember',
       items: [
         { t: 'Furigana bei 葉書 & Co.', d: 'Auch bei Wörtern wie 葉書 (は über 葉, がき über 書), 入口 oder 場合 stehen die Furigana jetzt genau über dem Kanji, zu dem sie gehören.' },

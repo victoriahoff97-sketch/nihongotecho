@@ -849,9 +849,10 @@
     // Wochen-Waage: welche Fertigkeit die offene Karte übt
     if (App.skillTime) App.skillTime.setCardSource(() => { if (!cur || !ent) return null; if (ent.kind === 'gram') return 'l'; const m = answerable(ent) ? modeFor(ent) : 'off'; return App.compassLogic.cardSkill(ent.dir, m, ent.pad ? 'pad' : conjWrite(ent) ? 'write' : ent.kind === 'conj' ? 'conj' : ''); });
     App.screenItem = () => cur; // fürs Forum: „Diese Karte anhängen“
+    App.screenOpen = () => !!(cur && (flipped || (ans && ans.checked))); // Vergleichen: aufgedeckte Karte nicht mehr zudecken
     App.parkHere = () => { wantPark = true; }; // „Eintrag öffnen“ außerhalb der Karte (Vergleichen-Fenster) parkt die Runde ebenso
     App.onLeave(() => {
-      App.screenItem = null; App.parkHere = null;
+      App.screenItem = null; App.screenOpen = null; App.parkHere = null;
       if (App.skillTime) App.skillTime.setCardSource(null);
       document.removeEventListener('keydown', onKey);
       if (ans && ans.pad) ans.pad.stop();
@@ -959,8 +960,10 @@
       next();
     };
     stage.addEventListener('click', (e) => { if (e.target.closest('[data-kundo]') && last) undo(); });
+    let open = false; // Kanji aufgelöst bzw. Antwort gewählt – Vergleichen zeigt es dann gleich offen
     App.screenItem = () => qs[i] || null; // fürs Forum: „Diese Karte anhängen“
-    App.onLeave(() => { App.screenItem = null; });
+    App.screenOpen = () => open;
+    App.onLeave(() => { App.screenItem = null; App.screenOpen = null; });
     const next = () => {
       if (i >= qs.length) {
         stage.innerHTML = `<div class="card pad-lg" style="text-align:center;max-width:640px;margin:0 auto"><div class="score-ring">${score} / ${qs.length}</div><h2>${score >= qs.length * 0.8 ? 'すごい！' : 'がんばって！'}</h2>${queue || free ? `<p class="muted">${qs.length > (queue || free).length ? 'Falsch Geschriebenes kam in dieser Runde später noch einmal dran.' : 'Alles auf Anhieb richtig geschrieben.'}</p>` : ''}<div class="row" style="justify-content:center">${undoBtn()}${App.backBtn('Zur Übersicht')}${queue ? roundEnd(more()) : nextChunk ? '<button class="btn btn-primary" data-again>Nächste Runde</button>' : '<button class="btn btn-primary" data-again>Nochmal</button>'}</div></div>`;
@@ -970,6 +973,7 @@
       }
       if (RC.pick(qs, i, (x) => waits.get(x), Date.now()).early && !earlyTold) { earlyTold = true; App.toast('Kommt etwas früher als geplant – sonst wäre die Runde schon zu Ende'); }
       const cur = qs[i];
+      open = false;
       if (mode === 'write') {
         stage.innerHTML = `<div class="card pad-lg"><div class="row between"><div><div class="small muted">${undoBtn()} Kanji ${i + 1} / ${qs.length}${queue ? '' : ' · freies Üben'} – schreibe:${queue && W.isFirst(S.srs, cur.id) ?' <span class="badge">erster Versuch</span>' : ''}</div><div class="ex-prompt">${App.meaningHtml(cur, true)}</div>
           <div class="muted" lang="ja">${esc((cur.kun || []).map(App.kanjiLogic.kunText).concat(cur.on || []).slice(0, 4).join('、'))}</div></div></div>
@@ -978,6 +982,7 @@
         const pad = App.stroke.pad(stage.querySelector('[data-pad]'), cur.char, { template: false, quiz: true });
         padButtons(stage);
         stage.querySelector('[data-show]').onclick = () => {
+          open = true;
           pad.then((p) => p.reveal());
           App.stroke.animator(stage.querySelector('[data-sol]'), cur.char);
           if (!queue) { stage.querySelector('[data-btns]').innerHTML = `<button class="btn" style="background:var(--shu-soft)" data-r="0">✗ Falsch</button><button class="btn" style="background:var(--matcha-soft)" data-r="2">✓ Richtig</button><a class="btn btn-ghost" href="${App.link(cur)}" target="_blank">Kanji öffnen</a>`; return; }
@@ -994,6 +999,7 @@
           <div class="grid cols-2" style="margin-top:14px">${opts.map((o) => `<button class="btn" style="min-height:64px;font-size:18px" data-o="${esc(o)}" ${mode === 'reading' ? 'lang="ja"' : ''}>${esc(o)}</button>`).join('')}</div><div data-fb style="margin-top:12px"></div></div>`;
         stage.querySelectorAll('[data-o]').forEach((b) => (b.onclick = () => {
           const ok = b.dataset.o === correct;
+          open = true;
           stage.querySelectorAll('[data-o]').forEach((x) => { x.disabled = true; if (x.dataset.o === correct) x.style.background = 'var(--matcha-soft)'; });
           if (!ok) b.style.background = 'var(--shu-soft)';
           if (ok) score++;

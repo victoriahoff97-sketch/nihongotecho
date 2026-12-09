@@ -62,7 +62,13 @@
       <div class="cmp-de">${it.type === 'grammar' ? '' : App.meaningHtml(it)}</div>${badges ? `<div class="cmp-badges">${badges}</div>` : ''}
       ${extra}<a class="small cmp-open" href="${App.link(it)}" data-park>Eintrag öffnen ›</a></div>`;
   };
-  const renderCols = () => { if (pop) pop.querySelector('.cmp-cols').innerHTML = colHtml(0) + colHtml(1); };
+  // Gelb erklären, sobald etwas markiert ist – sonst rätselt man, warum 章 und 作 bei 文章 / 作文 leuchten
+  const legend = '<div class="cmp-legend muted small"><mark class="cmp-diff">gelb</mark> = kommt im anderen Wort nicht vor</div>';
+  const renderCols = () => {
+    if (!pop) return;
+    const html = colHtml(0) + colHtml(1);
+    pop.querySelector('.cmp-cols').innerHTML = html + (html.includes('cmp-diff') ? legend : '');
+  };
 
   const list = (res) => {
     last = res;
@@ -94,7 +100,7 @@
   C.toggle = () => (pop ? C.close() : C.open());
   C.open = () => {
     if (pop) { pop.querySelector('.cmp-search input').focus(); return; }
-    const cur = CL.entryOf(App.pageItem()), inRound = !!(App.screenItem && App.screenItem());
+    const cur = CL.entryOf(App.pageItem()), inRound = !!(App.screenItem && App.screenItem()) && !(App.screenOpen && App.screenOpen());
     slots = [cur && App.SECTIONS[cur.type] ? { it: cur, hidden: inRound } : null, null];
     active = slots[0] ? 1 : 0;
     pinned = false;

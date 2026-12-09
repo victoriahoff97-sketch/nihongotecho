@@ -2681,6 +2681,8 @@ a.ds-l:hover, button.ds-l:hover { text-decoration: underline; text-underline-off
 .cmp-ex { border-top: 1px solid var(--line); padding-top: 4px; margin-top: 2px; }
 .cmp-col .btn-sm { align-self: flex-start; }
 .cmp-open { margin-top: 4px; align-self: flex-start; }
+/* Erklärung unter beiden Spalten */
+.cmp-legend { grid-column: 1 / -1; }
 mark.cmp-diff { background: var(--hl); color: inherit; padding: 0 1px; border-radius: 4px; }
 @media (max-width: 600px) { .cmp-pop.lookup-pop { right: 8px; width: calc(100vw - 16px); } .cmp-big { font-size: 32px; } }
 .cmp-col.cmp-hidden .cmp-big { color: var(--muted); }
