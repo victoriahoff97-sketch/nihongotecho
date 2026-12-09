@@ -109,7 +109,7 @@
     const lines = q.dialog ? q.dialog : [['', q.say || q.text]];
     const rate = (S.settings && S.settings.ttsRate) || 0.9;
     lines.forEach(([who, t]) => {
-      const u = new SpeechSynthesisUtterance(JP.kana(t));
+      const u = new SpeechSynthesisUtterance(JP.sayText(t));
       u.lang = 'ja-JP';
       const v = who === 'B' ? second : first;
       if (v) u.voice = v;

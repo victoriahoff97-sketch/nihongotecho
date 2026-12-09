@@ -81,6 +81,12 @@
   };
   JP.plain = (s) => String(s ?? '').replace(reFuri, (m, g1, r1, k2) => g1 || k2);   // nur Kanji-Schreibung
   JP.kana = (s) => String(s ?? '').replace(reFuri, (m, g1, r1, k2, r2) => r1 || r2); // nur Lesung
+  // Für die Vorlese-Stimme: wie JP.kana, aber eine Lesung, die mit は/へ beginnt und direkt hinter Hiragana steht,
+  // geht als Katakana raus – sonst liest die Stimme 部屋に入る (へやにはいる) als „heya ni wa iru“. Länge bleibt gleich (Karaoke).
+  JP.sayText = (s) => String(s ?? '').replace(reFuri, (m, g1, r1, k2, r2, at, all) => {
+    const r = r1 || r2;
+    return /^[はへ]/.test(r) && /[ぁ-ゖ]/.test(all[at - 1] || '') ? JP.toKata(r) : r;
+  });
   JP.hasNotation = (s) => /\[[^\]]+\]/.test(s || '');
 
   // Kanji + Kana → Notation (食べる + たべる → 食[た]べる)
@@ -457,7 +463,7 @@
     if (App.voiceAudio) App.voiceAudio.stop();
     speechSynthesis.cancel();
     // Wo eine Lesung notiert ist, wird sie gesprochen – sonst rät die Stimme (開[あ]く würde „hiraku“)
-    const u = new SpeechSynthesisUtterance(JP.kana(text));
+    const u = new SpeechSynthesisUtterance(JP.sayText(text));
     u.lang = 'ja-JP';
     const voice = JP.voice();
     if (voice) u.voice = voice;

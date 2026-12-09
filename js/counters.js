@@ -34,7 +34,7 @@
       <div class="ctr-body">
         <div class="ctr-grid">${C.rows(c).map(cell).join('')}</div>
         <p class="ctr-rule">${esc(c.rule)}</p>
-        <p class="ctr-sent"><span lang="ja">${JP.ruby(c.sent[0])}</span>${App.speakBtn(JP.kana(c.sent[0]))}<span class="small muted">${esc(c.sent[1])}</span></p>
+        <p class="ctr-sent"><span lang="ja">${JP.ruby(c.sent[0])}</span>${App.speakBtn(c.sent[0])}<span class="small muted">${esc(c.sent[1])}</span></p>
         <div class="row ctr-acts"><a class="btn btn-sm" href="#/ueben/zaehler?c=${c.id}">${icon('practice')} Üben</a>
           <button class="btn btn-sm ctr-known-btn${known ? ' on' : ''}" data-ctr-known="${c.id}" title="${known ? 'Wieder auf offen stellen' : 'Kommt dann alle 14 Tage beim Auffrischen dran'}">${icon('check')} Kann ich</button>
           ${c.g ? `<a class="small" href="#/ausdruecke?g=${encodeURIComponent(c.g)}">Mehr dazu in „${esc(c.g)}“ ›</a>` : ''}</div>

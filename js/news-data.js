@@ -7,6 +7,12 @@
 (function (App) {
   App.NEWS = [
     {
+      id: '2026-12-09-vorlesen', date: '9. Dezember',
+      items: [
+        { t: 'Vorlesen: に入る richtig', d: 'Die Vorlese-Stimme sagt bei 部屋に入る oder お風呂に入る jetzt „ni hairu“ statt „ni wa iru“ – auch bei 始まる, 話す & Co. hinter einer Partikel.' },
+      ],
+    },
+    {
       id: '2026-12-09-vergleichen', date: '9. Dezember',
       items: [
         { t: 'Vergleichen: aufgedeckte Karte offen', d: 'Schon aufgedeckte Karten zeigt ⇄ Vergleichen gleich offen statt zugedeckt. Eine kleine Zeile erklärt jetzt: Gelb heißt, das Zeichen kommt im anderen Wort nicht vor.' },
