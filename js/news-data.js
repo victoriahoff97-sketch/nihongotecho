@@ -7,6 +7,12 @@
 (function (App) {
   App.NEWS = [
     {
+      id: '2026-12-09-furigana', date: '9. Dezember',
+      items: [
+        { t: 'Furigana bei 葉書 & Co.', d: 'Auch bei Wörtern wie 葉書 (は über 葉, がき über 書), 入口 oder 場合 stehen die Furigana jetzt genau über dem Kanji, zu dem sie gehören.' },
+      ],
+    },
+    {
       id: '2026-12-08-grammatik', date: '8. Dezember',
       items: [
         { t: 'Grammatik üben: Rückgängig', d: 'Verklickt? Unter Üben › Grammatik üben holt „↶ Rückgängig“ oben (oder Strg+Z) die letzte Aufgabe zurück – auch noch vom Ergebnisbild aus.' },

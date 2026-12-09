@@ -22,7 +22,12 @@
     if (!e) return [];
     const out = new Set();
     for (const r of String(e[0] || '').split(',')) if (r) out.add(JP.toHira(r));
-    for (const r of String(e[1] || '').split(',')) { const s = r.replace(/-/g, '').split('.')[0]; if (s) out.add(s); }
+    // Kun: Stamm (か.く → か) und – für Zusammensetzungen ohne Okurigana wie 葉書 はがき – auch die ganze Lesung (が.き → がき)
+    for (const r of String(e[1] || '').split(',')) {
+      const k = r.replace(/-/g, '');
+      const s = k.split('.')[0]; if (s) out.add(s);
+      if (k.includes('.')) out.add(k.replace('.', ''));
+    }
     return [...out];
   };
   const variants = (r, notFirst, notLast) => {
