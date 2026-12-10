@@ -7,6 +7,12 @@
 (function (App) {
   App.NEWS = [
     {
+      id: '2026-12-10-diktieren', date: '10. Dezember',
+      items: [
+        { t: 'Grammatik: Antwort diktieren', d: 'Bei den Grammatik-Aufgaben in „Jetzt wiederholen“ (Umformen, Sag es auf Japanisch) kannst du die Antwort jetzt mit „Diktieren“ neben dem Antwortfeld einsprechen.' },
+      ],
+    },
+    {
       id: '2026-12-09-furigana-2', date: '9. Dezember',
       items: [
         { t: 'Furigana bei 裸足 & Co.', d: 'Wörter, deren Lesung im Wort kürzer wird, haben die Furigana jetzt auch über dem richtigen Kanji: 裸足 (はだ über 裸, し über 足), 切手, 景色, 息子 und ein paar mehr.' },

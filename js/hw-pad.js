@@ -90,12 +90,15 @@
     const box = host.querySelector('[data-answer]');
     let st = null, locked = false;
     const mode = () => (App.lsGet('answerMode') === 'pen' ? 'pen' : 'key');
+    // Diktat beenden: was im Feld steht, gilt (Prüfen, Moduswechsel, Sperren)
+    const stopMic = () => { if (st && App.dictate) App.dictate.stopFor(st.inp, { now: true }); };
     const render = () => {
+      stopMic();
       if (st && st.pad) st.pad.stop();
       const m = mode();
       host.querySelectorAll('[data-amode]').forEach((b) => b.classList.toggle('on', b.dataset.amode === m));
       box.innerHTML = `${m === 'pen' ? '<div data-hwpad></div>' : ''}
-        <input class="input ans-in" lang="ja" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="${m === 'pen' ? 'Erkannt wird hier eingetragen' : 'Auf Japanisch (Romaji wird zu かな)'}">
+        <div class="ans-line"><input class="input ans-in" lang="ja" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="${m === 'pen' ? 'Erkannt wird hier eingetragen' : 'Auf Japanisch (Romaji wird zu かな)'}">${App.dictate && App.dictate.supported() ? `<button type="button" class="btn btn-ghost mic" data-amic title="Antwort auf Japanisch sprechen – sie erscheint im Feld. Bleibt an, bis du auf „Fertig“ tippst." aria-label="Antwort diktieren">${icon('mic')}<span class="mic-label">Diktieren</span></button>` : ''}</div>
         ${m === 'pen' ? '<div class="ans-cands" hidden></div>' : ''}`;
       const inp = box.querySelector('.ans-in'), cands = box.querySelector('.ans-cands');
       st = { mode: m, inp, cands, list: [] };
@@ -113,6 +116,8 @@
         });
         cands.onclick = (e) => { const c = e.target.closest('[data-acand]'); if (!c) return; inp.value = c.dataset.acand; cands.querySelectorAll('.chip').forEach((x) => x.classList.toggle('on', x === c)); };
       }
+      const mic = box.querySelector('[data-amic]');
+      if (mic) mic.onclick = () => { if (!locked) App.dictate.toggle(inp, mic, 'ja-JP', { long: true }); };
       inp.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); if (onEnter) onEnter(); } });
     };
     host.querySelector('.ans-mode').onclick = (e) => { const b = e.target.closest('[data-amode]'); if (b && !locked) { App.lsSet('answerMode', b.dataset.amode); render(); } };
@@ -121,11 +126,13 @@
       inp: () => st.inp,
       mode: () => st.mode,
       // Stift: Schreibpause bzw. Erkennung noch nicht vorbei – erst abwarten, sonst wäre das Feld noch leer
-      value: async () => { if (st.pad && st.pad.pending()) await st.pad.flush(); return st.inp.value; },
+      value: async () => { stopMic(); if (st.pad && st.pad.pending()) await st.pad.flush(); return st.inp.value; },
       cands: () => (st.mode === 'pen' && st.list.length && st.inp.value === st.list[0] ? st.list.slice(0, 3) : [st.inp.value]),
       hint: (t) => { if (st.cands) { st.cands.innerHTML = `<span class="muted small">${esc(t)}</span>`; st.cands.hidden = false; } },
       lock: () => {
         locked = true;
+        stopMic();
+        const mic = box.querySelector('[data-amic]'); if (mic) mic.hidden = true;
         if (st.pad) { st.pad.stop(); box.querySelector('[data-hwpad]').hidden = true; }
         if (st.cands) st.cands.hidden = true;
         st.inp.readOnly = true;
