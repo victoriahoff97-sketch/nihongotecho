@@ -604,6 +604,8 @@
       if (n) { sessionStorage.removeItem('nt-backup-missing'); App.toast(n === 1 ? '1 Datei fehlt im Ordner.' : `${n} Dateien fehlen im Ordner.`); }
       const took = sessionStorage.getItem('nt-backup-took');
       if (took) { sessionStorage.removeItem('nt-backup-took'); App.toast(`Neuester Stand von ${took} übernommen`); }
+      // Backup von Hand eingespielt (views-more.js replaceFromBackup)
+      if (sessionStorage.getItem('nt-import-done')) { sessionStorage.removeItem('nt-import-done'); App.toast('Backup eingespielt – Einträge und Lernstand sind jetzt genau wie im Backup.'); }
     } catch (e) { /* egal */ }
     startDirty = !!(R() && App.lsGet && R().read(App.lsGet).dirty);
     document.addEventListener('visibilitychange', () => {

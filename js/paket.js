@@ -40,6 +40,8 @@
       console.error(e);
       throw fail('BACKUP');
     }
+    if (r && r.cancelled) return { art: 'backup', text: 'Nichts eingespielt – dein Stand hier bleibt.' };
+    if (r && r.replaced) return { art: 'backup', text: 'Backup eingespielt – die App lädt neu …' };
     return { art: 'backup', text: `Importiert: ${r.n} Einträge, ${r.nf} Dateien${r.skipped ? ` · ${r.skipped} Wörter hattest du schon` : ''}` };
   };
 

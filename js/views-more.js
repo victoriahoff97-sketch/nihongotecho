@@ -394,7 +394,7 @@
       const p = await App.stateParts();
       data.srs = p.srs; data.settings = p.settings; data.ink = await App.db.all('ink');
       data.packs = p.packs;
-      data.deletedPackItems = p.deletedPackItems;
+      data.deletedPackItems = p.deletedPackItems; data.deletedSeeds = p.deletedSeeds;
       if (p.exams) data.exams = p.exams;
     }
     if (withFiles) {
@@ -421,21 +421,9 @@
     if (!data || data.app !== 'nihongo-techo') throw new Error('Das ist keine Nihongo-Techō-Datei.');
     // Form prüfen, bevor etwas geschrieben wird (Vollbackup, Light-Backup und Teilen-Paket haben dieselbe Grundform)
     if (!App.paketLogic.backupShape(data)) throw Object.assign(new Error('Die Backup-Datei ist beschädigt.'), { code: 'IMPORT_FORM' });
+    // Backup (kein Teilen-Paket): ersetzt alles auf diesem Gerät – vorher fragen, außer hier ist noch nichts Eigenes
+    if (!data.share) return replaceFromBackup(data);
     let n = 0, nf = 0;
-    if (!data.share) {
-      // Paket-Status nur übernehmen, wenn das Backup Einträge dieses Pakets enthält und es hier noch nicht installiert ist
-      const inBackup = (id) => (data.items || []).some((it) => it._pack === id || (Array.isArray(it.packs) && it.packs.includes(id)));
-      const local = await App.packs.state();
-      for (const [id, m] of Object.entries(data.packs || {})) {
-        if (m && !local[id] && (App.packById(id) || {}).kind === 'level' && inBackup(id)) await App.packMeta.set(id, m);
-      }
-      if (Array.isArray(data.deletedPackItems) && data.deletedPackItems.length) {
-        const del = new Set(((await App.db.get('meta', 'deletedPackItems')) || {}).value || []);
-        data.deletedPackItems.forEach((x) => del.add(x));
-        await App.db.put('meta', { key: 'deletedPackItems', value: Array.from(del) });
-      }
-      if (data.exams && App.exams) await App.exams.replace(data.exams);
-    }
     // Teilen-Paket: Wörter, die es hier schon gibt, nicht doppelt anlegen
     const skip = data.share ? App.paketLogic.shareSkip(Array.from(S.items.values()), data.items, App.autofillLogic.dupes) : new Set();
     // Teilen-Paket: Verben bekommen Partikel-Muster und Verbklasse wie selbst angelegte (eine Sicherung bleibt, wie sie ist)
@@ -456,16 +444,42 @@
       await App.db.put('files', x.meta); S.files.set(x.meta.id, x.meta); nf++;
     }
     for (const k of data.ink || []) { await App.db.put('ink', k); if (App.inkImages.hasInk(k)) S.inkCount.set(k.fileId, (S.inkCount.get(k.fileId) || 0) + 1); }
-    if (data.srs && !data.share) for (const s of data.srs) { const c = S.srs.get(s.id); if (!c || (s.last || 0) > (c.last || 0)) { S.srs.set(s.id, s); await App.db.put('srs', s); } }
     // Teilen-Paket bringt seine Quellen (Name + Farbe) mit; vorhandene bleiben unverändert
-    if (data.share && Array.isArray(data.sources)) {
+    if (Array.isArray(data.sources)) {
       const keep = S.settings.sources;
       const neu = data.sources.filter((s) => s && typeof s.name === 'string' && s.name && !keep.some((k) => k.name === s.name));
       if (neu.length) { neu.forEach((s) => keep.push({ name: s.name, color: /^#[0-9a-f]{6}$/i.test(s.color) ? s.color : '#7d7f89' })); await App.saveSettings({ sources: keep }); }
     }
-    if (data.settings && !data.share) { const keep = S.settings.sources; await App.saveSettings(Object.assign({}, data.settings)); data.settings.sources.forEach((s) => { if (!keep.some((k) => k.name === s.name)) keep.push(s); }); await App.saveSettings({ sources: keep }); }
     App.emit('items');
     return { n, nf, skipped: skip.size };
+  };
+  // Backup einspielen = ersetzen, genau wie „Aus Ordner wiederherstellen“ (Logik: App.paketLogic.replaceOps).
+  // → { cancelled: true } oder { replaced: true, n, nf }; danach lädt die App neu.
+  const replaceFromBackup = async (data) => {
+    const nf = Array.isArray(data.files) ? data.files.length : 0;
+    if (App.backup && App.backup.isEmptyLocal && !App.backup.isEmptyLocal()) {
+      const d = data.exported ? new Date(data.exported) : null;
+      const vom = d && !isNaN(d) ? `Das Backup vom ${d.toLocaleDateString('de-DE')}, ${d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })} Uhr` : 'Das Backup';
+      const what = Array.isArray(data.files)
+        ? 'Einträge, Lernstand mit Lernschlange, Einstellungen, Dateien und Stiftnotizen.'
+        : 'Einträge, Lernstand mit Lernschlange und Einstellungen. Dateien und Stiftnotizen hier bleiben, denn das Backup ist „Ohne Dateien“.';
+      const ok = await App.confirm(`${vom} ersetzt alles auf diesem Gerät: ${what} Was du hier seitdem geändert hast, ist danach weg. Es wird nichts zusammengeführt.`,
+        { ok: 'Ersetzen', title: 'Backup einspielen?' });
+      if (!ok) return { cancelled: true };
+    }
+    const blobs = [];
+    for (const x of data.files || []) if (x.data) blobs.push({ id: x.meta.id, blob: await b64ToBlob(x.data) });
+    const local = {
+      packs: ((await App.db.get('meta', 'packs')) || {}).value || {},
+      files: Array.from(S.files.values()),
+      inkRows: (await App.db.all('ink')).map((r) => ({ key: r.key, fileId: r.fileId })),
+      blobIds: Array.from(S.files.keys()),
+      isLevel: (id) => (App.packById(id) || {}).kind === 'level',
+    };
+    await App.db.replace(App.paketLogic.replaceOps(data, local, blobs));
+    try { sessionStorage.setItem('nt-import-done', '1'); } catch (e) { /* egal */ }
+    location.reload();
+    return { replaced: true, n: data.items.length, nf };
   };
 
   // Seite „Pakete“, Abschnitt WaniKani: Verbindung und Kanji-Level einzeln freischalten.
@@ -630,7 +644,8 @@
         <h4 class="sub-h">Von Hand</h4><p class="muted small" data-backup-manual ${App.backup.manualHint() ? '' : 'hidden'}>Alles wird lokal in diesem Browser gespeichert. Mach regelmäßig ein Backup – damit kannst du auch auf ein anderes Gerät umziehen.</p>
         <div class="row"><button class="btn btn-sm" data-exp title="Komplett-Backup mit Dateien und Stiftnotizen">${icon('download')} Komplett</button>
         <button class="btn btn-sm" data-exp-light title="Backup ohne Dateien (klein)">${icon('download')} Ohne Dateien</button>
-        <label class="btn btn-sm" title="Backup-Datei wieder einspielen">${icon('upload')} Einspielen<input type="file" accept=".json,.zip,application/json,application/zip" hidden data-imp></label></div></div>
+        <label class="btn btn-sm" title="Backup-Datei einspielen – ersetzt alles auf diesem Gerät">${icon('upload')} Einspielen<input type="file" accept=".json,.zip,application/json,application/zip" hidden data-imp></label></div>
+        <p class="muted small" style="margin:8px 0 0">„Einspielen“ ersetzt alles auf diesem Gerät durch das Backup – Einträge, Lernstand und Lernschlange. Es wird nichts zusammengeführt.</p></div>
       <div class="card"><h3>Quellen</h3><p class="muted small">Damit du deine Inhalte nach Buch, App oder Kurs filtern kannst. Antippen zum Ändern.</p>
         <div class="chips" data-srcs>${st.sources.map((s, i) => `<button type="button" class="chip ${i === srcEdit ? 'on' : ''}" data-sedit="${i}" style="--c:${esc(s.color)}"><span class="sw"></span>${esc(s.name)}</button>`).join('')}<button type="button" class="chip" data-sadd title="Quelle hinzufügen">${icon('plus')} Quelle</button></div>
         ${es ? `<div class="row src-edit"><input type="color" value="${esc(es.color)}" data-sc="${srcEdit}" aria-label="Farbe"><input class="input grow" value="${esc(es.name)}" data-sn="${srcEdit}" aria-label="Name der Quelle"><button class="icon-btn sm" data-sd="${srcEdit}" title="Quelle entfernen">${icon('trash')}</button><button class="btn btn-sm" data-sdone>Fertig</button></div>` : ''}</div>

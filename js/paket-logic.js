@@ -79,5 +79,39 @@
     return skip;
   };
 
-  App.paketLogic = { kind, zipEntries, pick, backupShape, shareSkip };
+  // Backup einspielen = ersetzen (wie „Aus Ordner wiederherstellen“), nicht zusammenführen: sonst bleiben Karten, die auf dem
+  // anderen Gerät nur verschoben (Pausieren/Urlaub ändert due, nicht last) oder aus der Lernschlange genommen wurden, hier alt.
+  // Liefert die Schritte für App.db.replace (eine Transaktion). Unberührte Seed-Einträge fehlen im Backup – die legt der
+  // Start danach wieder an. Buchseiten aus dem Buchaufgaben-Paket (packFile) verlassen die App nie und bleiben hier.
+  // local = { packs, files, inkRows: [{ key, fileId }], blobIds, isLevel(id) } · blobs = [{ id, blob }] aus data.files
+  const replaceOps = (data, local, blobs) => {
+    const packs = {};
+    Object.entries(local.packs || {}).forEach(([id, m]) => { if (!local.isLevel(id)) packs[id] = m; });
+    const meta = [
+      { key: 'packs', value: Object.assign(packs, data.packs || {}) },
+      { key: 'deletedPackItems', value: Array.isArray(data.deletedPackItems) ? data.deletedPackItems : [] },
+    ];
+    // ältere Backups ohne deletedSeeds: die Liste hier bleibt
+    if (Array.isArray(data.deletedSeeds)) meta.push({ key: 'deletedSeeds', value: data.deletedSeeds });
+    if (isObj(data.settings)) meta.push({ key: 'settings', value: data.settings });
+    if (data.exams) meta.push({ key: 'exams', value: data.exams });
+    const ops = [
+      { store: 'items', clear: true, put: data.items },
+      { store: 'srs', clear: true, put: Array.isArray(data.srs) ? data.srs : [] },
+      { store: 'meta', put: meta },
+    ];
+    // Backup „Ohne Dateien“: Dateien und Stiftnotizen hier bleiben, wie sie sind
+    if (Array.isArray(data.files)) {
+      const keep = (local.files || []).filter((f) => f.packFile);
+      const keepIds = new Set(keep.map((f) => f.id));
+      const files = keep.concat(data.files.map((x) => x.meta).filter((m) => !keepIds.has(m.id)));
+      ops.push({ store: 'files', clear: true, put: files });
+      ops.push({ store: 'blobs', del: (local.blobIds || []).filter((id) => !keepIds.has(id)), put: (blobs || []).filter((b) => !keepIds.has(b.id)) });
+      ops.push({ store: 'ink', del: (local.inkRows || []).filter((r) => !keepIds.has(r.fileId)).map((r) => r.key), put: (data.ink || []).filter((r) => r && r.key && !keepIds.has(r.fileId)) });
+      ops.push({ store: 'thumbs', clear: true }); // Vorschaubilder gehören zu den alten Dateien – werden neu erzeugt
+    }
+    return ops;
+  };
+
+  App.paketLogic = { kind, zipEntries, pick, backupShape, shareSkip, replaceOps };
 })(window.App);

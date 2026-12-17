@@ -129,22 +129,22 @@
     sicherungOrdner: [
       { target: BK + ' [data-backup-auto]', title: '1. Automatisch', text: 'Tippe „Ordner wählen“ und nimm einen Ordner in Google Drive. Ab dann sichert die App von selbst.' },
       { target: BK + ' [data-backup-auto]', title: 'Nach einem Neustart', text: 'Fragt der Browser nach dem Ordner, tippe „Erlauben“. Das ist alles.' },
-      { target: BK + ' label:has([data-imp])', title: 'Zurückholen', text: 'Hier spielst du eine Backup-Datei wieder ein.' },
+      { target: BK + ' label:has([data-imp])', title: 'Zurückholen', text: 'Hier spielst du eine Backup-Datei ein. Sie ersetzt alles auf diesem Gerät, auch den Lernstand.' },
     ],
     sicherungIpad: [
       { target: '#backup-top', title: 'Sichern', text: 'Auf dem iPad sicherst du von Hand: Tippe oben auf dieses Symbol. Ein Punkt daran heißt: noch nicht gesichert.' },
       { title: 'In Dateien sichern', text: 'Im Fenster, das aufgeht, wähle „In Dateien sichern“ und einen Ordner, z. B. iCloud Drive. Fertig.' },
-      { target: BK + ' label:has([data-imp])', title: 'Zurückholen', text: 'Hier spielst du die Datei wieder ein.' },
+      { target: BK + ' label:has([data-imp])', title: 'Zurückholen', text: 'Hier spielst du die Datei ein. Sie ersetzt alles auf diesem Gerät, auch den Lernstand.' },
     ],
     sicherungAndroid: [
       { target: '#backup-top', title: 'Sichern', text: 'Auf Android sicherst du von Hand: Tippe oben auf dieses Symbol. Ein Punkt daran heißt: noch nicht gesichert.' },
       { title: 'In Google Drive', text: 'Im Fenster, das aufgeht, wähle „Drive“ und tippe „Speichern“. Kommt kein Fenster: Die Datei liegt in „Downloads“ – lade sie in der Drive-App hoch.' },
-      { target: BK + ' label:has([data-imp])', title: 'Zurückholen', text: 'Hier spielst du die Datei wieder ein – auch direkt aus Google Drive.' },
+      { target: BK + ' label:has([data-imp])', title: 'Zurückholen', text: 'Hier spielst du die Datei ein – auch direkt aus Google Drive. Sie ersetzt alles auf diesem Gerät, auch den Lernstand.' },
     ],
     sicherungHand: [
       { target: '#backup-top', title: 'Sichern', text: 'In diesem Browser sicherst du von Hand: Klicke oben auf dieses Symbol. Ein Punkt daran heißt: noch nicht gesichert.' },
       { title: 'Ablegen', text: 'Die Datei landet in „Downloads“. Schieb sie z. B. in Google Drive.' },
-      { target: BK + ' label:has([data-imp])', title: 'Zurückholen', text: 'Hier spielst du die Datei wieder ein.' },
+      { target: BK + ' label:has([data-imp])', title: 'Zurückholen', text: 'Hier spielst du die Datei ein. Sie ersetzt alles auf diesem Gerät, auch den Lernstand.' },
     ],
     // Gruppenfenster hinter der Gedankenwolke: „⋯ › Hilfe“
     gruppe: [

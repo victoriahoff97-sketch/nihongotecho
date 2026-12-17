@@ -274,7 +274,7 @@ if (window.AbortController && window.AbortSignal && !AbortSignal.timeout) {
     clear: (store) => tx(store, 'readwrite', (s) => s.clear()).then(wrote(store, null)),
     delMany: (store, keys) => tx(store, 'readwrite', (s) => { keys.forEach((k) => s.delete(k)); }).then(wrote(store, keys)),
     // Mehrere Stores in EINER Transaktion leeren und/oder füllen – entweder alles oder nichts (Wiederherstellen aus der Sicherung).
-    // ops = [{ store, clear?, put?: [] }]
+    // ops = [{ store, clear?, del?: [Schlüssel], put?: [] }]
     replace: async (ops) => {
       const db = await openDB();
       await new Promise((res, rej) => {
@@ -283,7 +283,7 @@ if (window.AbortController && window.AbortSignal && !AbortSignal.timeout) {
         t.onerror = () => rej(t.error);
         t.onabort = () => rej(t.error || new Error('Transaktion abgebrochen'));
         try {
-          ops.forEach((o) => { const s = t.objectStore(o.store); if (o.clear) s.clear(); (o.put || []).forEach((v) => s.put(v)); });
+          ops.forEach((o) => { const s = t.objectStore(o.store); if (o.clear) s.clear(); (o.del || []).forEach((k) => s.delete(k)); (o.put || []).forEach((v) => s.put(v)); });
         } catch (e) { try { t.abort(); } catch (e2) { /* schon abgebrochen */ } rej(e); }
       });
       ops.forEach((o) => wrote(o.store, null)());

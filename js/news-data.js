@@ -7,6 +7,12 @@
 (function (App) {
   App.NEWS = [
     {
+      id: '2026-12-17-backup', date: '17. Dezember',
+      items: [
+        { t: 'Einspielen ersetzt alles', d: 'Einstellungen › Sicherung › Einspielen macht dieses Gerät jetzt genau gleich wie das Backup, auch die Lernschlange. Vorher fragt die App nach. Bisher wurde nur ergänzt.' },
+      ],
+    },
+    {
       id: '2026-12-10-diktieren', date: '10. Dezember',
       items: [
         { t: 'Grammatik: Antwort diktieren', d: 'Bei den Grammatik-Aufgaben in „Jetzt wiederholen“ (Umformen, Sag es auf Japanisch) kannst du die Antwort jetzt mit „Diktieren“ neben dem Antwortfeld einsprechen.' },
