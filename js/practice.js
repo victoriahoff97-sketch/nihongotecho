@@ -815,7 +815,8 @@
         if (on && flipped && faces && faces.speak) JP.speak(faces.speak);
         return;
       }
-      if (e.target.closest('[data-flip]')) flip();
+      const face = e.target.closest('[data-flip]'), sel = face && getSelection();
+      if (face && !(sel && !sel.isCollapsed && face.contains(sel.anchorNode))) flip(); // Text auf der Karte markiert (js/selcard.js): nicht umdrehen
       const am = e.target.closest('[data-amode]');
       if (am) { App.lsSet('answerMode', am.dataset.amode); if (!flipped) answerBox(); else stage.querySelectorAll('[data-amode]').forEach((b) => b.classList.toggle('on', b === am)); return; }
       if (e.target.closest('[data-acheck]')) { if (!checkAnswer()) flip(); return; }
@@ -834,6 +835,7 @@
     });
     const onKey = (e) => {
       if (e.target.matches('input, textarea')) return;
+      if (document.querySelector('.modal-back, .viewer')) return; // Fenster über der Karte (z. B. Vokabel-Formular): Tasten gehören dem Fenster
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); undo(); return; }
       if (ent && ent.kind === 'gram') { if (gcard && gcard.key(e)) e.preventDefault(); return; }
       // Auswahl: 1–4 wählt eine Antwort, danach gehen Enter und Leertaste weiter

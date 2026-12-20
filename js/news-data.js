@@ -7,6 +7,12 @@
 (function (App) {
   App.NEWS = [
     {
+      id: '2026-12-20-karten-markieren', date: '20. Dezember',
+      items: [
+        { t: 'Wörter aus Karteikarten speichern', d: 'Unbekanntes Wort im Beispielsatz? Markiere es auf der Karte und tippe auf „Vokabel speichern“. Danach machst du an derselben Karte weiter.' },
+      ],
+    },
+    {
       id: '2026-12-20-genki2', date: '20. Dezember',
       items: [
         { t: 'Genki II ist da', d: 'Lektion 13 bis 23 mit Vokabeln, Kanji, Grammatik und Ausdrücken, aufgebaut wie Genki I. In den Listen kannst du nach Genki I, Genki II und Lektion filtern.' },

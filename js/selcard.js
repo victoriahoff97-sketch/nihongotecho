@@ -6,8 +6,8 @@
   const SKIP = new Set(['RT', 'RP', 'SCRIPT', 'STYLE', 'NOSCRIPT', 'TEMPLATE']);
   const BLOCK = new Set(['P', 'DIV', 'LI', 'DT', 'DD', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'SECTION', 'ARTICLE', 'BLOCKQUOTE', 'TD', 'TH', 'FIGCAPTION', 'MAIN', 'BODY']);
   // Hier kein Kärtchen: Eingabefelder und Editoren (eigene Leisten), offene Fenster (die Übergabe wartet, bis sie zu sind),
-  // Kartenrunden (ein Seitenwechsel würde die Runde beenden), Nachschlagen-Fenster, Tour
-  const NO_CARD = 'input, textarea, select, [contenteditable], .modal-back, .viewer, .flash-stage, .lookup-pop, .sel-card, .tour-bubble, .tour-block';
+  // Nachschlagen-Fenster, Tour. Kartenrunden dürfen: „Vokabel speichern“ bleibt auf der Seite, „Sätze erkennen“ parkt die Runde.
+  const NO_CARD = 'input, textarea, select, [contenteditable], .modal-back, .viewer, .lookup-pop, .sel-card, .tour-bubble, .tour-block';
   // Ausnahme Gruppen-Forum (ein Fenster): dort darf markiert werden, solange kein anderes Fenster darüber liegt
   const NO_CARD_FORUM = NO_CARD.replace('.modal-back, ', '');
   const forumOf = (el) => {
@@ -136,8 +136,13 @@
     if (!g) return hide();
     hide();
     getSelection().removeAllRanges();
-    // aus dem Forum: das Formular kommt über das Forum; wer eine Seite öffnet, schließt das Forum (wie die Verweise dort)
-    const leave = () => { const x = g.forum && g.forum.querySelector('.modal-head [data-x]'); if (x && x.isConnected) x.click(); };
+    // Vor dem Öffnen einer Seite (auch „Öffnen“ im Hinweis „ist schon in deinen Vokabeln“): das Forum schließt sich wie bei den Verweisen dort;
+    // eine laufende Kartenrunde wird geparkt, „Weiter wiederholen“ führt zur selben Karte zurück (App.parkHere gibt es nur während der Runde)
+    const leave = () => {
+      const x = g.forum && g.forum.querySelector('.modal-head [data-x]');
+      if (x && x.isConnected) x.click();
+      if (App.parkHere) App.parkHere();
+    };
     if (b.dataset.sc === 'vokabel') App.inbox.vocabHere({ text: g.text, satz: g.satz, leave });
     // Sätze: über den Eingang, neuer Verlaufseintrag – „Zurück“ führt auf die Seite mit dem Satz
     else { leave(); App.go('#/eingang?' + new URLSearchParams({ ziel: 'saetze', text: g.text })); }

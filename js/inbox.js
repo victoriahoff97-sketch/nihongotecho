@@ -173,11 +173,13 @@
         const own = baseForms(word).map((f) => L.findExisting(items, f)).find(Boolean);
         if (own) return App.toast(`„${App.itemPlain(own)}“ ist schon in deinen Vokabeln`, { label: 'Öffnen', fn: () => { if (leave) leave(); App.go(App.link(own)); } });
         const d = L.vocabDefaults({ text: text.replace(/\s+/g, ''), satz: satz && JP.plain(satz) !== word ? satz : '', quelle: '', ref: '' });
+        // Während einer Kartenrunde (App.parkHere): nach dem Speichern auf der Karte bleiben statt zur neuen Vokabel zu springen
+        const onSaved = App.parkHere ? () => {} : undefined;
         const hit = await dictHit(word).catch(() => null);
-        if (hit) App.adoptDictEntry({ entry: hit.entry, surface: hit.base, base: hit.base === word ? d.kana : '' }, { extra: { examples: d.examples } });
+        if (hit) App.adoptDictEntry({ entry: hit.entry, surface: hit.base, base: hit.base === word ? d.kana : '' }, { extra: { examples: d.examples }, onSaved });
         else {
           // nicht gefunden: gleich „Automatisch ausfüllen“ anstoßen – zeigt, warum, und bietet das große Wörterbuch an
-          const md = App.editItem({ type: 'vocab', defaults: d, single: true });
+          const md = App.editItem({ type: 'vocab', defaults: d, single: true, onSaved });
           const af = md && md.el && md.el.querySelector('[data-autofill]');
           if (af && App.dict.installed()) af.click();
         }

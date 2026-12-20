@@ -506,7 +506,7 @@
     const later = App.debounce(refresh, 250);
     // capture: auch das „change“ vom automatischen Ausfüllen (bubbelt nicht) löst die Prüfung aus
     root.addEventListener('input', later); root.addEventListener('change', later, true);
-    box.addEventListener('click', (e) => { if (e.target.closest('[data-dupe-open]') && md) md.close(); });
+    box.addEventListener('click', (e) => { if (!e.target.closest('[data-dupe-open]') || !md) return; if (App.parkHere) App.parkHere(); md.close(); }); // aus einer Kartenrunde: Runde parken
     refresh();
   };
   // beim Speichern mit den fertigen Feldern noch einmal fragen (true = speichern)
