@@ -621,7 +621,7 @@
       return (c) => map.get(c) || [];
     };
     const sayUi = () => { const box = stage.querySelector('[data-answer]'); return { btn: box.querySelector('[data-asay]'), heard: box.querySelector('.say-heard'), verdict: box.querySelector('[data-averdict]') }; };
-    const sayIdle = (u) => { if (!u.btn) return; u.btn.classList.remove('active'); u.btn.querySelector('.mic-label').textContent = 'Antippen und sprechen'; };
+    const sayIdle = (u) => { if (!u.btn) return; u.heard.classList.remove('say-hint'); u.btn.classList.remove('active'); u.btn.querySelector('.mic-label').textContent = 'Antippen und sprechen'; };
     // Antippen startet das Zuhören, noch einmal antippen = fertig gesprochen
     const sayListen = () => {
       const a = ans;
@@ -629,8 +629,10 @@
       if (a.rec) { a.rec.stop(); return; }
       const u = sayUi();
       u.btn.classList.add('active'); u.btn.querySelector('.mic-label').textContent = 'Fertig gesprochen';
-      u.heard.textContent = 'Ich höre zu …'; u.verdict.innerHTML = '';
+      const kb = App.dictate.viaKeyboard();
+      u.heard.textContent = kb ? App.dictate.KB_HINT : 'Ich höre zu …'; u.heard.classList.toggle('say-hint', kb); u.verdict.innerHTML = '';
       a.rec = App.dictate.listen({
+        host: u.heard,
         onInterim: (t) => { if (ans === a) u.heard.textContent = t; },
         onFail: (msg) => { a.rec = null; if (ans !== a) return; sayIdle(u); u.heard.textContent = msg; },
         onDone: (list) => {

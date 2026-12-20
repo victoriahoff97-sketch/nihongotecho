@@ -1155,6 +1155,9 @@ body.ink-fit #view { padding-bottom: 16px; }
 .say-line { display: flex; gap: 12px; align-items: center; justify-content: center; min-height: 40px; }
 .say-heard { font-size: 20px; }
 .say-heard b { font-family: var(--font-kanji); color: var(--ink); }
+/* iPad vom Home-Bildschirm: gesprochen wird über die Tastatur – Hinweis klein, Feld darunter */
+.say-hint { font-size: 14px; line-height: 1.4; max-width: 520px; text-align: center; }
+.say-kb { width: min(420px, 100%); font-size: 20px; text-align: center; }
 .ans-box.done .say-line { flex: 1 1 220px; justify-content: flex-start; }
 /* großes Mikro: erst überlegen, dann antippen */
 .say-line:has(.say-btn:not([hidden])) { flex-direction: column; gap: 6px; }
@@ -2998,7 +3001,7 @@ a.etym-part:hover { outline: 2px solid var(--sec, var(--momo)); }
 .ra-tools { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
 .ra-tools .btn.active { background: var(--sora-soft, #dff3f1); }
 .ra-say { display: flex; gap: 12px; align-items: center; justify-content: center; flex-wrap: wrap; }
-.ra-heard { font-size: 18px; }
+.ra-heard:not(.say-hint) { font-size: 18px; }
 .ra-heard b { font-family: var(--font-kanji); color: var(--ink); }
 .ra-verdict { display: flex; flex-direction: column; align-items: center; gap: 4px; }
 .ra-tip { text-align: center; margin: 0; }

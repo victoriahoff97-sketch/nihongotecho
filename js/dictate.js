@@ -63,12 +63,49 @@
     };
   };
 
+  // iPad/iPhone, App vom Home-Bildschirm: Apple gibt der Spracherkennung dort keine Ergebnisse (WebKit-Fehler 225298),
+  // das Mikrofon der Tastatur geht aber. Deshalb ein Feld hinter host öffnen (im Antippen, sonst kommt keine Tastatur);
+  // nach einer Sprechpause, mit Enter oder stop() ist das Gesprochene fertig. Kein Zeitlimit davor: erst muss man das Mikrofon antippen.
+  let kbField = null;
+  const listenKeyboard = ({ lang, host, onDone }) => {
+    const inp = document.createElement('input');
+    inp.className = 'input say-kb';
+    inp.lang = lang.slice(0, 2);
+    inp.autocomplete = 'off';
+    inp.spellcheck = false;
+    inp.placeholder = 'Mikrofon auf der Tastatur antippen';
+    let done = false, timer = 0;
+    const finish = (cut) => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      if (kbField === inp) kbField = null;
+      const t = joined('', inp.value, lang);
+      inp.remove();
+      if (!cut && onDone) onDone(t ? [t] : []);
+    };
+    inp.addEventListener('input', (e) => {
+      clearTimeout(timer);
+      if (!e.isComposing && inp.value.trim()) timer = setTimeout(() => finish(!inp.isConnected), PAUSE);
+    });
+    inp.addEventListener('compositionend', () => { clearTimeout(timer); if (inp.value.trim()) timer = setTimeout(() => finish(!inp.isConnected), PAUSE); });
+    inp.addEventListener('keydown', (e) => {
+      e.stopPropagation(); // Leertaste und Ziffern gehören dem Feld, nicht der Karte
+      if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); finish(false); }
+    });
+    host.after(inp);
+    inp.focus();
+    kbField = inp;
+    return { stop: (now) => finish(!!now) };
+  };
+
   // Einmal zuhören, ohne Eingabefeld (Antwort sprechen auf den Karten): onInterim(Text) zeigt den Zwischenstand,
   // onDone(Vorschläge) bekommt alle Lesarten der Erkennung (beste zuerst; leer = nichts gehört), onFail(Text) bei Fehlern.
   // Rückgabe { stop(now) }: now = abbrechen, ohne dass onDone noch kommt; null, wenn es hier nicht geht.
-  const listen = ({ lang = 'ja-JP', alts = 5, onInterim, onDone, onFail }) => {
+  // host: Element, hinter dem auf dem iPad vom Home-Bildschirm das Feld für die Tastatur erscheint.
+  const listen = ({ lang = 'ja-JP', alts = 5, host, onInterim, onDone, onFail }) => {
+    if (homeScreenIos() && host) return listenKeyboard({ lang, host, onDone });
     if (!SR()) { if (onFail) onFail('Spracherkennung gibt es in diesem Browser nicht (Chrome oder Edge nehmen).'); return null; }
-    if (homeScreenIos()) { if (onFail) onFail('In der App vom Home-Bildschirm kann das iPad hier nicht zuhören – bitte im Safari öffnen.'); return null; }
     const rec = new (SR())();
     let done = false, cut = false, timer = 0, best = [];
     const ja = /^ja/.test(lang);
@@ -119,8 +156,11 @@
     joined,
     listen,
     // Hört gerade ein Mikrofon auf Japanisch zu? (Wochen-Waage: nur das zählt als Sprechen, deutsches Diktieren nicht)
-    japaneseOn: () => jaListening > 0 || !!(active && /^ja/.test(active.lang || '')),
-    supported: () => !!SR(),
+    japaneseOn: () => jaListening > 0 || !!(kbField && kbField.isConnected) || !!(active && /^ja/.test(active.lang || '')),
+    supported: () => !!SR() || homeScreenIos(),
+    // Läuft das Sprechen hier über das Mikrofon der Tastatur? Dann brauchen die Seiten einen anderen Hinweis
+    viaKeyboard: homeScreenIos,
+    KB_HINT: 'Tippe unten auf der japanischen Tastatur auf das Mikrofon und sprich. Kein Mikrofon da? iPad-Einstellungen › Allgemein › Tastatur: „Diktierfunktion“ einschalten und die Tastatur „Japanisch“ hinzufügen.',
     // Läuft gerade ein Diktat in dieses Feld, beenden (z. B. beim Verlassen der Seite).
     // now: was gerade im Feld steht, gilt – Nachzügler der Erkennung schreiben nicht mehr hinein (Prüfen, Absenden)
     stopFor: (input, { now = false } = {}) => { if (active && active.input === input) active.stop(now); },

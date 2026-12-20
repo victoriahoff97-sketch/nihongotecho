@@ -7,6 +7,12 @@
 (function (App) {
   App.NEWS = [
     {
+      id: '2026-12-20-ipad-sprechen', date: '20. Dezember',
+      items: [
+        { t: 'iPad: Antwort sprechen in der App', d: 'Das geht jetzt auch in der App vom Home-Bildschirm: Mikrofon antippen, dann das Mikrofon der japanischen Tastatur. Nach einer Sprechpause prüft die App von selbst.' },
+      ],
+    },
+    {
       id: '2026-12-17-backup', date: '17. Dezember',
       items: [
         { t: 'Einspielen ersetzt alles', d: 'Einstellungen › Sicherung › Einspielen macht dieses Gerät jetzt genau gleich wie das Backup, auch die Lernschlange. Vorher fragt die App nach. Bisher wurde nur ergänzt.' },

@@ -168,12 +168,15 @@
       if (rec) { rec.stop(); return; }
       stopAll();
       const btn = box.querySelector('[data-ra-rec]'), heard = box.querySelector('.ra-heard');
-      const idle = () => { btn.classList.remove('active'); btn.querySelector('.mic-label').textContent = 'Vorlesen prüfen'; };
+      const idle = () => { heard.classList.remove('say-hint'); btn.classList.remove('active'); btn.querySelector('.mic-label').textContent = 'Vorlesen prüfen'; };
       btn.classList.add('active'); btn.querySelector('.mic-label').textContent = 'Fertig';
-      heard.textContent = 'Ich höre zu – lies den Satz laut vor …';
+      const kb = App.dictate.viaKeyboard();
+      heard.textContent = kb ? App.dictate.KB_HINT : 'Ich höre zu – lies den Satz laut vor …';
+      heard.classList.toggle('say-hint', kb);
       box.querySelector('.ra-verdict').innerHTML = '';
       const at = i;
       rec = App.dictate.listen({
+        host: heard,
         onInterim: (t) => { heard.textContent = t; },
         onFail: (msg) => { rec = null; idle(); heard.textContent = msg; },
         onDone: (alts) => {
