@@ -12,7 +12,7 @@
 
   const tasks = () => App.grammarTasks || [];
   const has = (id) => M.hasTasks(tasks(), id);
-  const genki = (l) => App.itemsOf('grammar').filter((it) => it.source === 'Genki I' && String(it.lesson) === String(l));
+  const genki = (l) => App.itemsOf('grammar').filter((it) => App.isGenkiSrc(it.source) && String(it.lesson) === String(l));
   const learning = () => App.itemsOf('grammar').filter((it) => has(it.id) && GS.status(S.srs.get(it.id)) === 'learn').map((it) => it.id);
 
   // Alte Adresse (Übersetzen) leitet um – auch für Lesezeichen
@@ -26,21 +26,21 @@
     const what = !sel ? '' : sel.from === 'gs' ? `Aus dem Kompass: ${esc(q.gsl || 'Auswahl')}`
       : sel.from === 'g' ? (one ? `<a href="${App.link(one)}">${esc(M.shortTitle(one))}</a>` : 'Grammatikpunkt')
       : sel.from === 's' ? `Zur Stunde „${esc((session && (session.title || session.number)) || '')}“`
-      : sel.from === 'l' ? `Genki Lektion ${esc(q.l)}` : 'Alles aus der Lernschlange';
+      : sel.from === 'l' ? `${App.genkiBook(q.l)} · Lektion ${esc(q.l)}` : 'Alles aus der Lernschlange';
     const head = `<div class="crumbs">${App.backCrumb()} › Grammatik üben</div>
       <div class="page-head"><div class="titles"><h1>Grammatik üben <span class="jp-title">文法練習</span></h1>
         <p>${what ? what + ' · ' : ''}Auswählen, umformen, selbst bilden – frei geübt, an deinem Lernstand ändert sich nichts.</p></div>
         ${sel ? `<a class="btn btn-sm" href="#/ueben/grammatik">${icon('list')} Andere Auswahl</a>` : ''}</div>`;
     const page = (body) => { view.innerHTML = `<div class="${sec.cls}">${head}${body}</div>`; };
 
-    // Ohne Auswahl: Lektionen L1–L12 und die Lernschlange in einer Reihe
+    // Ohne Auswahl: die Lernschlange, dann die Lektionen L1–L12 (Genki I) und L13–L23 (Genki II)
     if (!sel) {
       const nL = (l) => genki(l).filter((it) => has(it.id)).length;
       const nQ = learning().length;
       const chip = (href, label, n, title) => `<a class="chip${n ? ' on' : ''}" href="${href}" title="${esc(title)}" ${n ? '' : 'style="opacity:.55"'}>${label}${n ? ` <span class="badge">${n}</span>` : ''}</a>`;
       return page(`<div class="card"><div class="small muted" style="margin-bottom:8px">Was möchtest du üben?</div>
         <div class="row" style="gap:6px;flex-wrap:wrap">${chip('#/ueben/grammatik?lernschlange=1', '<span lang="ja">文</span> Alles aus der Lernschlange', nQ, `${nQ} Grammatikpunkte mit Aufgaben in der Lernschlange`)}
-          ${Array.from({ length: 12 }, (_, i) => i + 1).map((l) => chip(`#/ueben/grammatik?l=${l}`, 'L' + l, nL(l), `Genki Lektion ${l}: ${nL(l)} Punkte mit Aufgaben`)).join('')}</div>
+          </div>${[['Genki I', 1, 12], ['Genki II', 13, 23]].map(([b, a, z]) => `<div class="row" style="gap:6px;flex-wrap:wrap;margin-top:8px"><span class="small muted" style="min-width:60px">${b}</span>${Array.from({ length: z - a + 1 }, (_, i) => a + i).map((l) => chip(`#/ueben/grammatik?l=${l}`, 'L' + l, nL(l), `${b} Lektion ${l}: ${nL(l)} Punkte mit Aufgaben`)).join('')}</div>`).join('')}
         <p class="small muted" style="margin:10px 0 0">Einen einzelnen Punkt übst du über „Üben“ beim Grammatikeintrag.</p></div>`);
     }
 

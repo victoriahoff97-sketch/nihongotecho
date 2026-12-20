@@ -20,10 +20,16 @@
   L.PER_PART = { mini: 5, big: 18 };
 
   // ---------- Stufen ----------
-  const GENKI = 'Genki I', GENKI_LESSONS = 12;
+  // Genki-Bücher: Lektionen laufen durch (Genki II beginnt mit Lektion 13)
+  L.BOOKS = [
+    { key: 'genki1', src: 'Genki I', from: 1, to: 12 },
+    { key: 'genki2', src: 'Genki II', from: 13, to: 23 },
+  ];
   L.STAGES = [];
-  for (let n = 1; n <= GENKI_LESSONS; n++) L.STAGES.push({ key: `genki1-L${n}`, kind: 'mini', label: `${GENKI} · Lektion ${n}`, src: GENKI, lesson: n });
-  L.STAGES.push({ key: 'genki1', kind: 'big', label: `${GENKI} gesamt`, src: GENKI });
+  L.BOOKS.forEach((b) => {
+    for (let n = b.from; n <= b.to; n++) L.STAGES.push({ key: `${b.key}-L${n}`, kind: 'mini', label: `${b.src} · Lektion ${n}`, src: b.src, book: b.key, from: b.from, to: b.to, lesson: n });
+    L.STAGES.push({ key: b.key, kind: 'big', label: `${b.src} gesamt`, src: b.src, book: b.key, from: b.from, to: b.to });
+  });
   ['N5', 'N4', 'N3'].forEach((lv) => L.STAGES.push({ key: lv.toLowerCase(), kind: 'big', label: `JLPT ${lv}`, level: lv }));
   L.stage = (key) => L.STAGES.find((s) => s.key === key);
 
@@ -33,7 +39,7 @@
     if (stage.level) return it.level === stage.level;
     if (it.source !== stage.src) return false;
     const l = +it.lesson;
-    return stage.lesson ? l === stage.lesson : l >= 1 && l <= GENKI_LESSONS;
+    return stage.lesson ? l === stage.lesson : l >= stage.from && l <= stage.to;
   };
 
   L.unlocked = (pct) => pct >= L.UNLOCK;
@@ -296,8 +302,8 @@
     if (!st) return [];
     return (bank || []).filter((q) => {
       if (st.level) return q.stage === key;
-      if (q.stage !== 'genki1') return false;
-      return st.lesson ? +q.lesson === st.lesson : q.lesson == null || (+q.lesson >= 1 && +q.lesson <= GENKI_LESSONS);
+      if (q.stage !== st.book) return false;
+      return st.lesson ? +q.lesson === st.lesson : q.lesson == null || (+q.lesson >= st.from && +q.lesson <= st.to);
     });
   };
 

@@ -235,13 +235,13 @@
   };
   // Genki-Lernstand der Startseite: „kann ich“ je Lektion und gesamt, jeweils Vokabeln + Kanji + Grammatik.
   // Eine Lektion ist abgeschlossen (done), wenn alles aus ihr „kann ich“ ist.
-  App.genkiProgress = (source = 'Genki I', lessonCount = 12) => {
+  App.genkiProgress = (source = 'Genki I', from = 1, to = 12) => {
     const TYPES = ['vocab', 'kanji', 'grammar'];
     const all = {};
     TYPES.forEach((t) => { all[t] = App.itemsOf(t).filter((i) => i.source === source && i.char !== '々'); });
     const sum = (o) => { o.known = 0; o.learn = 0; o.total = 0; TYPES.forEach((t) => { o.known += o[t].known; o.learn += o[t].learn; o.total += o[t].total; }); return o; };
-    const lessons = Array.from({ length: lessonCount }, (_, i) => {
-      const x = { l: i + 1 };
+    const lessons = Array.from({ length: to - from + 1 }, (_, i) => {
+      const x = { l: from + i };
       TYPES.forEach((t) => { const c = App.progressCounts(all[t].filter((it) => +it.lesson === x.l)); x[t] = { known: c.known, learn: c.queue, unchecked: c.open, total: c.total }; });
       sum(x);
       x.done = x.total > 0 && x.known >= x.total;

@@ -7,6 +7,14 @@
 (function (App) {
   App.NEWS = [
     {
+      id: '2026-12-20-genki2', date: '20. Dezember',
+      items: [
+        { t: 'Genki II ist da', d: 'Lektion 13 bis 23 mit Vokabeln, Kanji, Grammatik und Ausdrücken, aufgebaut wie Genki I. In den Listen kannst du nach Genki I, Genki II und Lektion filtern.' },
+        { t: 'Üben und Prüfungen zu Genki II', d: 'Zu jeder neuen Lektion gibt es Grammatik-Aufgaben und eine Prüfung mit Hördialogen. Die Prüfung geht wie gewohnt auf, sobald du genug aus der Lektion kannst.' },
+        { t: 'Genki II ist geschützt', d: 'In der Web-Version gilt derselbe Freischaltcode wie für Genki I. Hast du ihn schon eingegeben, ist nichts weiter zu tun.' },
+      ],
+    },
+    {
       id: '2026-12-20-ipad-sprechen', date: '20. Dezember',
       items: [
         { t: 'iPad: Antwort sprechen in der App', d: 'Das geht jetzt auch in der App vom Home-Bildschirm: Mikrofon antippen, dann das Mikrofon der japanischen Tastatur. Nach einer Sprechpause prüft die App von selbst.' },

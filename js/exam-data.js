@@ -1,14 +1,14 @@
 /* Nihongo Techō – Prüfungen: handgeschriebene Grammatik- und Hörfragen
  * Selbst verfasst für Nihongo Techō, CC-BY-SA 4.0. Keine Aufgaben aus Lehrbüchern übernommen.
- * Genki I: Fragen je Lektion (Grammatik und Wörter bis zu dieser Lektion). JLPT: Fragen je Stufe.
+ * Genki I (und Genki II in js/exam-data-2.js, gleiche Helfer): Fragen je Lektion (Grammatik und Wörter bis zu dieser Lektion). JLPT: Fragen je Stufe.
  * Die richtige Antwort steht immer vorn (a = 0) – gemischt wird beim Zusammenstellen der Prüfung.
  * Jedes Kanji trägt seine Lesung (学生[がくせい]); geprüft von tools/check-exam-data.mjs.
  * Bei Lückensätzen darf nur EINE Antwort passen (z. B. nie に und へ zusammen anbieten).
  */
 window.EXAM_BANK = window.EXAM_BANK || [];
 (function (B) {
-  const ref = (stage, l, r) => (!r ? undefined : r.startsWith('g-') || r.startsWith('v-') ? r : stage === 'genki1' ? `g-g${l}-${r}` : `g-${stage}-${r}`);
-  const stageOf = (l) => (typeof l === 'number' ? ['genki1', l] : [l, undefined]);
+  const ref = (stage, l, r) => (!r ? undefined : r.startsWith('g-') || r.startsWith('v-') ? r : stage === 'genki1' || stage === 'genki2' ? `g-g${l}-${r}` : `g-${stage}-${r}`);
+  const stageOf = (l) => (typeof l === 'number' ? [l >= 13 ? 'genki2' : 'genki1', l] : [l, undefined]);
   // Grammatik: Lückensatz（　）oder Satzbau ★; de = deutscher Hinweis, wo sonst mehrere Antworten passen würden
   const G = (l, n, r, prompt, opts, de, note) => {
     const [stage, lesson] = stageOf(l);

@@ -40,7 +40,7 @@
     '/': [
       { target: '#view .home-actions', text: 'Deine Schnellaktionen, z. B. ein Wort speichern oder eine Mitschrift beginnen. Weiter unten sammelst du Gullideckel マンホール für deine Meilensteine.' },
       { target: '#view a.btn[href*="einstufen"]', text: 'Beim Einstufen sagst du Wort für Wort, ob du es schon kennst. Der Rest kommt in die Lernschlange.' },
-      { target: '[data-genki-card]', title: 'Genki I freischalten', text: 'Trage hier den Code ein, den du bekommen hast. Danach ist alles aus dem Buch da.' },
+      { target: '[data-genki-card]', title: 'Genki freischalten', text: 'Trage hier den Code ein, den du bekommen hast. Danach ist alles aus dem Buch da.' },
     ],
     '/gullideckel': [
       { target: '#view .mh-mapcard', title: 'Deine Japan-Karte', text: 'Jede Präfektur ist ein Gullideckel. Fahr darüber oder tipp sie an: Das Schild zeigt den Deckel und was noch fehlt.' },

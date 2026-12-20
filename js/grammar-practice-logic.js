@@ -29,7 +29,7 @@
     if (q.gs) return { ids: String(q.gs).split(',').filter(isG), from: 'gs' };
     if (q.g) return { ids: [q.g].filter(isG), from: 'g' };
     if (q.s) { const s = ctx.item(q.s); return { ids: ((s && s.grammarIds) || []).filter(isG), from: 's' }; }
-    if (q.l) return { ids: ctx.grammar.filter((it) => it.source === 'Genki I' && String(it.lesson) === String(q.l)).map((it) => it.id), from: 'l' };
+    if (q.l) return { ids: ctx.grammar.filter((it) => (it.source === 'Genki I' || it.source === 'Genki II') && String(it.lesson) === String(q.l)).map((it) => it.id), from: 'l' };
     return null;
   };
 

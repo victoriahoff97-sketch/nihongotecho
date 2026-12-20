@@ -6,7 +6,7 @@
   const X = App.exercises = {};
   // Das Verzeichnis liegt mit im Store 'exblobs' (nicht in meta): so bleibt es beim Wiederherstellen einer Sicherung bei seinen Bildern.
   const DIR_KEY = '__dir';
-  const TITLE = 'Genki I – Buchaufgaben';
+  const TITLE = 'Genki – Buchaufgaben';
 
   let dir = null;
   const urls = new Map();
@@ -77,7 +77,7 @@
     if (!ex) return null;
     const f = {
       id: App.uid('f'), name: L.attemptName(ex, X.attempts(exId).length + 1), mime: 'image/webp', size: 0,
-      source: 'Genki I', lesson: ex.lesson, section: 'exercise', tags: [], sessionId: '', itemId: '', role: 'exercise', note: '',
+      source: L.bookOf(ex.lesson), lesson: ex.lesson, section: 'exercise', tags: [], sessionId: '', itemId: '', role: 'exercise', note: '',
       created: Date.now(), pages: 0, paper: '', exerciseId: exId, exW: ex.w, exH: ex.h, extraPages: 1,
       extraPapers: [App.uLogic.knownPaper(App.store.settings.exercisePaper)], // zuletzt gewähltes Papier (umstellen: im Blatt, ink.js)
     };
@@ -88,8 +88,8 @@
   // Die Vokabel merkt sich die Aufgabe als Fundort; „Lektion“ bleibt leer (eigenes Wort, kein Buch-Eintrag).
   const attemptDefaults = (f) => {
     const ex = f && X.get(f.exerciseId);
-    const label = ex ? 'Genki I · ' + L.title(ex) : (f ? f.name : '');
-    const base = { source: 'Genki I', sourceRef: label };
+    const label = ex ? L.bookOf(ex.lesson) + ' · ' + L.title(ex) : (f ? f.name : '');
+    const base = { source: ex ? L.bookOf(ex.lesson) : (f && f.source) || 'Genki I', sourceRef: label };
     return (type) => (type === 'vocab' && f
       ? Object.assign({}, base, { contexts: [{ exerciseId: f.exerciseId, label, date: App.today(), text: '' }] })
       : base);
@@ -151,8 +151,8 @@
 
   // Block im Abschnitt „Üben“ eines Grammatik-Eintrags
   X.grammarBlock = (it) => {
-    if (it.source !== 'Genki I') return '';
-    if (!dir) return '<p class="small muted" style="margin-top:10px">Buchaufgaben zu diesem Punkt gibt es im Paket „Genki I – Buchaufgaben“ (<a href="#/pakete">Pakete</a>).</p>';
+    if (!App.isGenkiSrc(it.source)) return '';
+    if (!dir) return '<p class="small muted" style="margin-top:10px">Buchaufgaben zu diesem Punkt gibt es im Paket „Genki – Buchaufgaben“ (<a href="#/pakete">Pakete</a>).</p>';
     const list = L.forGrammar(X.all(), it.id);
     const inLesson = L.forLesson(X.all(), it.lesson).length;
     if (!list.length && !inLesson) return '';
@@ -169,7 +169,7 @@
     if (!ex && !atts.length) { view.innerHTML = '<div class="empty-state"><h3>Aufgabe nicht gefunden</h3><p class="muted">Ist das Buchaufgaben-Paket geladen? <a href="#/pakete">Zu den Paketen</a></p></div>'; return; }
     const lesson = ex ? ex.lesson : atts[0].lesson;
     const gram = ex ? (ex.grammar || []).map((g) => App.item(g)).filter(Boolean) : [];
-    view.innerHTML = `<div class="sec-grammar"><div class="crumbs"><a href="#/bibliothek">Bibliothek</a> › <a href="${X.libHref()}">Buchaufgaben</a> › <a href="${X.libHref(lesson)}">Genki I · Lektion ${esc(lesson)}</a></div>
+    view.innerHTML = `<div class="sec-grammar"><div class="crumbs"><a href="#/bibliothek">Bibliothek</a> › <a href="${X.libHref()}">Buchaufgaben</a> › <a href="${X.libHref(lesson)}">${L.bookOf(lesson)} · Lektion ${esc(lesson)}</a></div>
       <div class="card pad-lg"><div class="row between" style="align-items:flex-start"><div><h1 style="font-size:24px">Buchaufgabe ${esc(ex ? L.title(ex) : '')}</h1>
         ${gram.length ? `<div class="row small" style="margin-top:6px">${gram.map((g) => `<a class="badge" style="text-decoration:none" href="${App.link(g)}">${esc(g.title)}</a>`).join('')}</div>` : ''}</div>
         ${ex ? `<div class="row" style="flex-wrap:wrap;justify-content:flex-end"><button class="btn" data-ex-new="${esc(ex.id)}" data-ex-typed-new title="Neuer Versuch mit der Tastatur: Antwort tippen statt mit dem Stift schreiben">⌨ Tippen</button><button class="btn btn-primary" data-ex-new="${esc(ex.id)}">${icon('plus')} Neuer Versuch</button></div>` : ''}</div>
@@ -192,13 +192,13 @@
   X.libHref = (lesson) => '#/bibliothek?sec=exercise' + (lesson !== undefined && lesson !== '' ? '&l=' + encodeURIComponent(lesson) : '');
   X.inLibrary = () => !!dir || Array.from(App.store.files.values()).some((f) => f.exerciseId);
   X.libraryHtml = (q) => {
-    if (!dir) return '<div class="empty-state"><div class="big">練</div><h3>Buchaufgaben-Paket nicht geladen</h3><p class="muted">Die Aufgaben kommen aus dem Paket „Genki I – Buchaufgaben“. <a href="#/pakete">Zu den Paketen</a></p></div>';
+    if (!dir) return '<div class="empty-state"><div class="big">練</div><h3>Buchaufgaben-Paket nicht geladen</h3><p class="muted">Die Aufgaben kommen aus dem Paket „Genki – Buchaufgaben“. <a href="#/pakete">Zu den Paketen</a></p></div>';
     const all = X.all();
     const lessons = Array.from(new Set(all.map((e) => e.lesson))).sort((a, b) => a - b);
     const one = q.l !== undefined && q.l !== '';
     const shown = one ? lessons.filter((l) => String(l) === String(q.l)) : lessons;
     return `<div class="chips" style="margin-bottom:6px"><a class="chip ${one ? '' : 'on'}" href="${X.libHref()}">Alle Lektionen</a>${lessons.map((l) => `<a class="chip ${one && String(q.l) === String(l) ? 'on' : ''}" href="${X.libHref(l)}">Lektion ${esc(l)}</a>`).join('')}</div>
-      ${shown.length ? shown.map((l) => { const list = L.forLesson(all, l); return `<div class="group-head"><h2>Genki I · Lektion ${esc(l)}</h2><span class="badge">${list.length}</span><span class="line"></span></div><div class="ex-grid">${list.map(thumb).join('')}</div>`; }).join('')
+      ${shown.length ? shown.map((l) => { const list = L.forLesson(all, l); return `<div class="group-head"><h2>${L.bookOf(l)} · Lektion ${esc(l)}</h2><span class="badge">${list.length}</span><span class="line"></span></div><div class="ex-grid">${list.map(thumb).join('')}</div>`; }).join('')
     : '<p class="muted">Für diese Lektion sind noch keine Aufgaben im Paket.</p>'}`;
   };
 

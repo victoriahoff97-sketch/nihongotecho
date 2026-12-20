@@ -323,12 +323,12 @@
             : `<span class="badge" title="Frei ab ${L.UNLOCK} %">gesperrt · ${s.pct} %</span>`;
       return `<a class="exam-row${s.state === 'locked' ? ' locked' : ''}" href="${href(st.key)}"><span>${esc(st.kind === 'mini' ? `Lektion ${st.lesson}` : st.label)}<span class="small muted"> · ${st.kind === 'mini' ? 'Minitest' : 'große Prüfung'}</span></span>${pill}</a>`;
     };
-    const genki = L.STAGES.filter((st) => st.src).map(row).join('');
+    const books = L.BOOKS.map((b) => [b.src, L.STAGES.filter((st) => st.book === b.key).map(row).join('')]).filter(([, h]) => h);
     const jlpt = L.STAGES.filter((st) => st.level).map(row).join('');
     view.innerHTML = `<div class="sec-practice exam"><div class="crumbs"><a href="#/ueben">Üben</a> › Prüfungen</div>
       <div class="page-head"><div class="titles"><h1>Prüfungen <span class="jp-title">試験</span></h1><p>Wie ein kleiner JLPT: Vokabeln, Grammatik, Hören und Kanji. Frei ab ${L.UNLOCK} % „kann ich“ – Grammatik zählt schon, sobald sie in der Lernschlange ist. Bestanden ab ${L.PASS} %.</p></div></div>
-      ${genki ? `<div class="section-title">Genki I</div><div class="card exam-list">${genki}</div>` : ''}
+      ${books.map(([src, h]) => `<div class="section-title">${esc(src)}</div><div class="card exam-list">${h}</div>`).join('')}
       ${jlpt ? `<div class="section-title">JLPT</div><div class="card exam-list">${jlpt}</div>` : ''}
-      ${!genki && !jlpt ? '<div class="card">Noch keine Stufe mit Einträgen – installiere Genki oder ein JLPT-Paket.</div>' : ''}</div>`;
+      ${!books.length && !jlpt ? '<div class="card">Noch keine Stufe mit Einträgen – installiere Genki oder ein JLPT-Paket.</div>' : ''}</div>`;
   });
 })(window.App);

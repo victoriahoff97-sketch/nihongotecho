@@ -11,7 +11,7 @@
   const vacation = () => (App.pause && App.pause.vacation ? App.pause.vacation() : App.store.settings.vacation);
 
   const KIND = { word: 'Wort des Tages', question: 'Frage des Tages', grammar: 'Grammatik des Tages', today: 'Ein Satz über heute', chain: 'Mini-Kette' };
-  const LOCKED = 'Genki I freischalten, um den Anstoß zu sehen';
+  const LOCKED = 'Genki freischalten, um den Anstoß zu sehen';
   const RULES = 'Konnte nicht speichern – vielleicht sind die Forum-Regeln noch nicht aktualisiert.';
   const OFFLINE = 'Gerade offline – der Satz kommt, sobald du wieder Internet hast.';
   const REASON = { lang: `Höchstens ${Y.MAX} Zeichen – ein kurzer Satz reicht.`, 'kein-japanisch': 'Mindestens ein japanisches Zeichen, bitte.' };

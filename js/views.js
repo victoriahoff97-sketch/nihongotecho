@@ -219,14 +219,16 @@
   };
 
   // ---------- Startseite: Genki-Lernstand ----------
-  // Wie der JLPT-Lernstand, aber für alles aus Genki I. Die Lektionsleiste darunter zählt genauso („kann ich“),
-  // ihre Summe ergibt die Zahlen oben. Abgeschlossene Lektionen sind ganz grün.
-  const GENKI = 'Genki I';
-  const genkiLevelCard = () => {
-    const p = App.genkiProgress(GENKI);
+  // Wie der JLPT-Lernstand, aber je Genki-Buch (Genki I, Genki II). Die Lektionsleiste darunter zählt genauso („kann ich“),
+  // ihre Summe ergibt die Zahlen oben. Abgeschlossene Lektionen sind ganz grün. Ein Buch ohne Einträge fehlt.
+  const genkiLevelCard = () => (App.examLogic ? App.examLogic.BOOKS : [{ key: 'genki1', src: 'Genki I', from: 1, to: 12 }]).map(genkiBookCard).join('');
+  const genkiBookCard = (book) => {
+    const GENKI = book.src;
+    const fold = book.key === 'genki1' ? 'genki' : book.key;
+    const p = App.genkiProgress(GENKI, book.from, book.to);
     if (!p.total) return '';
     const src = encodeURIComponent(GENKI);
-    const set = (t) => App.itemsOf(t).filter((i) => i.source === GENKI && i.char !== '々' && +i.lesson >= 1 && +i.lesson <= p.lessons.length);
+    const set = (t) => App.itemsOf(t).filter((i) => i.source === GENKI && i.char !== '々' && +i.lesson >= book.from && +i.lesson <= book.to);
     const sets = { vocab: set('vocab'), kanji: set('kanji'), grammar: set('grammar') };
     const g = progOf(sets);
     const part = (x, label) => (x.total ? `${x.known}/${x.total} ${label}` : '');
@@ -234,11 +236,11 @@
       const tip = x.total ? [part(x.vocab, 'Wörter'), part(x.kanji, 'Kanji'), part(x.grammar, 'Grammatik')].filter(Boolean).join(' · ') : 'Noch keine Einträge';
       return `<a href="#/vokabeln?src=${src}&l=${x.l}"${x.done ? ' class="done"' : ''} title="Lektion ${x.l}${x.done ? ' abgeschlossen' : ''} – kann ich: ${tip}">L${x.l}${x.done ? ` ${icon('check')}` : `<i style="width:${x.pct}%"></i>`}</a>`;
     };
-    return `${foldHead('genki', `${GENKI} – Lernstand`, `${g.pct} % kann ich · ${p.doneLessons} von ${p.lessons.length} Lektionen`)}
-      <div class="card${foldCls('genki')}">${pctHead(g, `${p.doneLessons} von ${p.lessons.length} Lektionen abgeschlossen`, cardBtns(sets, `src=${src}`))}
+    return `${foldHead(fold, `${GENKI} – Lernstand`, `${g.pct} % kann ich · ${p.doneLessons} von ${p.lessons.length} Lektionen`)}
+      <div class="card${foldCls(fold)}">${pctHead(g, `${p.doneLessons} von ${p.lessons.length} Lektionen abgeschlossen`, cardBtns(sets, `src=${src}`))}
         ${progBar(g.tot)}
         <div class="lesson-strip" style="margin-top:14px">${p.lessons.map(tile).join('')}</div>
-        ${App.exam ? App.exam.cardLineShort([['genki1', '∞', 'Genki gesamt']].concat(p.lessons.map((x) => [`genki1-L${x.l}`, `L${x.l}`, `Lektion ${x.l}`]))) : ''}</div>`;
+        ${App.exam ? App.exam.cardLineShort([[book.key, '∞', `${GENKI} gesamt`]].concat(p.lessons.map((x) => [`${book.key}-L${x.l}`, `L${x.l}`, `Lektion ${x.l}`]))) : ''}</div>`;
   };
 
   // ---------- Startseite: Leisten anordnen und Schnellaktionen wählen ----------

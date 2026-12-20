@@ -42,8 +42,10 @@
   const forGrammar = (exercises, grammarId) => exercises.filter((e) => (e.grammar || []).includes(grammarId)).sort(byPage);
   const forLesson = (exercises, lesson) => exercises.filter((e) => String(e.lesson) === String(lesson)).sort(byPage);
 
+  // Ein Paket für beide Bücher: die Lektion sagt, aus welchem (Genki II beginnt mit Lektion 13)
+  const bookOf = (lesson) => (+lesson >= 13 ? 'Genki II' : 'Genki I');
   const title = (ex) => `L${ex.lesson} · ${ex.label}`;
-  const attemptName = (ex, n) => `Genki I L${ex.lesson} · ${ex.label} · Versuch ${n}`;
+  const attemptName = (ex, n) => `${bookOf(ex.lesson)} L${ex.lesson} · ${ex.label} · Versuch ${n}`;
 
   // Eine Aufgabe über einen Seitenumbruch hat parts; sonst ist sie selbst ihr einziger Teil
   const cutParts = (cut) => (cut.parts && cut.parts.length ? cut.parts : [{ page: cut.page, box: cut.box }]);
@@ -75,9 +77,8 @@
   };
 
   // ---------- Buchseiten als PDF (Vokabelseiten, Useful Expressions) ----------
-  // Sie erscheinen als Dateien bei den Vokabeln (Quelle Genki I, ihre Lektion). Der Inhalt bleibt im Paket-Speicher:
+  // Sie erscheinen als Dateien bei den Vokabeln (Quelle Genki I bzw. II, ihre Lektion). Der Inhalt bleibt im Paket-Speicher:
   // der Datei-Eintrag trägt nur packFile und kommt so in keine Sicherung und keinen Export.
-  const SOURCE = 'Genki I';
   const packOutdated = (dir) => !!dir && !(Array.isArray(dir.pages) && dir.pages.length);
   // have = Schlüssel im Paket-Speicher. Wurde das Paket mit einer älteren App-Version eingelesen, steht das Verzeichnis der Seiten da,
   // ihre PDFs aber nicht – dann gilt das Paket als ohne Buchseiten (und damit als veraltet: neu einlesen)
@@ -86,7 +87,7 @@
   // i = Platz im Paket, base = Zeitstempel des Pakets: frühere Seiten gelten als „neuer“ und stehen in der Dateiliste vorn
   const pageFile = (p, i, base) => ({
     id: pageFileId(p.id), name: p.name + '.pdf', mime: 'application/pdf', size: p.size || 0,
-    source: SOURCE, lesson: p.lesson, section: 'vocab', tags: [], sessionId: '', itemId: '', role: '', note: '',
+    source: bookOf(p.lesson), lesson: p.lesson, section: 'vocab', tags: [], sessionId: '', itemId: '', role: '', note: '',
     created: base - 1 - i, pages: p.pages || 0, paper: '', packFile: p.id,
   });
   // Gleicht die Datei-Einträge mit dem geladenen Paket ab: put = anlegen oder auffrischen, del = Einträge ohne Seite im Paket.
@@ -149,5 +150,5 @@
     return out + (cut || lines.length > maxLines ? ' …' : '');
   };
 
-  App.exercisesLogic = { MAGIC, PACK, buildPack, parsePack, forGrammar, forLesson, title, attemptName, cutParts, checkCuts, packOutdated, readyPages, pageFileId, pageFile, planPages, checkPages, SPLIT, splitLayout, splitOffset, startTyped, typedPreview };
+  App.exercisesLogic = { MAGIC, PACK, bookOf, buildPack, parsePack, forGrammar, forLesson, title, attemptName, cutParts, checkCuts, packOutdated, readyPages, pageFileId, pageFile, planPages, checkPages, SPLIT, splitLayout, splitOffset, startTyped, typedPreview };
 })(window.App);

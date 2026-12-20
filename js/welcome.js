@@ -45,8 +45,8 @@
       done: ['App ist installiert', '', ''],
     },
     genki: {
-      open: ['Genki I ist freigeschaltet', '', ''],
-      _: ['Genki I freischalten', '', b('data-welcome-act="genki"', 'Code eingeben', 'btn-sm')],
+      open: ['Genki ist freigeschaltet', '', ''],
+      _: ['Genki freischalten', '', b('data-welcome-act="genki"', 'Code eingeben', 'btn-sm')],
     },
     backup: {
       folder: ['Sicherung einrichten', '', b('data-bk="pick"', 'Ordner wählen', 'btn-sm')],
@@ -144,7 +144,7 @@
       if (!r.code) { App.toast(INVITE.invalid); return; }
       try {
         await App.genki.unlock(r.code);
-        App.toast('Genki I freigeschaltet');
+        App.toast('Genki freigeschaltet');
       } catch (e) {
         if (e && e.code === 'GENKI_CODE') App.toast(INVITE.invalid);
         else { console.error('Einladung: Freischalten fehlgeschlagen', e && e.code ? e.code : 'Fehler'); App.toast(INVITE.failed); }

@@ -80,16 +80,16 @@
     return unlocking;
   };
 
-  // ---------- Karte „Genki I freischalten“ ----------
+  // ---------- Karte „Genki freischalten“ (Genki I und II mit einem Code) ----------
   const T = {
-    title: 'Genki I freischalten',
-    text: 'Vokabeln, Grammatik, Kanji und Ausdrücke aus Genki I. Den Code bekommst du von der Person, die dir die App gegeben hat.',
+    title: 'Genki freischalten',
+    text: 'Vokabeln, Grammatik, Kanji und Ausdrücke aus Genki I und II. Den Code bekommst du von der Person, die dir die App gegeben hat.',
     stale: 'Der Code wurde erneuert – bitte den neuen Code eingeben.',
     unsupported: 'Dieser Browser kann Genki nicht freischalten – bitte Chrome oder Edge verwenden.',
     wrong: 'Der Code stimmt nicht.',
     failed: 'Freischalten hat nicht geklappt – bitte noch einmal versuchen.',
-    openTitle: 'Genki I',
-    openText: 'Vokabeln, Grammatik, Kanji und Ausdrücke aus Genki I sind freigeschaltet. Aktualisierungen kommen automatisch.',
+    openTitle: 'Genki I und II',
+    openText: 'Vokabeln, Grammatik, Kanji und Ausdrücke aus Genki I und II sind freigeschaltet. Aktualisierungen kommen automatisch.',
     go: 'Freischalten',
     busy: 'Wird geprüft …',
   };
@@ -128,7 +128,7 @@
     if (btn) { btn.disabled = true; btn.textContent = T.busy; }
     try {
       const r = await G.unlock(input ? input.value : '');
-      App.toast(r.added > 0 ? `Genki I freigeschaltet – ${r.added} neue Einträge` : 'Genki I freigeschaltet – deine Einträge sind aktuell');
+      App.toast(r.added > 0 ? `Genki freigeschaltet – ${r.added} neue Einträge` : 'Genki freigeschaltet – deine Einträge sind aktuell');
       App.render();
     } catch (e) {
       if (e && e.code === 'GENKI_CODE') show(T.wrong);

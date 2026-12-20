@@ -326,6 +326,9 @@ if (window.AbortController && window.AbortSignal && !AbortSignal.timeout) {
     listeners: new Set(),
     packs: {},          // meta.packs: installierte Pakete {id: {version, installed, chunksDone?, complete?}}
   };
+  // Genki-Bücher: Lektionen laufen durch, Genki II beginnt mit Lektion 13
+  App.isGenkiSrc = (src) => src === 'Genki I' || src === 'Genki II';
+  App.genkiBook = (lesson) => (+lesson >= 13 ? 'Genki II' : 'Genki I');
   App.DEFAULT_SOURCES = [
     { name: 'Genki I', color: '#c8402a' },
     { name: 'Genki II', color: '#a23a55' },
