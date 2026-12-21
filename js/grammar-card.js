@@ -13,10 +13,14 @@
   const W = App.writeLogic;
 
   const tasks = () => App.grammarTasks || [];
+  // JLPT-Punkt ohne eigene Aufgaben: die des passenden Genki-Punkts (matches), falls der selbst nicht da ist
+  GT.matchesOf = (id) => { const it = S.items.get(id); return it && Array.isArray(it.matches) ? it.matches : []; };
   const get = (id) => S.srs.get(id);
   const lessonNum = (it) => (it.lesson === '' || it.lesson == null || isNaN(+it.lesson) ? 99 : +it.lesson);
+  // Ohne Lektion (JLPT-Pakete) nach Niveau: N5 vor N4 vor N3
+  const levelNum = (it) => { const i = (App.JLPT_LEVELS || []).indexOf(it.level); return i < 0 ? 9 : i; };
   // Grammatik mit Aufgaben (nur die vorhandene, also freigeschaltete), in Lektionsreihenfolge
-  const points = () => App.itemsOf('grammar').filter((it) => M.hasTasks(tasks(), it.id)).sort((a, b) => lessonNum(a) - lessonNum(b) || App.ord(a) - App.ord(b));
+  const points = () => App.itemsOf('grammar').filter((it) => M.hasTasks(tasks(), it.id)).sort((a, b) => lessonNum(a) - lessonNum(b) || levelNum(a) - levelNum(b) || App.ord(a) - App.ord(b));
   const noteChange = () => { if (App.backup && App.backup.noteChange) App.backup.noteChange(); };
 
   // Wartende Punkte freigeben (höchstens 2 neue pro Tag) und die geänderten Einträge speichern

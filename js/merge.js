@@ -388,6 +388,47 @@
     return out;
   };
 
+  // Grammatik: Ein Paket-Punkt (matches), den es schon als Genki-Punkt gibt, geht darin auf – auch mit Lernstand, Stern
+  // oder Stunde (Genki II kam dazu, nachdem 〜たら schon über das N4-Paket gelernt wurde). Lernstand und Verweise hängt
+  // App.planSeedCleanup um. Ergebnis: map – Paket-ID → verbleibender Eintrag · patch – ID → was dieser übernimmt
+  // (Paket-Kennung, leichteres Niveau, Stern, gemerkte Sätze). Vom Nutzer bearbeitete oder markierte bleiben stehen.
+  App.planGrammarFold = (items) => {
+    const out = { map: {}, patch: new Map() };
+    const byId = new Map();
+    items.forEach((it) => { if (it && it.type === 'grammar') byId.set(it.id, it); });
+    const stays = (it) => it._edited || (Array.isArray(it.marks) && it.marks.length > 0);
+    const direct = new Map();
+    byId.forEach((it) => {
+      if (!it._pack || stays(it) || !Array.isArray(it.matches)) return;
+      const to = it.matches.find((id) => id !== it.id && byId.has(id) && byId.get(id)._pack !== it._pack);
+      if (to) direct.set(it.id, to);
+    });
+    direct.forEach((first, id) => {
+      let to = first;
+      for (let i = 0; i < 5 && direct.has(to); i++) to = direct.get(to); // Kette: N3 → N4 → Genki
+      if (to === id || direct.has(to)) return;
+      out.map[id] = to;
+      const it = byId.get(id), kept = byId.get(to);
+      const p = out.patch.get(to) || {};
+      const packs = p.packs || (Array.isArray(kept.packs) ? kept.packs : []);
+      const more = (Array.isArray(it.packs) && it.packs.length ? it.packs : [it._pack]).filter((x) => !packs.includes(x));
+      if (more.length) p.packs = [...packs, ...more];
+      if (!kept.levelManual && it.level !== undefined && easier(it.level, p.level || kept.level)) p.level = it.level;
+      if (it.star && !kept.star) p.star = true;
+      if (App.keepWildExamples) { const ex = App.keepWildExamples(it.examples, p.examples || kept.examples || []); if (ex) p.examples = ex; }
+      if (Object.keys(p).length) out.patch.set(to, p);
+    });
+    return out;
+  };
+  // Eintrag zu einer Grammatik-ID: sie selbst oder – der JLPT-Punkt ging im Genki-Punkt auf – der passende andere
+  App.grammarHome = (id, has) => (has(id) ? id : ((window.GRAMMAR_ALIAS || {})[id] || []).find(has) || id);
+  // patch aus planGrammarFold in die zu speichernden Einträge (putItems von planSeedCleanup) einarbeiten
+  App.patchPuts = (putItems, patch, itemOf) => {
+    const byId = new Map(putItems.map((it) => [it.id, it]));
+    patch.forEach((p, id) => { const cur = byId.get(id) || itemOf(id); if (cur) byId.set(id, Object.assign({}, cur, p)); });
+    return [...byId.values()];
+  };
+
   // Bereinigung nach dem Zusammenlegen doppelter Seed-Einträge (map: alte ID → verbleibende ID, siehe SEED_MERGED).
   // Liefert, was zu löschen/speichern ist, ohne items oder srs zu verändern. Der Lernstand (Lesen und Schreiben)
   // geht auf den verbleibenden Eintrag über; haben beide einen, gewinnt der weiter fortgeschrittene.
@@ -436,17 +477,22 @@
     const second = (id) => ['vocab', 'kanji'].includes((byId.get(id) || {}).type);
     for (const kept of new Set(Object.values(map || {}))) if (byId.has(kept) && !second(kept) && srs.has('w:' + kept)) out.delSrs.push('w:' + kept);
     if (!gone.size) return out;
-    const ahead = (a, b) => (a.reps || 0) - (b.reps || 0) || (a.ivl || 0) - (b.ivl || 0);
+    // Grammatik: „Kann ich“ geht vor Lernschlange (von Hand gesetzt hat es keine Wiederholungen), sonst zählen die Wiederholungen
+    const RANK = { known: 2, learn: 1, unchecked: 0 };
+    const rank = (s) => (App.grammarSrs && (byId.get(s.id) || {}).type === 'grammar' ? RANK[App.grammarSrs.status(s)] : 0);
+    const ahead = (a, b) => rank(a) - rank(b) || (a.reps || 0) - (b.reps || 0) || (a.ivl || 0) - (b.ivl || 0);
+    const moved = new Map(); // Ziel-Schlüssel → schon umgehängter Stand (mehrere Einträge gehen im selben auf)
     for (const [old, kept] of gone) {
       out.delItems.push(old);
       for (const pre of ['', 'w:']) {
         const so = srs.get(pre + old);
         if (!so) continue;
-        const sk = srs.get(pre + kept);
-        if ((!pre || second(kept)) && (!sk || ahead(so, sk) > 0)) out.putSrs.push({ ...so, id: pre + kept });
+        const sk = moved.get(pre + kept) || srs.get(pre + kept);
+        if ((!pre || second(kept)) && (!sk || ahead(so, sk) > 0)) moved.set(pre + kept, { ...so, id: pre + kept });
         out.delSrs.push(pre + old);
       }
     }
+    out.putSrs.push(...moved.values());
     for (const it of items) {
       if (gone.has(it.id)) continue;
       let copy = null;

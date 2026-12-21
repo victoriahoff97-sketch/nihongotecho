@@ -668,9 +668,11 @@ if (window.AbortController && window.AbortSignal && !AbortSignal.timeout) {
   async function cleanupMergedSeeds(extra) {
     if (!App.planSeedCleanup) return false;
     const all = Array.from(S.items.values());
-    const map = Object.assign({}, window.SEED_MERGED, App.packPhraseMap ? App.packPhraseMap(all) : null, extra);
+    const fold = App.planGrammarFold(all); // JLPT-Grammatik, die es auch als Genki-Punkt gibt
+    const map = Object.assign({}, window.SEED_MERGED, App.packPhraseMap ? App.packPhraseMap(all) : null, fold.map, extra);
     const r = App.planSeedCleanup(map, all, S.srs);
     if (!r.delItems.length && !r.delSrs.length) return false;
+    r.putItems = App.patchPuts(r.putItems, fold.patch, (id) => S.items.get(id));
     r.putSrs.forEach((s) => S.srs.set(s.id, s));
     r.delSrs.forEach((id) => S.srs.delete(id));
     r.putItems.forEach((it) => S.items.set(it.id, it));

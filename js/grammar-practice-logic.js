@@ -29,6 +29,8 @@
     if (q.gs) return { ids: String(q.gs).split(',').filter(isG), from: 'gs' };
     if (q.g) return { ids: [q.g].filter(isG), from: 'g' };
     if (q.s) { const s = ctx.item(q.s); return { ids: ((s && s.grammarIds) || []).filter(isG), from: 's' }; }
+    // JLPT-Niveau: Punkte aus den JLPT-Paketen (was es bei Genki gibt, steht dort bei der Lektion)
+    if (q.lvl) return { ids: ctx.grammar.filter((it) => it.source === 'JLPT ' + q.lvl).map((it) => it.id), from: 'lvl' };
     if (q.l) return { ids: ctx.grammar.filter((it) => (it.source === 'Genki I' || it.source === 'Genki II') && String(it.lesson) === String(q.l)).map((it) => it.id), from: 'l' };
     return null;
   };
@@ -36,7 +38,10 @@
   // Eine Runde: reihum je Punkt die nächste Aufgabe (am längsten nicht gesehen zuerst, App.grammarTask.pick),
   // bis n erreicht oder alles verbraucht ist; Punkte ohne Aufgaben fallen weg. shuffle mischt am Ende.
   P.round = (gids, tasks, seen, n, shuffle) => {
-    const lists = (gids || []).map((g) => App.grammarTask.pick(tasks, g, Infinity, seen || {})).filter((l) => l.length);
+    // Punkte, die am längsten nicht dran waren, zuerst – sonst kämen bei vielen Punkten (N3, Lernschlange) immer dieselben zehn
+    const at = (l) => Math.max(...l.map((t) => (seen && seen[t.id]) || 0));
+    const lists = (gids || []).map((g) => App.grammarTask.pick(tasks, g, Infinity, seen || {})).filter((l) => l.length)
+      .map((l) => ({ l, at: at(l) })).sort((a, b) => a.at - b.at).map((x) => x.l);
     const out = [];
     for (let r = 0; out.length < n && lists.some((l) => l.length > r); r++) {
       for (const l of lists) { if (out.length >= n) break; if (l[r]) out.push(l[r]); }

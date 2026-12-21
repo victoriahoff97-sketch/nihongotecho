@@ -7,13 +7,8 @@
   const G = () => App.grammarSrs;
   const T = () => App.grammarTask;
 
-  // Punkte mit mindestens einer Aufgabe (Menge je Aufgabenliste zwischengespeichert)
-  let cache = null, cacheOf = null, cacheLen = -1;
-  const withTasks = (tasks) => {
-    if (cacheOf !== tasks || cacheLen !== (tasks || []).length) { cacheOf = tasks; cacheLen = (tasks || []).length; cache = new Set((tasks || []).map((t) => t.g)); }
-    return cache;
-  };
-  M.hasTasks = (tasks, gid) => withTasks(tasks).has(gid);
+  // Hat der Punkt Aufgaben (eigene oder die des passenden Genki-Punkts)?
+  M.hasTasks = (tasks, gid) => T().hasTasks(tasks, gid);
 
   // Heute fällig (now = Tagesende, wie überall „fällig gilt für den ganzen Tag“)
   M.due = (items, srsGet, tasks, now) => items.filter((it) => M.hasTasks(tasks, it.id) && G().isDue(srsGet(it.id), now));

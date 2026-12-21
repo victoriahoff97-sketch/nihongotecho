@@ -74,9 +74,10 @@
     const all = Array.from(S.items.values());
     const o = App.planPackOrphans(items, all, pack.id, { srs: S.srs, sessionRefs: App.allRefs(all, S.files.values()) });
     const d = App.planPackDupes ? App.planPackDupes(items, all.filter((it) => !(it.id in o.map) && !o.del.includes(it.id)), pack.id) : { map: {}, star: [] };
-    const r = App.planSeedCleanup({ ...o.map, ...d.map }, all, S.srs);
+    const g = App.planGrammarFold(all); // Grammatik, die es schon als Genki-Punkt gibt (auch mit Lernstand)
+    const r = App.planSeedCleanup({ ...o.map, ...d.map, ...g.map }, all, S.srs);
     // der verbleibende Eintrag gehört jetzt auch zum Paket (Stern übernommen, Paket-Kennung in packs)
-    const byId = new Map(r.putItems.map((it) => [it.id, it]));
+    const byId = new Map(App.patchPuts(r.putItems, g.patch, (id) => S.items.get(id)).map((it) => [it.id, it]));
     const touch = (id, fn) => { const cur = byId.get(id) || S.items.get(id); if (cur) byId.set(id, fn(Object.assign({}, cur))); };
     o.star.concat(d.star).forEach((id) => touch(id, (it) => Object.assign(it, { star: true })));
     Object.values(d.map).forEach((id) => touch(id, (it) => Object.assign(it, { packs: [...new Set([...(Array.isArray(it.packs) ? it.packs : []), pack.id])] })));

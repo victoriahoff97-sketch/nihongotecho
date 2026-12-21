@@ -131,6 +131,10 @@
   };
   const cls = (part) => ({ vocab: 'sec-vocab', grammar: 'sec-grammar', listening: 'sec-listen', kanji: 'sec-kanji' })[part];
 
+  // Frage zu einem JLPT-Punkt, der im Genki-Eintrag aufgegangen ist: dessen ID
+  const home = (id) => App.grammarHome(id, (x) => S.items.has(x));
+  const mistakeIds = (run) => [...new Set(L.mistakes(run).map(home))].filter((id) => S.items.has(id));
+
   const questionHtml = (run, pos) => {
     const qs = L.flat(run), q = qs[pos], chosen = run.answers[pos];
     const [jpI, deI] = INSTR[q.kind] || ['', ''];
@@ -158,7 +162,7 @@
   // ---------- Ergebnis und Lösungen ----------
   const resultHtml = (key, last, sent) => {
     const sc = last.score, st = L.stage(key);
-    const wrong = L.mistakes(last.run).filter((id) => S.items.has(id));
+    const wrong = mistakeIds(last.run);
     return `<div class="card exam-result">
         <div class="exam-verdict ${sc.passed ? 'ok' : 'no'}"><span lang="ja">${sc.passed ? '合格' : '不合格'}</span> · ${sc.pct} %</div>
         <p class="small muted">${sc.passed ? `Bestanden – das Abzeichen steht jetzt bei ${esc(st.label)}.` : 'Diesmal nicht bestanden – du kannst gleich noch einmal.'} Bestanden heißt: gesamt mindestens ${L.PASS} % und jeder Teil mindestens ${L.PART_MIN} %.</p>
@@ -175,7 +179,7 @@
     return it.type === 'kanji' ? `#/kanji/${encodeURIComponent(it.char)}` : it.type === 'grammar' ? `#/grammatik/${encodeURIComponent(id)}` : `#/vokabeln/${encodeURIComponent(id)}`;
   };
   const reviewHtml = (run) => L.flat(run).map((q, i) => {
-    const a = run.answers[i], ok = a === q.a, link = q.ref ? entryHref(q.ref) : '';
+    const a = run.answers[i], ok = a === q.a, link = q.ref ? entryHref(home(q.ref)) : '';
     return `<div class="card exam-rev ${ok ? 'ok' : 'no'}"><div class="small muted">Frage ${i + 1} · ${L.PART_INFO[q.part].label}</div>
       ${isListen(q) ? `<div class="exam-listen-text">${listenText(q)}</div>${q.prompt ? `<div lang="ja">${jpHtml(q.prompt)}</div>` : ''}` : `<div lang="ja" class="exam-prompt sm">${jpHtml(q.prompt)}</div>`}${q.de ? `<div class="small muted">${esc(q.de)}</div>` : ''}
       <div>${ok ? '✓' : '✗'} ${a === null ? '<i class="muted">keine Antwort</i>' : `<span lang="ja">${jpHtml(q.opts[a])}</span>`}${ok ? '' : ` → richtig: <b lang="ja">${jpHtml(q.opts[q.a])}</b>`}</div>
@@ -185,7 +189,7 @@
   // Fehler zurück: Vokabeln/Ausdrücke beide Richtungen und Kanji in die Lernschlange, Grammatik in die Grammatik-Lernschlange
   // (L.grammarBack, nie setCheck) – rückgängig machbar
   X.sendBack = async (run) => {
-    const ids = L.mistakes(run).filter((id) => S.items.has(id));
+    const ids = mistakeIds(run);
     const keys = [];
     ids.forEach((id) => { keys.push(id); const it = S.items.get(id); if (W.direct(it.type)) keys.push(W.id(id)); });
     const snap = App.srsSnap(keys);

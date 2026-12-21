@@ -7,6 +7,14 @@
 (function (App) {
   App.NEWS = [
     {
+      id: '2026-12-21-jlpt-grammatik', date: '21. Dezember',
+      items: [
+        { t: 'JLPT-Grammatik zum Üben', d: 'Jeder Grammatikpunkt aus N5, N4 und N3 hat jetzt Aufgaben und kann in die Lernschlange, genau wie bei Genki. Im Eintrag findest du „Üben“.' },
+        { t: 'Keine doppelten Punkte', d: 'Gibt es einen JLPT-Punkt auch bei Genki, zählt nur der Genki-Eintrag. Was du beim JLPT-Punkt schon gelernt hattest, wandert dorthin mit.' },
+        { t: 'Grammatik üben nach Stufe', d: 'Unter Grammatik üben kannst du jetzt N5, N4 oder N3 auswählen.' },
+      ],
+    },
+    {
       id: '2026-12-20-karten-markieren', date: '20. Dezember',
       items: [
         { t: 'Wörter aus Karteikarten speichern', d: 'Unbekanntes Wort im Beispielsatz? Markiere es auf der Karte und tippe auf „Vokabel speichern“. Danach machst du an derselben Karte weiter.' },

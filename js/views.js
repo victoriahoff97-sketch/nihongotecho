@@ -767,8 +767,9 @@
       // „Ganze Lektion in Lernschlange“: alle ungeprüften Punkte der Lektion mit Aufgaben – auch die, die der Filter gerade ausblendet
       const lessonOpen = (key) => all.filter((i) => lessonKey(i) === key && App.vocabStatus(i.id) === 'unchecked' && App.grammarHasTasks(i.id));
       const lessonBtn = (key, isLesson) => {
-        const n = isLesson && / · Lektion /.test(key) ? lessonOpen(key).length : 0;
-        return n ? `<button class="btn btn-sm" data-lesson-queue="${esc(key)}" title="${n} ungeprüfte ${n === 1 ? 'Punkt' : 'Punkte'} dieser Lektion in die Lernschlange – höchstens 2 neue werden pro Tag fällig">${icon('plus')} Ganze Lektion in Lernschlange</button>` : '';
+        const jlpt = /^JLPT N\d$/.test(key); // Punkte eines JLPT-Pakets, die es bei Genki nicht gibt
+        const n = isLesson && (jlpt || / · Lektion /.test(key)) ? lessonOpen(key).length : 0;
+        return n ? `<button class="btn btn-sm" data-lesson-queue="${esc(key)}" title="${n} ungeprüfte ${n === 1 ? 'Punkt' : 'Punkte'} ${jlpt ? 'aus ' + esc(key) : 'dieser Lektion'} in die Lernschlange – höchstens 2 neue werden pro Tag fällig">${icon('plus')} ${jlpt ? 'Alle' : 'Ganze Lektion'} in Lernschlange</button>` : '';
       };
       (App.listSort.isLevel(sortK) ? App.levelGroups(items) : groupBySource(items, q.src)).forEach((list, key) => {
         const isLesson = key === lessonKey(list[0]);
@@ -827,7 +828,7 @@
         <div class="section-title">Üben</div>
         <div class="row"><a class="btn btn-sec" href="#/ueben/grammatik?g=${encodeURIComponent(it.id)}" title="Aufgaben zu diesem Punkt – ändert nichts am Lernstand">${icon('sparkle')} Üben</a>
         ${App.drillLogic.field(it, 'drill') ? `<a class="btn btn-sec" href="#/ueben/umformen?g=${encodeURIComponent(it.id)}">${icon('edit')} ${App.drillLogic.field(it, 'drill') === 'zeit' ? 'Welche Form? üben' : 'Umformen üben'}</a>` : ''}
-        <span class="small muted">${(it.patterns || []).length ? `${it.patterns.length} Satzmuster + Beispielsätze` : 'Nutzt die Beispielsätze dieses Punktes'}</span></div>
+        <span class="small muted">${App.grammarTask.forPoint(App.grammarTasks, it.id).length ? `${App.grammarTask.forPoint(App.grammarTasks, it.id).length} Aufgaben` : (it.patterns || []).length ? `${it.patterns.length} Satzmuster + Beispielsätze` : 'Nutzt die Beispielsätze dieses Punktes'}</span></div>
         ${App.exercises.grammarBlock(it)}
         ${App.attachmentsHtml(it)}
       </div>${App.sideAside(App.relatedHtml(it) || '<div class="card muted small">Noch keine verwandte Grammatik. Mit „Verknüpfen“ kannst du selbst Verbindungen herstellen.</div>')}</div></div>`;
