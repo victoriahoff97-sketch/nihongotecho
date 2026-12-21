@@ -39,11 +39,14 @@
     $$('.foot-btn[href]').forEach((a) => a.classList.toggle('active', path === a.getAttribute('href').slice(1)));
   };
   // Geparkte Kartenrunde (practice.js): Leiste unter der Kopfzeile führt von jeder anderen Seite zurück zur offenen Karte
+  // Ebenso eine angefangene Runde „Grammatik üben“ (grammar-practice.js): „Weiter üben · Aufgabe 8 / 10“
   const renderPark = () => {
-    const p = App.parkedRound(), bar = $('#park-bar');
-    const show = !!p && !App.parkLogic.same(p, location.hash);
+    const c = App.parkedRound(), g = App.parkedGram && App.parkedGram(), bar = $('#park-bar');
+    const p = c && !App.parkLogic.same(c, location.hash) ? c : g && !App.parkLogic.same(g, location.hash) ? g : null;
+    const show = !!p;
     bar.hidden = !show;
-    bar.innerHTML = show ? `<a class="btn btn-sm btn-primary" href="${esc(p.hash)}">${icon('back')} Weiter wiederholen · ${App.parkLogic.label(p)}</a><button class="icon-btn" data-park-drop title="Runde nicht fortsetzen" aria-label="Runde nicht fortsetzen">×</button>` : '';
+    const label = !p ? '' : p === c ? `Weiter wiederholen · ${App.parkLogic.label(p)}` : `Weiter üben · Aufgabe ${p.i + 1} / ${p.tasks.length}`;
+    bar.innerHTML = show ? `<a class="btn btn-sm btn-primary" href="${esc(p.hash)}">${icon('back')} ${label}</a><button class="icon-btn" data-park-drop="${p === c ? 'card' : 'gram'}" title="Runde nicht fortsetzen" aria-label="Runde nicht fortsetzen">×</button>` : '';
   };
   App.afterRender = () => { renderNav(); renderPark(); App.articleBack.render(); document.body.classList.remove('sidebar-open'); App.emit('route'); };
 
@@ -56,7 +59,7 @@
   };
 
   document.addEventListener('click', (e) => {
-    if (e.target.closest('[data-park-drop]')) { App.dropParked(); renderPark(); return; }
+    { const d = e.target.closest('[data-park-drop]'); if (d) { if (d.dataset.parkDrop === 'gram') App.dropParkedGram(); else App.dropParked(); renderPark(); return; } }
     const a = e.target.closest('[data-action]');
     if (!a) return;
     const act = a.dataset.action;

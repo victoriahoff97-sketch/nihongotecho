@@ -30,9 +30,46 @@
     if (q.g) return { ids: [q.g].filter(isG), from: 'g' };
     if (q.s) { const s = ctx.item(q.s); return { ids: ((s && s.grammarIds) || []).filter(isG), from: 's' }; }
     // JLPT-Niveau: Punkte aus den JLPT-Paketen (was es bei Genki gibt, steht dort bei der Lektion)
-    if (q.lvl) return { ids: ctx.grammar.filter((it) => it.source === 'JLPT ' + q.lvl).map((it) => it.id), from: 'lvl' };
-    if (q.l) return { ids: ctx.grammar.filter((it) => (it.source === 'Genki I' || it.source === 'Genki II') && String(it.lesson) === String(q.l)).map((it) => it.id), from: 'l' };
-    return null;
+    // Lektionen und Niveaus lassen sich zusammen ankreuzen: l=2,10 · lvl=N5,N4 · beides zugleich (from 'mix')
+    const ls = P.list(q.l), vs = P.list(q.lvl);
+    if (!ls.length && !vs.length) return null;
+    const ids = ctx.grammar.filter((it) => vs.some((v) => it.source === 'JLPT ' + v)
+      || ((it.source === 'Genki I' || it.source === 'Genki II') && ls.includes(String(it.lesson)))).map((it) => it.id);
+    return { ids, from: ls.length && vs.length ? 'mix' : ls.length ? 'l' : 'lvl' };
+  };
+  P.list = (v) => Array.from(new Set(String(v || '').split(',').map((x) => x.trim()).filter(Boolean)));
+
+  // Angekreuzte Auswahl → Adresse (Lektionen aufsteigend, Niveaus N5 vor N4 vor N3)
+  P.hash = (ls, vs) => {
+    const o = {};
+    const l = Array.from(new Set(ls || [])).map(String).sort((a, b) => a - b);
+    const v = Array.from(new Set(vs || [])).map(String).sort().reverse();
+    if (l.length) o.l = l.join(',');
+    if (v.length) o.lvl = v.join(',');
+    const s = Object.keys(o).map((k) => `${k}=${o[k]}`).join('&');
+    return '#/ueben/grammatik' + (s ? '?' + s : '');
+  };
+  // Überschrift der Auswahl: „Genki I · Lektionen 2 + 10 · JLPT N5“; book(l) nennt das Buch zur Lektion
+  P.label = (q, book) => {
+    const ls = P.list(q && q.l).sort((a, b) => a - b), vs = P.list(q && q.lvl);
+    const by = {};
+    ls.forEach((l) => { const b = book(l); (by[b] = by[b] || []).push(l); });
+    const parts = Object.keys(by).map((b) => `${b} · Lektion${by[b].length > 1 ? 'en' : ''} ${by[b].join(' + ')}`);
+    if (vs.length) parts.push('JLPT ' + vs.join(' + '));
+    return parts.join(' · ');
+  };
+
+  // Laufende Runde merken, wenn man die Seite verlässt (nachschauen, Menü, Zurück-Taste): Kommt man auf dieselbe
+  // Adresse zurück, geht es bei derselben Aufgabe weiter. Fertige Runden merkt man nicht.
+  // st: { hash, tasks, i, right, missed: [Aufgaben-ids] }
+  P.keep = (st) => (st && st.tasks && st.i < st.tasks.length ? st : null);
+  // Fortsetzen: Aufgaben, deren Punkt es nicht mehr gibt, fallen weg (die Nummer rückt entsprechend nach)
+  P.resume = (kept, hash, has) => {
+    if (!kept || kept.hash !== hash) return null;
+    const before = kept.tasks.slice(0, kept.i).filter((t) => has(t.g)).length;
+    const tasks = kept.tasks.filter((t) => has(t.g));
+    if (before >= tasks.length) return null;
+    return { tasks, i: before, right: Math.min(kept.right, before), missed: (kept.missed || []).filter((id) => tasks.some((t) => t.id === id)) };
   };
 
   // Eine Runde: reihum je Punkt die nächste Aufgabe (am längsten nicht gesehen zuerst, App.grammarTask.pick),

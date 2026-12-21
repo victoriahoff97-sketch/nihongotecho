@@ -455,7 +455,7 @@
     let earlyTold = false; // Hinweis „kommt früher als geplant“ nur einmal pro Runde
     let done = resume ? resume.done : 0, right = resume ? resume.right : 0, flipped = false, cur = null, ent = null;
     let shown = null; // Karte, wie sie gezeigt wird: Platzhalter getauscht oder Verb-Muster (sonst = cur)
-    let wantPark = false; // „Eintrag öffnen“ angetippt: beim Verlassen der Seite wird die Runde geparkt
+    let wantPark = false; // nur noch Merker für „Eintrag öffnen“ – geparkt wird inzwischen bei jedem Verlassen
     let ans = null, suggest = null, readingsOf = null; // Antwortfeld der Karte · vorgeschlagene Bewertung nach dem Prüfen
     let picked = null; // Auswahl: angetippte Antwort – bleibt beim Parken erhalten, damit „Weiter“ danach richtig zählt
     let faces = null; // Kartenseiten der aktuellen Karte (bei Konjugieren mit Auswahl-Antworten und Lösung fürs Antwortfeld)
@@ -862,7 +862,8 @@
       if (ans && ans.pad) ans.pad.stop();
       if (ans && ans.rec) ans.rec.stop(true);
       if (gcard) gcard.stop();
-      if (wantPark && cur) parked = { hash: home, origin: from, opts, entries: [ent].concat(queue).map((e) => Object.assign({}, e, { known: cardKnown(e) })), done, right, total, run, cnt: RC.copy(cnt), gram: gcol.dump(), open: flipped, suggest: flipped ? suggest : null, picked };
+      if (cur) parked = { // jede Art zu gehen parkt (Eintrag öffnen, Menü, Zurück-Taste) – zurück auf dieselbe Seite geht es an derselben Karte weiter
+         hash: home, origin: from, opts, entries: [ent].concat(queue).map((e) => Object.assign({}, e, { known: cardKnown(e) })), done, right, total, run, cnt: RC.copy(cnt), gram: gcol.dump(), open: flipped, suggest: flipped ? suggest : null, picked };
       if (App.manhole) App.manhole.hold(false); // Runde verlassen (auch geparkt): Gesammeltes nicht länger zurückhalten
     });
     next();

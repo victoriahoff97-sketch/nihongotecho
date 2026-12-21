@@ -7,6 +7,13 @@
 (function (App) {
   App.NEWS = [
     {
+      id: '2026-12-21-uebung-merken', date: '21. Dezember',
+      items: [
+        { t: 'Übungen merken sich, wo du warst', d: 'Schaust du mitten in einer Übung woanders etwas nach, geht es mit der Zurück-Taste oder der Leiste „Weiter üben“ oben genau bei derselben Aufgabe weiter.' },
+        { t: 'Mehrere Lektionen zusammen üben', d: 'Unter Üben › Grammatik üben kannst du jetzt mehrere Lektionen ankreuzen, zum Beispiel L2 und L10, und dann auf „Üben“ tippen.' },
+      ],
+    },
+    {
       id: '2026-12-21-jlpt-grammatik', date: '21. Dezember',
       items: [
         { t: 'JLPT-Grammatik zum Üben', d: 'Jeder Grammatikpunkt aus N5, N4 und N3 hat jetzt Aufgaben und kann in die Lernschlange, genau wie bei Genki. Im Eintrag findest du „Üben“.' },
