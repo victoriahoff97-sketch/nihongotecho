@@ -7,6 +7,12 @@
 (function (App) {
   App.NEWS = [
     {
+      id: '2026-12-22-kanji-workbook', date: '22. Dezember',
+      items: [
+        { t: 'Kanji-Workbook mit dem Stift', d: 'Mit der Workbook-Paket-Datei gibt es unter Üben die Kachel „Kanji-Workbook“: auf die Buchseiten schreiben, „Lösung“ klappt das Lösungsheft daneben auf.' },
+      ],
+    },
+    {
       id: '2026-12-21-uebung-merken', date: '21. Dezember',
       items: [
         { t: 'Übungen merken sich, wo du warst', d: 'Schaust du mitten in einer Übung woanders etwas nach, geht es mit der Zurück-Taste oder der Leiste „Weiter üben“ oben genau bei derselben Aufgabe weiter.' },

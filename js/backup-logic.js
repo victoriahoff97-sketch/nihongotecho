@@ -271,7 +271,7 @@
       const name = have.includes(exact) ? exact : have.find((n) => B.idOfName(n) === f.id);
       const blob = name ? await fileOf(dFiles, name) : null;
       // Versuche zu Buchaufgaben und Buchseiten haben nie eine eigene Datei (der Inhalt kommt aus dem Buchaufgaben-Paket) – nichts fehlt
-      if (!blob && !f.exerciseId && !f.packFile) miss++;
+      if (!blob && !f.exerciseId && !f.packFile && !f.wbId) miss++;
       entries.push({ id: f.id, blob });
     }
     const inks = [];

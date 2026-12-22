@@ -23,14 +23,15 @@
     return out;
   };
 
-  const parsePack = (bytes) => {
+  // pack = erwartete Paket-Kennung (das Kanji-Workbook nutzt denselben Behälter mit eigener Kennung)
+  const parsePack = (bytes, pack = PACK) => {
     const start = MAGIC.length + 4;
     if (bytes.length < start || Array.from(bytes.subarray(0, MAGIC.length)).some((b, i) => b !== MAGIC.charCodeAt(i))) throw fail('magic', 'Das ist keine Buchaufgaben-Datei.');
     const len = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength).getUint32(MAGIC.length, true);
     if (bytes.length < start + len) throw fail('short', 'Die Datei ist unvollständig.');
     let dir;
     try { dir = JSON.parse(new TextDecoder().decode(bytes.subarray(start, start + len))); } catch (e) { throw fail('magic', 'Das ist keine Buchaufgaben-Datei.'); }
-    if (!dir || dir.pack !== PACK || !Array.isArray(dir.exercises)) throw fail('pack', 'Diese Datei gehört zu einem anderen Paket.');
+    if (!dir || dir.pack !== pack || !Array.isArray(dir.exercises)) throw fail('pack', 'Diese Datei gehört zu einem anderen Paket.');
     const base = start + len;
     if (dir.pages !== undefined && !Array.isArray(dir.pages)) throw fail('magic', 'Das ist keine Buchaufgaben-Datei.');
     if (dir.exercises.concat(dir.pages || []).some((e) => !(e.size > 0) || !(e.offset >= 0) || base + e.offset + e.size > bytes.length)) throw fail('short', 'Die Datei ist unvollständig.');

@@ -262,7 +262,7 @@
     const sec = App.SECTIONS.library;
     // Versuche zu Buchaufgaben stehen bei ihrer Aufgabe (Kategorie „Buchaufgaben“), nicht als einzelne Dateien in der Liste
     // Kapitel eigener Notizbücher stehen im Heft (heft.js), nicht als einzelne Dateien
-    const all = Array.from(S.files.values()).filter((f) => !f.exerciseId && !f.bookId);
+    const all = Array.from(S.files.values()).filter((f) => !f.exerciseId && !f.wbId && !f.bookId);
     const exMode = q.sec === 'exercise';
     let files = all;
     if (q.src) files = files.filter((f) => App.srcMatch(f, q.src));
@@ -402,7 +402,7 @@
       // Buchseiten aus dem Buchaufgaben-Paket verlassen die App nie – auf dem Zielgerät legt das Paket sie selbst wieder an
       let fl = Array.from(S.files.values()).filter((f) => !f.packFile);
       // eigene Versuche zu Buchaufgaben (Handschrift) werden nicht geteilt – im Komplett-Backup bleiben sie
-      if (share) fl = fl.filter((f) => !f.exerciseId);
+      if (share) fl = fl.filter((f) => !f.exerciseId && !f.wbId);
       if (share && sections) fl = fl.filter((f) => sections.includes(f.section === 'library' ? 'library' : f.section) || sections.includes('library'));
       if (share && sources) fl = fl.filter((f) => !f.source || sources.includes(f.source));
       for (const f of fl) { const b = await App.fileBlob(f.id); data.files.push({ meta: f, data: b ? await blobToB64(b) : null }); }
@@ -439,7 +439,7 @@
     }
     for (const x of data.files || []) {
       // Versuche zu Buchaufgaben haben keinen eigenen Blob (das Bild kommt aus dem Buchaufgaben-Paket)
-      if (S.files.has(x.meta.id) || (!x.data && !x.meta.exerciseId)) continue;
+      if (S.files.has(x.meta.id) || (!x.data && !x.meta.exerciseId && !x.meta.wbId)) continue;
       if (x.data) await App.db.put('blobs', { id: x.meta.id, blob: await b64ToBlob(x.data) });
       await App.db.put('files', x.meta); S.files.set(x.meta.id, x.meta); nf++;
     }

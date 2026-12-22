@@ -52,6 +52,12 @@
       if (!App.exercises || typeof App.exercises.load !== 'function') throw fail('KAPUTT');
       n = await App.exercises.load(file);
     } catch (e) {
+      // anderes Paket im selben Behälter: das Kanji-Workbook
+      if (e && e.code === 'pack' && App.workbook) {
+        let k;
+        try { k = await App.workbook.load(file); } catch (e2) { if (e2 && e2.code && e2.message) throw e2; throw fail('KAPUTT'); }
+        return { art: 'aufgaben', text: `Paket ‚${App.workbookLogic.TITLE}‘ eingelesen – ${k} Abschnitte` };
+      }
       if (e && e.code && e.message) throw e;
       throw fail('KAPUTT');
     }

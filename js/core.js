@@ -268,6 +268,7 @@ if (window.AbortController && window.AbortSignal && !AbortSignal.timeout) {
   App.db = {
     get: (store, key) => tx(store, 'readonly', (s) => s.get(key)),
     all: (store) => tx(store, 'readonly', (s) => s.getAll()),
+    keys: (store) => tx(store, 'readonly', (s) => s.getAllKeys()),
     put: (store, val) => tx(store, 'readwrite', (s) => s.put(val)).then(wrote(store, [keyOf(store, val)])),
     del: (store, key) => tx(store, 'readwrite', (s) => s.delete(key)).then(wrote(store, [key])),
     putMany: (store, vals) => tx(store, 'readwrite', (s) => { vals.forEach((v) => s.put(v)); }).then(wrote(store, vals.map((v) => keyOf(store, v)))),
@@ -489,9 +490,11 @@ if (window.AbortController && window.AbortSignal && !AbortSignal.timeout) {
     return f;
   };
   App.updateFile = async (f) => { S.files.set(f.id, f); await App.db.put('files', f); emit('files'); };
-  // Buchseiten aus dem Buchaufgaben-Paket (f.packFile) haben keinen eigenen Blob – ihr Inhalt liegt im Paket-Speicher
+  // Buchseiten aus dem Buchaufgaben-Paket (f.packFile) haben keinen eigenen Blob – ihr Inhalt liegt im Paket-Speicher;
+  // ebenso Versuche im Kanji-Workbook (f.wbId): ihre Seiten kommen aus dem Workbook-Paket
   App.fileBlob = async (id) => {
     const f = S.files.get(id);
+    if (f && f.wbId) return App.workbook ? App.workbook.pdfBlob(f.wbId) : undefined;
     return (await (f && f.packFile ? App.db.get('exblobs', f.packFile) : App.db.get('blobs', id)))?.blob;
   };
   // Mehrere Dateien in einem Rutsch löschen (samt Vorschaubild und Handschrift) – die Ansicht wird nur einmal neu gezeichnet
@@ -728,6 +731,7 @@ if (window.AbortController && window.AbortSignal && !AbortSignal.timeout) {
     if (App.wk) { try { await App.wk.load(); } catch (e) { console.error('WaniKani: Laden fehlgeschlagen', e); } }
     // Buchaufgaben-Paket: ein Fehler hier darf den Start nie verhindern
     if (App.exercises) { try { await App.exercises.init(); } catch (e) { console.error('Buchaufgaben: Laden fehlgeschlagen', e); } }
+    if (App.workbook) { try { await App.workbook.init(); } catch (e) { console.error('Kanji-Workbook: Laden fehlgeschlagen', e); } }
     await seed();
     await applyJlptIndexOnce();
     await clearClassLessonsOnce();

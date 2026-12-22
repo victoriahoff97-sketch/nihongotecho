@@ -292,9 +292,10 @@
       <div class="grp grp-end">
         ${bookable ? `<button class="btn btn-sm ${st.book ? 'btn-sec' : ''}" data-v="book" title="Buchlayout: zwei Seiten nebeneinander wie in einem Notizbuch">${icon('openBook')} Buch</button>` : ''}
         ${splittable ? `<button class="btn btn-sm ${st.split ? 'btn-sec' : ''}" data-v="split" title="Aufgabe und Schreibblatt nebeneinander (im Querformat)">${icon('columns')} Nebeneinander</button>` : ''}
+        ${opts.solution ? `<button class="btn btn-sm" data-v="key" title="Lösung aus dem Lösungsheft neben dem Blatt einblenden">${icon('check')} Lösung</button>` : ''}
         <button class="btn btn-sm" data-v="paper" title="Papier dieser Seite ändern (liniert, kariert, Kanji-Raster …)">Papier</button>
         <button class="icon-btn" data-v="addpage" title="Leere Seite anhängen">${icon('filePlus')}</button>
-        ${kind === 'pdf' ? `<button class="btn btn-sm" data-v="vocab" title="Vokabeln aus dieser PDF importieren">${icon('vocab')} Vokabeln auslesen</button>` : ''}
+        ${kind === 'pdf' && !opts.solution ? `<button class="btn btn-sm" data-v="vocab" title="Vokabeln aus dieser PDF importieren">${icon('vocab')} Vokabeln auslesen</button>` : ''}
         ${embedded && opts.onFullscreen ? `<button class="icon-btn" data-v="full" title="Vollbild">⛶</button>` : ''}
       </div>
       ${(opts.extraTools || []).length && !opts.extraInMenu ? `<div class="grp">${opts.extraTools.map((t) => `<button class="btn btn-sm" data-x="${esc(t.id)}">${t.icon ? icon(t.icon) : ''} ${esc(t.label)}</button>`).join('')}</div>` : ''}
@@ -307,17 +308,38 @@
         <button class="more-item" data-v="marksonly" title="Wenn an: Die Radierer lösen nur Verknüpfungen (Vokabel, Kanji …) und nehmen Textmarker weg – die Schrift bleibt">${icon('highlighter')}<span>Radierer: nur Markierungen</span><b data-state>${st.marksOnly ? 'an' : 'aus'}</b></button>
         ${splittable ? `<button class="more-item" data-v="typed" title="Antwort tippen statt mit dem Stift schreiben – beides bleibt am Versuch">${icon('edit')}<span>Mit der Tastatur antworten</span><b data-state>aus</b></button>` : ''}
         ${splittable ? `<button class="more-item" data-v="swap" title="Aufgabe links oder rechts (z. B. für Linkshänder)"${st.split ? '' : ' hidden'}>${icon('shuffle')}<span>Seiten tauschen</span></button>` : ''}
+        ${opts.solution ? `<button class="more-item" data-v="keyswap" title="Lösung links oder rechts vom Blatt (z. B. für Linkshänder)">${icon('shuffle')}<span>Lösung auf die andere Seite</span></button>` : ''}
         <div class="more-item more-zoom">${icon('zoomIn')}<span>Zoom</span><button class="icon-btn sm" data-v="zout" title="Verkleinern">${icon('zoomOut')}</button><button class="btn btn-sm btn-ghost" data-v="fit" title="Einpassen">100%</button><button class="icon-btn sm" data-v="zin" title="Vergrößern">${icon('zoomIn')}</button></div>
         <button class="more-item" data-v="print">${icon('print')}<span>Drucken / als PDF</span></button>
         <button class="more-item" data-v="help">${icon('help')}<span>Hilfe</span></button>
         ${embedded || f.bookId ? '' : `<button class="more-item danger" data-v="delete">${icon('trash')}<span>${kind === 'notebook' ? 'Blatt' : 'Datei'} löschen</span></button>`}
       </div></div>
       ${opts.promptHtml ? `<div class="viewer-prompt ${esc(opts.promptCls || '')}" title="${esc(opts.promptDe || '')}"><span class="vp-lbl">Frage</span><span class="vp-jp" lang="ja">${opts.promptHtml}</span>${opts.promptDe ? `<details class="vp-de"><summary>Deutsch</summary><span>${esc(opts.promptDe)}</span></details>` : ''}</div>` : ''}
-      <div class="viewer-scroll">${embedded ? '' : `<div class="viewer-name" data-title>${esc(f.name)}</div>`}<div class="viewer-pages"></div></div>`;
+      <div class="viewer-scroll">${embedded ? '' : `<div class="viewer-name" data-title>${esc(f.name)}</div>`}<div class="viewer-pages"></div></div>
+      ${opts.solution ? `<aside class="wb-key" hidden><div class="wb-key-head"><b>Lösung</b><span lang="ja">${esc(opts.solution.title || '')}</span>
+        <button class="icon-btn sm" data-k="swap" title="Lösung auf die andere Seite">${icon('shuffle')}</button><button class="icon-btn sm" data-k="close" title="Lösung ausblenden">${icon('close')}</button></div>
+        <div class="wb-key-body">${opts.solution.url ? `<img src="${esc(opts.solution.url)}" alt="Lösung aus dem Lösungsheft">` : `<p class="muted">${esc(opts.solution.missing || 'Keine Lösung vorhanden')}</p>`}</div></aside>` : ''}`;
     root.style.setProperty('--sec', 'var(--budo)'); // Datei-Betrachter gehört zur Bibliothek
     if (!embedded) document.body.style.overflow = 'hidden';
     const scroller = root.querySelector('.viewer-scroll');
     const pagesEl = root.querySelector('.viewer-pages');
+    // ---------- Lösung neben dem Blatt (Kanji-Workbook): erst auf Knopfdruck, Seite wie bei den Buchaufgaben (exSide) ----------
+    const keyEl = root.querySelector('.wb-key');
+    st.key = false;
+    const layoutKey = () => {
+      if (!keyEl) return;
+      keyEl.hidden = !st.key;
+      root.classList.toggle('wb-key-on', st.key);
+      if (!st.key) return;
+      const w = App.workbookLogic.keyWidth(root.clientWidth);
+      root.classList.toggle('wb-key-narrow', !w);
+      root.classList.toggle('wb-key-r', st.side === 'r');
+      root.style.setProperty('--wbk', w ? w + 'px' : '');
+      root.style.setProperty('--wbtop', scroller.offsetTop + 'px');
+    };
+    const setKey = (on) => { st.key = on; const b = root.querySelector('[data-v=key]'); if (b) b.classList.toggle('btn-sec', on); layoutKey(); };
+    const swapKey = () => { st.side = st.side === 'r' ? 'l' : 'r'; App.saveSettings({ exSide: st.side }); layoutKey(); };
+    if (keyEl) keyEl.addEventListener('click', (e) => { const k = e.target.closest('[data-k]'); if (!k) return; if (k.dataset.k === 'swap') swapKey(); else setKey(false); });
     const note = (t, ms = 2200) => { const n = document.createElement('div'); n.className = 'viewer-note'; n.textContent = t; scroller.appendChild(n); setTimeout(() => n.remove(), ms); };
 
     // ---------- Meine Stifte: Leiste + Einstellfenster ----------
@@ -692,7 +714,7 @@
     const rerender = App.debounce(() => st.pages.forEach((p) => { if (p.visible) renderPage(p); }), 250);
     // Breite ändert sich (Tablet gedreht, Sidebar, Pane war versteckt) → Seiten neu einpassen
     let lastW = scroller.clientWidth, lastH = scroller.clientHeight;
-    const ro = new ResizeObserver(() => { const w = scroller.clientWidth, h = scroller.clientHeight; if (w && (w !== lastW || ((st.book || splittable) && h !== lastH))) { lastW = w; lastH = h; layout(); st.pages.forEach((p) => { if (p.visible) drawInk(p); }); rerender(); } });
+    const ro = new ResizeObserver(() => { layoutKey(); const w = scroller.clientWidth, h = scroller.clientHeight; if (w && (w !== lastW || ((st.book || splittable) && h !== lastH))) { lastW = w; lastH = h; layout(); st.pages.forEach((p) => { if (p.visible) drawInk(p); }); rerender(); } });
     ro.observe(scroller);
     const setZoom = (z, cx, cy) => {
       z = App.clamp(z, 0.4, 4);
@@ -1480,6 +1502,8 @@
         if (st.split && !st.cols) note('Nebeneinander gibt es im Querformat – hochkant bleibt die Aufgabe über dem Blatt', 3200);
       }
       if (a === 'typed') setTyped(!st.typed);
+      if (a === 'key') setKey(!st.key);
+      if (a === 'keyswap') { if (!st.key) setKey(true); swapKey(); }
       if (a === 'print') printAll();
       if (a === 'help') { morePop.hidden = true; App.tour.start('blatt'); }
       if (a === 'delete' && await App.confirm(`„${f.name}“ endgültig löschen? Auch alles, was du darauf geschrieben hast.`)) {

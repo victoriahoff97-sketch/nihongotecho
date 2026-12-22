@@ -51,15 +51,17 @@
       .concat(pages.map((e, i) => ({ id: e.id, blob: new Blob([p.file(i)], { type: 'application/pdf' }) })));
     const d = Object.assign({}, p.dir, { exercises: p.dir.exercises.map((e) => { const c = Object.assign({}, e); delete c.offset; delete c.size; return c; }) },
       p.dir.pages ? { pages: pages.map((e) => { const c = Object.assign({}, e); delete c.offset; return c; }) } : {});
-    await App.db.replace([{ store: 'exblobs', clear: true, put: rows.concat({ id: DIR_KEY, dir: d }) }]);
+    // Im selben Speicher liegt das Kanji-Workbook: nur die eigenen Schlüssel ersetzen
+    await App.db.replace([{ store: 'exblobs', del: await ownKeys(), put: rows.concat({ id: DIR_KEY, dir: d }) }]);
     dir = d;
     dropUrls();
     await syncPages(true);
     return d.exercises.length;
   };
   // Entfernt nur die Buchbilder – die eigenen Versuche bleiben
-  X.remove = async () => { await App.db.clear('exblobs'); dir = null; dropUrls(); await syncPages(); };
+  X.remove = async () => { await App.db.delMany('exblobs', await ownKeys()); dir = null; dropUrls(); await syncPages(); };
 
+  const ownKeys = async () => (await App.db.keys('exblobs')).filter((k) => !App.workbookLogic.isOwnKey(k));
   X.blobOf = async (id) => (id === DIR_KEY ? undefined : ((await App.db.get('exblobs', id)) || {}).blob);
   X.url = async (id) => {
     if (urls.has(id)) return urls.get(id);

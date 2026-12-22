@@ -1020,6 +1020,22 @@ body.ink-fit #view { padding-bottom: 16px; }
 .viewer-pages.split > .vpage { grid-column: 2; }
 .viewer-pages.split > .vpage.ex-page { grid-column: 1; position: sticky; }
 .viewer-pages.split.split-r > .vpage { grid-column: 1; }
+/* Kanji-Workbook: Lösung aus dem Lösungsheft neben dem Blatt (workbook.js, ink.js); --wbk = Breite, --wbtop = Höhe der Leiste darüber */
+.wb-key { position: absolute; top: var(--wbtop, 52px); bottom: 0; left: 0; width: var(--wbk, 40%); display: flex; flex-direction: column; background: var(--card); border-right: 1px solid var(--line); z-index: 1; }
+.wb-key-r .wb-key { left: auto; right: 0; border-right: 0; border-left: 1px solid var(--line); }
+.wb-key-on .viewer-scroll { margin-left: var(--wbk); }
+.wb-key-on.wb-key-r .viewer-scroll { margin-left: 0; margin-right: var(--wbk); }
+.wb-key-head { display: flex; align-items: center; gap: 8px; padding: 6px 8px 6px 14px; border-bottom: 1px solid var(--line); background: var(--paper-2); }
+.wb-key-head span { flex: 1; min-width: 0; font-size: 13px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wb-key-body { flex: 1; overflow: auto; padding: 12px; background: #fff; }
+.wb-key-body img { display: block; width: 100%; height: auto; }
+/* zu schmal für zwei Spalten (hochkant): die Lösung liegt unten über dem Blatt */
+.wb-key-narrow .wb-key { top: auto; left: 0; right: 0; width: auto; height: 42%; border: 0; border-top: 1px solid var(--line); }
+.wb-key-on.wb-key-narrow .viewer-scroll { margin: 0 0 42vh 0; }
+.wb-key-narrow .wb-key-body img { max-width: 560px; }
+.wb-atts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.wb-att { display: flex; align-items: center; gap: 8px; padding: 4px 4px 4px 10px; border: 1px solid var(--line); border-radius: 10px; cursor: pointer; background: var(--paper-2); }
+.wb-att:hover { border-color: var(--line-2); }
 .viewer-pages.split.split-r > .vpage.ex-page { grid-column: 2; }
 /* Buchaufgabe mit der Tastatur: Antwortfeld an der Stelle der Schreibblätter */
 .ex-typed { display: flex; flex-direction: column; gap: 8px; flex: none; box-sizing: border-box; max-width: 100%; padding: 16px 18px 18px; background: var(--card); color: var(--ink); border-radius: 12px; box-shadow: 0 4px 18px rgba(0,0,0,.35); }

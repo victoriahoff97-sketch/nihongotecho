@@ -1005,7 +1005,7 @@
     // PDF-Inhalt (Textebene); diese Dateien erscheinen nur dort, nicht nochmal bei den Datei-Namen
     const textRes = q.q ? App.pdfText.search(Array.from(S.files.values()), q.q) : [];
     const inText = new Set(textRes.map((r) => r.file.id));
-    const fileRes = q.q ? Array.from(S.files.values()).filter((f) => !inText.has(f.id) && !f.exerciseId).filter((f) => (f.name + ' ' + (f.tags || []).join(' ') + ' ' + (f.note || '')).toLowerCase().includes(q.q.toLowerCase().replace(/^#/, ''))) : [];
+    const fileRes = q.q ? Array.from(S.files.values()).filter((f) => !inText.has(f.id) && !f.exerciseId && !f.wbId).filter((f) => (f.name + ' ' + (f.tags || []).join(' ') + ' ' + (f.note || '')).toLowerCase().includes(q.q.toLowerCase().replace(/^#/, ''))) : [];
     view.innerHTML = `<div class="page-head"><div class="titles"><h1>Suche <span class="jp-title">検索</span></h1><p>${res.length + fileRes.length + textRes.length} Treffer für „${esc(q.q || '')}“${JP.looksRomaji(q.q) ? ` · auch als <span lang="ja">${esc(JP.romaji(q.q))}</span>` : ''}</p></div></div>
       ${['vocab', 'grammar', 'kanji', 'phrase', 'session', 'prompt', 'answer', 'journal', 'notebook'].filter((t) => groups.has(t)).map((t) => {
         const s = App.SECTIONS[t];
