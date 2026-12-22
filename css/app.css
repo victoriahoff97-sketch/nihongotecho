@@ -1033,6 +1033,9 @@ body.ink-fit #view { padding-bottom: 16px; }
 .wb-key-narrow .wb-key { top: auto; left: 0; right: 0; width: auto; height: 42%; border: 0; border-top: 1px solid var(--line); }
 .wb-key-on.wb-key-narrow .viewer-scroll { margin: 0 0 42vh 0; }
 .wb-key-narrow .wb-key-body img { max-width: 560px; }
+.wb-lessons { margin: 4px 0 14px; gap: 6px; }
+.wb-lessons .chip { min-width: 40px; justify-content: center; text-decoration: none; }
+.wb-lessons .chip.wb-done:not(.on) { border-color: var(--sec); background: var(--sec-soft); }
 .wb-atts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 .wb-att { display: flex; align-items: center; gap: 8px; padding: 4px 4px 4px 10px; border: 1px solid var(--line); border-radius: 10px; cursor: pointer; background: var(--paper-2); }
 .wb-att:hover { border-color: var(--line-2); }

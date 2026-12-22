@@ -49,6 +49,10 @@
   };
 
   const lessons = (sections) => Array.from(new Set(sections.map((s) => s.lesson))).sort((a, b) => a - b);
+  // Die Zusatzübungen am Buchende (追加練習) laufen als Lektion 33
+  const EXTRA = 33;
+  const lessonTitle = (l) => (+l === EXTRA ? '追加練習' : `第${l}課`);
+  const lessonChip = (l) => (+l === EXTRA ? '追加' : String(l));
   const forLesson = (sections, lesson) => sections.filter((s) => String(s.lesson) === String(lesson));
   const attemptName = (sec, n) => `Kanji-Workbook ${sec.label} · Versuch ${n}`;
   // Versuche eines Abschnitts, der neueste zuerst
@@ -58,5 +62,5 @@
   const KEY = { MIN_W: 800, SHARE: 0.42, MAX: 620 };
   const keyWidth = (cw) => (cw >= KEY.MIN_W ? Math.min(Math.round(cw * KEY.SHARE), KEY.MAX) : null);
 
-  App.workbookLogic = { PACK, TITLE, DIR_KEY, BOOK_OFF, pdfKey, keyKey, isOwnKey, bookPages, buildDir, unpack, checkList, lessons, forLesson, attemptName, attemptsOf, KEY, keyWidth };
+  App.workbookLogic = { PACK, TITLE, DIR_KEY, BOOK_OFF, pdfKey, keyKey, isOwnKey, bookPages, buildDir, unpack, checkList, lessons, EXTRA, lessonTitle, lessonChip, forLesson, attemptName, attemptsOf, KEY, keyWidth };
 })(window.App);

@@ -732,6 +732,7 @@ if (window.AbortController && window.AbortSignal && !AbortSignal.timeout) {
     // Buchaufgaben-Paket: ein Fehler hier darf den Start nie verhindern
     if (App.exercises) { try { await App.exercises.init(); } catch (e) { console.error('Buchaufgaben: Laden fehlgeschlagen', e); } }
     if (App.workbook) { try { await App.workbook.init(); } catch (e) { console.error('Kanji-Workbook: Laden fehlgeschlagen', e); } }
+    if (App.workbook) App.workbook.autoload(); // Web-Version: verschlüsseltes Workbook im Hintergrund holen (wartet nicht)
     await seed();
     await applyJlptIndexOnce();
     await clearClassLessonsOnce();

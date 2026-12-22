@@ -7,6 +7,12 @@
 (function (App) {
   App.NEWS = [
     {
+      id: '2026-12-22-kanji-workbook-2', date: '22. Dezember',
+      items: [
+        { t: 'Kanji-Workbook komplett', d: 'Alle 32 Kapitel und Zusatzübungen unter Üben › Kanji-Workbook. Ist Genki freigeschaltet, lädt es sich von selbst. Oben wählst du das Kapitel.' },
+      ],
+    },
+    {
       id: '2026-12-22-kanji-workbook', date: '22. Dezember',
       items: [
         { t: 'Kanji-Workbook mit dem Stift', d: 'Mit der Workbook-Paket-Datei gibt es unter Üben die Kachel „Kanji-Workbook“: auf die Buchseiten schreiben, „Lösung“ klappt das Lösungsheft daneben auf.' },

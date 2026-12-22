@@ -19,18 +19,38 @@
   const ownKeys = () => W.sections().flatMap((s) => [L.pdfKey(s.id), L.keyKey(s.id)]).concat(L.DIR_KEY);
 
   // Paket-Datei einlesen. Alles oder nichts; die Genki-Buchaufgaben im selben Speicher bleiben unberührt.
-  W.load = async (file) => {
+  W.load = async (file, encV) => {
     const p = XL.parsePack(new Uint8Array(await file.arrayBuffer()), L.PACK);
     const parts = L.unpack(p);
     const rows = parts.flatMap(({ sec, key, pdf }) => [
       { id: L.pdfKey(sec.id), blob: new Blob([pdf], { type: 'application/pdf' }) },
       { id: L.keyKey(sec.id), blob: new Blob([key], { type: 'image/webp' }) },
     ]);
-    const d = { pack: p.dir.pack, title: p.dir.title, stand: p.dir.stand, sections: p.dir.sections };
+    const d = { pack: p.dir.pack, title: p.dir.title, stand: p.dir.stand, sections: p.dir.sections, encV: encV || null };
     await App.db.replace([{ store: 'exblobs', del: ownKeys(), put: rows.concat({ id: L.DIR_KEY, dir: d }) }]);
     dir = d;
     dropUrls();
     return d.sections.length;
+  };
+  // Web-Version: das Workbook liegt verschlüsselt bei (build-web.mjs setzt window.KLL_ENC = { url, v }).
+  // Ist Genki freigeschaltet, holt die App es einmal selbst, entschlüsselt es mit dem Genki-Schlüssel und legt es ab –
+  // kein Einlesen einer Datei nötig. Kommt eine neue Fassung (anderes v), wird sie beim nächsten Start ersetzt.
+  let autoRun = null;
+  W.encPending = () => !!(window.KLL_ENC && !(dir && dir.encV === window.KLL_ENC.v));
+  W.autoload = () => {
+    if (!W.encPending() || autoRun) return autoRun || Promise.resolve(false);
+    autoRun = (async () => {
+      const key = App.genki && App.genki.key ? await App.genki.key() : null;
+      if (!key) return false;
+      const res = await fetch(window.KLL_ENC.url);
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const bytes = new Uint8Array(await res.arrayBuffer());
+      const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: bytes.slice(0, 12) }, key, bytes.slice(12));
+      await W.load(new Blob([plain]), window.KLL_ENC.v);
+      return true;
+    })().catch((e) => { console.error('Kanji-Workbook: Laden fehlgeschlagen', e); return false; })
+      .then((ok) => { autoRun = null; if (ok) { App.toast('Kanji-Workbook ist da – unter Üben'); App.render(true); } return ok; });
+    return autoRun;
   };
   // Entfernt nur die Buchseiten – was du geschrieben hast, bleibt
   W.remove = async () => { await App.db.delMany('exblobs', ownKeys()); dir = null; dropUrls(); };
@@ -76,7 +96,16 @@
   };
 
   // ---------- Paket-Karte (Seite „Pakete“) ----------
-  W.card = () => `<div class="card" data-wb-pack>
+  // Web-Version (KLL_ENC): kommt mit der Genki-Freischaltung, keine Datei zum Einlesen
+  const encCard = () => `<div class="card" data-wb-pack>
+      <div class="row between"><h3>${esc(L.TITLE)}</h3>${dir ? '<span class="pack-status ok">Geladen</span>' : ''}</div>
+      <p class="small muted">${dir && !W.encPending()
+    ? `${W.sections().length} Abschnitte aus ${L.lessons(W.sections()).length} Lektionen. Kommt mit der Genki-Freischaltung und bleibt auf dem Gerät. <a href="#/ueben/workbook">Zum Workbook</a>`
+    : autoRun ? 'Wird gerade geladen und entschlüsselt (etwa 50 MB) …'
+      : 'Die Seiten des Kanji-Workbooks zum Beschreiben mit dem Stift, mit dem Lösungsheft zum Vergleichen. Kommt automatisch, sobald Genki mit deinem Code freigeschaltet ist.'}</p>
+      ${dir ? `<div class="row"><a class="btn" href="#/ueben/workbook">${icon('edit')} Öffnen</a></div>` : ''}</div>`;
+  W.card = () => (window.KLL_ENC ? encCard() : fileCard());
+  const fileCard = () => `<div class="card" data-wb-pack>
       <div class="row between"><h3>${esc(L.TITLE)}</h3>${dir ? '<span class="pack-status ok">Geladen</span>' : ''}</div>
       <p class="small muted">${dir
     ? `${W.sections().length} Abschnitte aus ${L.lessons(W.sections()).length} Lektion(en) · Stand ${esc(App.fmtDate(dir.stand))}. <a href="#/ueben/workbook">Zum Workbook</a>`
@@ -119,13 +148,24 @@
     </div>`;
   };
   App.route('/workbook', () => { location.replace('#/ueben/workbook'); }); // alte Adresse
-  App.route('/ueben/workbook', (view) => {
+  // Welches Kapitel zeigen: ?l=… aus der Leiste, sonst das zuletzt bearbeitete, sonst das erste
+  const lastLesson = (secs) => {
+    const f = Array.from(App.store.files.values()).filter((x) => x.wbId).sort((a, b) => b.created - a.created)[0];
+    const s = f && secs.find((x) => x.id === f.wbId);
+    return s ? s.lesson : (secs[0] || {}).lesson;
+  };
+  const lessonBar = (secs, cur) => {
+    const done = new Set(Array.from(App.store.files.values()).filter((x) => x.wbId).map((x) => (secs.find((s) => s.id === x.wbId) || {}).lesson));
+    return `<div class="chips wb-lessons">${L.lessons(secs).map((l) => `<a class="chip${String(l) === String(cur) ? ' on' : ''}${done.has(l) ? ' wb-done' : ''}" href="#/ueben/workbook?l=${l}" title="${esc(L.lessonTitle(l))}${done.has(l) ? ' – schon bearbeitet' : ''}" lang="ja">${esc(L.lessonChip(l))}</a>`).join('')}</div>`;
+  };
+  App.route('/ueben/workbook', (view, p, q) => {
     const secs = W.sections();
+    const cur = q && q.l && L.lessons(secs).some((l) => String(l) === String(q.l)) ? +q.l : lastLesson(secs);
     const orphans = Array.from(App.store.files.values()).some((f) => f.wbId);
     view.innerHTML = `<div class="sec-kanji"><div class="crumbs"><a href="#/ueben">Üben</a> › Kanji-Workbook</div><div class="page-head"><div class="titles"><h1>Kanji-Workbook <span class="jp-title">練</span></h1>
       <p>Kanji Look and Learn: Seiten mit dem Stift bearbeiten, dann im Blatt mit „Lösung“ das Lösungsheft daneben aufklappen.</p></div></div>
-      ${!dir ? `<div class="empty-state"><div class="big">練</div><h3>Workbook-Paket nicht geladen</h3><p class="muted">Die Seiten kommen aus der Paket-Datei „Kanji-Workbook“. <a href="#/pakete">Zu den Paketen</a>${orphans ? ' – deine Versuche bleiben erhalten.' : ''}</p></div>`
-    : L.lessons(secs).map((l) => `<div class="group-head"><h2>第${esc(l)}課</h2><span class="line"></span></div><div class="stack">${L.forLesson(secs, l).map(secCard).join('')}</div>`).join('')}</div>`;
+      ${!dir ? `<div class="empty-state"><div class="big">練</div><h3>${window.KLL_ENC ? (autoRun ? 'Workbook wird geladen …' : 'Kommt mit der Genki-Freischaltung') : 'Workbook-Paket nicht geladen'}</h3><p class="muted">${window.KLL_ENC ? 'Sobald Genki mit deinem Code freigeschaltet ist, lädt die App die Seiten einmal selbst.' : 'Die Seiten kommen aus der Paket-Datei „Kanji-Workbook“.'} <a href="#/pakete">Zu den Paketen</a>${orphans ? ' – deine Versuche bleiben erhalten.' : ''}</p></div>`
+    : `${lessonBar(secs, cur)}<div class="group-head"><h2 lang="ja">${esc(L.lessonTitle(cur))}</h2><span class="line"></span></div><div class="stack">${L.forLesson(secs, cur).map(secCard).join('')}</div>`}</div>`;
   });
 
   document.addEventListener('click', async (e) => {
@@ -147,3 +187,4 @@
     if (open) W.open(open.dataset.wbOpen);
   });
 })(window.App);
+window.KLL_ENC = {"url":"packs/kll-workbook.bin?v=483b173704c8","v":"483b173704c8"}; // Web-Version: Workbook verschlüsselt (build-web.mjs)
