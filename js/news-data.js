@@ -7,6 +7,15 @@
 (function (App) {
   App.NEWS = [
     {
+      id: '2026-12-23-kanji-workbook-balken', date: '23. Dezember',
+      items: [
+        { t: 'Kanji-Workbook übersichtlicher', d: 'Jedes Kapitel ist jetzt ein Balken: links die Kanji der Lektion, rechts die Übungen mit deinem Stand. Die Seite springt zum Kapitel, an dem du zuletzt warst.' },
+        { t: 'Genki II Workbook', d: 'Alle Arbeitsblätter von Lektion 13 bis 23 zum Ausfüllen mit dem Stift, das Lösungsheft klappst du im Blatt daneben auf. Unter Üben, kommt mit dem Genki-Code.' },
+        { t: 'Lösungen zu den Buchaufgaben', d: 'Bei Genki-Buchaufgaben mit fester Antwort gibt es jetzt den Knopf „Lösung“ – auf der Aufgabe und im Blatt neben deinem Versuch. Freie Sprechübungen haben keine.' },
+        { t: 'Eine Datei für alles von Genki', d: 'Die Datei „Genki-Komplett“ enthält Buchaufgaben, Lösungen und beide Workbooks. Einmal unter Pakete öffnen, dann ist alles auf dem Gerät.' },
+      ],
+    },
+    {
       id: '2026-12-22-kanji-workbook-2', date: '22. Dezember',
       items: [
         { t: 'Kanji-Workbook komplett', d: 'Alle 32 Kapitel und Zusatzübungen unter Üben › Kanji-Workbook. Ist Genki freigeschaltet, lädt es sich von selbst. Oben wählst du das Kapitel.' },

@@ -1033,9 +1033,38 @@ body.ink-fit #view { padding-bottom: 16px; }
 .wb-key-narrow .wb-key { top: auto; left: 0; right: 0; width: auto; height: 42%; border: 0; border-top: 1px solid var(--line); }
 .wb-key-on.wb-key-narrow .viewer-scroll { margin: 0 0 42vh 0; }
 .wb-key-narrow .wb-key-body img { max-width: 560px; }
-.wb-lessons { margin: 4px 0 14px; gap: 6px; }
-.wb-lessons .chip { min-width: 40px; justify-content: center; text-decoration: none; }
-.wb-lessons .chip.wb-done:not(.on) { border-color: var(--sec); background: var(--sec-soft); }
+.wb-lessons { display: flex; flex-direction: column; gap: 10px; }
+.wb-lesson { display: grid; grid-template-columns: 72px minmax(0, 1fr) minmax(200px, 250px); gap: 14px; align-items: center; padding: 12px 14px; scroll-margin-top: 70px; }
+.wb-lesson.wb-done { border-color: var(--sec); box-shadow: inset 5px 0 0 var(--sec); }
+.wb-num { text-align: center; border-right: 1px solid var(--line); padding-right: 10px; }
+.wb-num b { display: block; font-size: 30px; font-weight: 600; line-height: 1.1; color: var(--sec); }
+.wb-num span { font-size: 13px; color: var(--muted); }
+.wb-kj { display: flex; flex-wrap: wrap; gap: 4px; }
+.wb-kj i { font-style: normal; font-size: 18px; width: 31px; height: 31px; display: flex; align-items: center; justify-content: center; border-radius: 8px; background: var(--sec-soft); color: var(--sec); }
+.wb-kj i.b { background: transparent; border: 1.5px solid color-mix(in srgb, var(--sec) 35%, transparent); }
+.wb-kc { font-size: 12px; color: var(--muted); margin-top: 6px; }
+.wb-exs { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.wb-ex { display: flex; align-items: center; gap: 4px; border: 1px solid var(--line); border-radius: 10px; background: var(--paper-2); padding-right: 4px; }
+.wb-ex.on { border-color: var(--sec); background: var(--sec-soft); }
+.wb-ex-main { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 6px; padding: 8px 10px; background: none; border: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.wb-ex-name { font-weight: 600; }
+.wb-ex-pg { font-size: 13px; }
+.wb-ex-st { margin-left: auto; font-size: 12px; color: var(--muted); white-space: nowrap; }
+.wb-ex.on .wb-ex-st { color: var(--sec); }
+.wb-ex-btn { width: 30px; height: 30px; flex: none; }
+.wb-exs .wb-atts { margin: 0 0 4px; }
+.wb-lesson-g { grid-template-columns: 72px minmax(0, 1fr); align-items: start; }
+.wb-lesson-g .wb-num { align-self: stretch; display: flex; flex-direction: column; justify-content: center; }
+.wb-exs-g { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 8px; align-items: start; }
+.wb-exs-g .wb-atts { grid-column: 1 / -1; }
+.wb-sub { grid-column: 1 / -1; font-size: 12px; color: var(--muted); margin: 4px 0 -2px 2px; }
+.wb-exs-g .wb-ex-main { flex-wrap: wrap; row-gap: 0; }
+@media (max-width: 720px) {
+  .wb-lesson { grid-template-columns: 52px minmax(0, 1fr); }
+  .wb-num b { font-size: 24px; }
+  .wb-exs { grid-column: 1 / -1; }
+  .wb-exs-g { grid-template-columns: 1fr; }
+}
 .wb-atts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 .wb-att { display: flex; align-items: center; gap: 8px; padding: 4px 4px 4px 10px; border: 1px solid var(--line); border-radius: 10px; cursor: pointer; background: var(--paper-2); }
 .wb-att:hover { border-color: var(--line-2); }
@@ -1829,6 +1858,8 @@ a.r:hover { border-color: var(--sec); color: var(--sec); }
 .ex-img { display: block; height: 120px; overflow: hidden; background: #fff; }
 .ex-img img { display: block; width: 100%; }
 .ex-cap { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 12px; font-size: 13px; font-weight: 800; border-top: 3px solid var(--sec); }
+.ex-sol { margin-top: 16px; }
+.ex-sol .ex-full { margin-top: 6px; max-width: 620px; }
 .ex-full { display: block; width: 100%; max-width: 860px; margin-top: 14px; background: #fff; border: 1px solid var(--line); border-radius: 10px; }
 .ex-attempt { cursor: pointer; }
 .ex-typed-prev { margin-top: 8px; padding: 8px 10px; background: var(--bg); border-radius: 8px; font-family: var(--font-jp); font-size: 15px; line-height: 1.5; white-space: pre-line; overflow-wrap: anywhere; }

@@ -104,7 +104,11 @@
     const defaultsFor = attemptDefaults(f);
     const root = document.createElement('div');
     $('#overlay-root').appendChild(root);
-    const ctrl = await App.ink.mount(root, fileId, { embedded: false, extraInMenu: true, typed, // die Leiste bleibt einzeilig
+    // Lösung aus dem Genki-Lösungsheft: Knopf nur, wenn es zu dieser Aufgabe eine gibt (freie Sprechübungen haben keine)
+    const S = App.exSolutions, ex = f && X.get(f.exerciseId);
+    const solUrl = S && ex && S.has(ex.id) ? await S.url(ex.id) : '';
+    const solution = solUrl ? { url: solUrl, title: `${L.bookOf(ex.lesson)} · ${L.title(ex)}` } : undefined;
+    const ctrl = await App.ink.mount(root, fileId, { embedded: false, extraInMenu: true, typed, solution, // die Leiste bleibt einzeilig
       // onClick(text): markierter Text aus der getippten Antwort füllt das Formular vor
       extraTools: [['vocab', 'Neue Vokabel'], ['grammar', 'Neue Grammatik'], ['phrase', 'Neuer Ausdruck']].map(([type, label]) => ({ id: type, label, icon: 'plus',
         onClick: (t) => App.newLinked(type, App.selDefaults(type, defaultsFor(type), t)) })),
@@ -135,6 +139,7 @@
       const err = card.querySelector('[data-ex-err]');
       err.hidden = true;
       try {
+        if (await App.paket.isSammel(file)) { const r = await App.paket.open(file); App.toast(r.text); App.render(true); return; }
         const n = await X.load(file);
         App.toast(`${TITLE}: ${n} Aufgaben${X.pages().length ? ` und ${X.pages().length} Buchseiten-PDFs` : ''} geladen`);
         App.render(true);
@@ -171,11 +176,12 @@
     if (!ex && !atts.length) { view.innerHTML = '<div class="empty-state"><h3>Aufgabe nicht gefunden</h3><p class="muted">Ist das Buchaufgaben-Paket geladen? <a href="#/pakete">Zu den Paketen</a></p></div>'; return; }
     const lesson = ex ? ex.lesson : atts[0].lesson;
     const gram = ex ? (ex.grammar || []).map((g) => App.item(g)).filter(Boolean) : [];
+    const sol = ex && App.exSolutions && App.exSolutions.has(ex.id); // Lösung aus dem Lösungsheft vorhanden
     view.innerHTML = `<div class="sec-grammar"><div class="crumbs"><a href="#/bibliothek">Bibliothek</a> › <a href="${X.libHref()}">Buchaufgaben</a> › <a href="${X.libHref(lesson)}">${L.bookOf(lesson)} · Lektion ${esc(lesson)}</a></div>
       <div class="card pad-lg"><div class="row between" style="align-items:flex-start"><div><h1 style="font-size:24px">Buchaufgabe ${esc(ex ? L.title(ex) : '')}</h1>
         ${gram.length ? `<div class="row small" style="margin-top:6px">${gram.map((g) => `<a class="badge" style="text-decoration:none" href="${App.link(g)}">${esc(g.title)}</a>`).join('')}</div>` : ''}</div>
-        ${ex ? `<div class="row" style="flex-wrap:wrap;justify-content:flex-end"><button class="btn" data-ex-new="${esc(ex.id)}" data-ex-typed-new title="Neuer Versuch mit der Tastatur: Antwort tippen statt mit dem Stift schreiben">⌨ Tippen</button><button class="btn btn-primary" data-ex-new="${esc(ex.id)}">${icon('plus')} Neuer Versuch</button></div>` : ''}</div>
-        ${ex ? `<img class="ex-full" data-ex-img="${esc(ex.id)}" alt="Aufgabe aus dem Lehrbuch">` : `<p class="muted">${dir ? 'Diese Aufgabe ist im geladenen Paket nicht enthalten.' : 'Das Buchaufgaben-Paket ist auf diesem Gerät nicht geladen (<a href="#/pakete">Pakete</a>).'} Deine Versuche bleiben erhalten.</p>`}</div>
+        ${ex ? `<div class="row" style="flex-wrap:wrap;justify-content:flex-end">${sol ? `<button class="btn" data-ex-sol aria-expanded="false" title="Lösung aus dem Lösungsheft unter der Aufgabe aufklappen">${icon('check')} Lösung</button>` : ''}<button class="btn" data-ex-new="${esc(ex.id)}" data-ex-typed-new title="Neuer Versuch mit der Tastatur: Antwort tippen statt mit dem Stift schreiben">⌨ Tippen</button><button class="btn btn-primary" data-ex-new="${esc(ex.id)}">${icon('plus')} Neuer Versuch</button></div>` : ''}</div>
+        ${ex ? `<img class="ex-full" data-ex-img="${esc(ex.id)}" alt="Aufgabe aus dem Lehrbuch">${sol ? `<div class="ex-sol" data-ex-sol-box="${esc(ex.id)}" hidden><div class="small muted">Lösung aus dem Lösungsheft</div><img class="ex-full" alt="Lösung aus dem Lösungsheft"></div>` : ''}` : `<p class="muted">${dir ? 'Diese Aufgabe ist im geladenen Paket nicht enthalten.' : 'Das Buchaufgaben-Paket ist auf diesem Gerät nicht geladen (<a href="#/pakete">Pakete</a>).'} Deine Versuche bleiben erhalten.</p>`}</div>
       <div class="section-title">Deine Versuche</div>
       ${atts.length ? `<div class="ex-grid wide">${atts.map((f, i) => `<div class="card ex-attempt" data-ex-open="${esc(f.id)}"><div class="row between"><b>Versuch ${atts.length - i}</b><span class="row" style="gap:4px"><span class="small muted">${esc(when(f.created))}</span>
         <button class="icon-btn" data-ex-del="${esc(f.id)}" title="Versuch löschen">${icon('trash')}</button></span></div>${L.typedPreview(f.typed) ? `<div class="ex-typed-prev" lang="ja" data-ex-typed>${esc(L.typedPreview(f.typed))}</div>` : ''}<canvas data-ex-prev="${esc(f.id)}"></canvas><div class="small muted" data-ex-empty hidden>noch leer</div></div>`).join('')}</div>`
@@ -209,6 +215,17 @@
     if (pick) { pickPack(pick.closest('[data-ex-pack]')); return; }
     if (e.target.closest('[data-ex-remove]')) {
       if (await App.confirm('Buchaufgaben-Paket von diesem Gerät entfernen? Deine Versuche bleiben erhalten; die Aufgabenbilder kommen zurück, sobald du die Paket-Datei wieder einliest.', { ok: 'Entfernen' })) { await X.remove(); App.toast('Buchaufgaben-Paket entfernt'); App.render(true); }
+      return;
+    }
+    const solBtn = e.target.closest('[data-ex-sol]');
+    if (solBtn) {
+      const box = document.querySelector('[data-ex-sol-box]');
+      if (!box) return;
+      const im = box.querySelector('img');
+      if (!im.src) im.src = await App.exSolutions.url(box.dataset.exSolBox);
+      box.hidden = !box.hidden; solBtn.setAttribute('aria-expanded', String(!box.hidden));
+      solBtn.classList.toggle('on', !box.hidden);
+      if (!box.hidden) box.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
       return;
     }
     const nw = e.target.closest('[data-ex-new]');

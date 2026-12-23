@@ -1,4 +1,4 @@
-/* Nihongo Techō – Paket oder Backup öffnen: eine Eingabe für Backup (.json), Paket (.ntpaket) und ZIP mit genau einer davon.
+/* Nihongo Techō – Paket oder Backup öffnen: eine Eingabe für Backup (.json), Paket (.ntpaket, auch als Sammeldatei) und ZIP mit genau einer davon.
    Erst erkennen, dann importieren – bei jeder Unklarheit wird nichts importiert. */
 'use strict';
 (function (App) {
@@ -10,6 +10,7 @@
     BACKUP: 'Import fehlgeschlagen – die Backup-Datei ist beschädigt.',
     VOLL: 'Der Speicher dieses Geräts ist voll. Es ist nichts verloren gegangen – schaffe Platz und öffne die Datei noch einmal.',
     KAPUTT: 'Diese Paket-Datei ist beschädigt oder zu alt.',
+    UNVOLLSTAENDIG: 'Die Datei ist unvollständig – bitte noch einmal herunterladen.',
   };
   const fail = (code) => Object.assign(new Error(MSG[code] || MSG.FREMD), { code });
 
@@ -52,11 +53,12 @@
       if (!App.exercises || typeof App.exercises.load !== 'function') throw fail('KAPUTT');
       n = await App.exercises.load(file);
     } catch (e) {
-      // anderes Paket im selben Behälter: das Kanji-Workbook
+      if (isQuota(e)) throw fail('VOLL');
+      // anderes Paket im selben Behälter: eins der Workbooks (Kanji Look and Learn, Genki II)
       if (e && e.code === 'pack' && App.workbook) {
         let k;
-        try { k = await App.workbook.load(file); } catch (e2) { if (e2 && e2.code && e2.message) throw e2; throw fail('KAPUTT'); }
-        return { art: 'aufgaben', text: `Paket ‚${App.workbookLogic.TITLE}‘ eingelesen – ${k} Abschnitte` };
+        try { k = await App.workbook.load(file); } catch (e2) { if (isQuota(e2)) throw fail('VOLL'); if (e2 && e2.code && e2.message) throw e2; throw fail('KAPUTT'); }
+        return { art: 'aufgaben', text: `Paket ‚${k.title}‘ eingelesen – ${k.n} Abschnitte` };
       }
       if (e && e.code && e.message) throw e;
       throw fail('KAPUTT');
@@ -66,6 +68,29 @@
     const pdfs = d && d.pages ? d.pages.length : 0;
     return { art: 'aufgaben', text: `Paket ‚${titel}‘ eingelesen – ${n} Aufgaben${pdfs ? `, ${pdfs} Buchseiten-PDFs` : ''}` };
   };
+
+  // Sammeldatei: erst alles prüfen, dann ein Paket nach dem anderen einlesen (nur das jeweilige liegt im Speicher)
+  const importSammel = async (file) => {
+    const bytes = async (a, b) => new Uint8Array(await file.slice(a, b).arrayBuffer());
+    const head = await bytes(0, L.SET_HEAD);
+    if (head.length < L.SET_HEAD) throw fail('UNVOLLSTAENDIG');
+    const dirEnd = L.SET_HEAD + L.setDirLen(head);
+    if (dirEnd > file.size) throw fail('UNVOLLSTAENDIG');
+    let parts;
+    try { parts = L.setParts(await bytes(L.SET_HEAD, dirEnd), file.size); } catch (e) { throw fail(e.code); }
+    for (const p of parts) if (L.kind(await bytes(p.start, p.start + 64)) !== 'ntpaket') throw fail('KAPUTT');
+    const done = [];
+    for (const p of parts) {
+      if (App.toast) App.toast(`${p.name} wird eingelesen (${done.length + 1} von ${parts.length}) …`);
+      try { await importAufgaben(new File([file.slice(p.start, p.end)], p.name + '.ntpaket')); } catch (e) {
+        throw Object.assign(new Error(`${p.name}: ${e.message}${done.length ? ` Schon eingelesen: ${done.join(', ')}.` : ''}`), { code: e.code });
+      }
+      done.push(p.name);
+    }
+    return { art: 'aufgaben', text: `Alles eingelesen: ${done.join(', ')}` };
+  };
+  // Für die Karten der einzelnen Pakete: dort darf auch die Sammeldatei gewählt werden
+  const isSammel = async (file) => L.kind(new Uint8Array(await file.slice(0, 64).arrayBuffer())) === 'sammel';
 
   const open = async (file) => {
     // Nur den Anfang lesen; große Backups werden nicht vorab kopiert (nur ZIP muss ganz in den Speicher)
@@ -78,13 +103,14 @@
       if (e.size > MAX_ZIP_ENTRY) throw fail('PAKET_ZIP');
       const inner = await inflate(bytes, e);
       k = L.kind(inner.subarray(0, 64));
-      if (k !== 'json' && k !== 'ntpaket') throw fail('PAKET_INHALT');
+      if (k !== 'json' && k !== 'ntpaket' && k !== 'sammel') throw fail('PAKET_INHALT');
       target = new File([inner], e.name.split('/').pop(), k === 'json' ? { type: 'application/json' } : {});
     }
     if (k === 'json') return importBackup(target);
     if (k === 'ntpaket') return importAufgaben(target);
+    if (k === 'sammel') return importSammel(target);
     throw fail('FREMD');
   };
 
-  App.paket = { open };
+  App.paket = { open, isSammel };
 })(window.App);
