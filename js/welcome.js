@@ -92,8 +92,8 @@
       dismissed: App.lsGet('welcome') === 'off',
     });
     if (!res.show) return '';
-    // Genki-Aufgaben kommen als eigene Datei (nie über die Webadresse): Hinweis, solange keine eingelesen sind
-    const aufgabenLine = App.exercises && !App.exercises.dir()
+    // Genki-Aufgaben kommen in der Web-Version mit dem Genki-Code, sonst als eigene Datei: Hinweis, solange keine eingelesen sind
+    const aufgabenLine = App.exercises && !App.exercises.dir() && !window.GKA_ENC
       ? `<p class="muted small welcome-dict" data-welcome-aufgaben>Genki-Aufgaben: Die Übungsaufgaben aus dem Buch kommen als eigene Datei – von der Person, die dir die App gegeben hat. ${fileLabel("Aufgaben-Datei öffnen")}</p>` : "";
     // Wörterbuch: gleiche Zeile mit Haken wie die Schritte, aber kein zugesagter Anker (lädt von selbst, nichts zu tun)
     const dictLine = res.dictLine ? `<div class="welcome-row${res.dictLine === 'ready' ? ' done' : ''}" data-welcome-dict>

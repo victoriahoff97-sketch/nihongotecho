@@ -732,7 +732,7 @@ if (window.AbortController && window.AbortSignal && !AbortSignal.timeout) {
     // Buchaufgaben-Paket: ein Fehler hier darf den Start nie verhindern
     if (App.exercises) { try { await App.exercises.init(); } catch (e) { console.error('Buchaufgaben: Laden fehlgeschlagen', e); } }
     if (App.workbook) { try { await App.workbook.init(); } catch (e) { console.error('Workbooks: Laden fehlgeschlagen', e); } }
-    if (App.workbook) App.workbook.autoload(); // Web-Version: verschlüsselte Workbooks im Hintergrund holen (wartet nicht)
+    if (App.workbook) App.workbook.autoload(); // Web-Version: verschlüsselte Buch-Pakete (Buchaufgaben, Workbooks, Lösungen) im Hintergrund holen (wartet nicht)
     await seed();
     await applyJlptIndexOnce();
     await clearClassLessonsOnce();

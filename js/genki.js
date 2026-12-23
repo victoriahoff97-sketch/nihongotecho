@@ -73,7 +73,7 @@
       state = 'open';
       openKey = key;
       const added = await App.reseed();
-      if (App.workbook) App.workbook.autoload(); // Kanji-Workbook kommt mit derselben Freischaltung (wartet nicht)
+      if (App.workbook) App.workbook.autoload(); // Buchaufgaben, Workbooks und Lösungen kommen mit derselben Freischaltung (wartet nicht)
       return { added, total: out.items.length };
     })();
     const done = () => { unlocking = null; };

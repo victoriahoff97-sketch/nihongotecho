@@ -7,6 +7,12 @@
 (function (App) {
   App.NEWS = [
     {
+      id: '2026-12-23-buchaufgaben-code', date: '23. Dezember',
+      items: [
+        { t: 'Buchaufgaben kommen von selbst', d: 'In der Web-App laden sich die Genki-Buchaufgaben jetzt mit dem Genki-Code, ganz ohne Datei. Du findest sie bei der Grammatik unter Üben und in der Bibliothek.' },
+      ],
+    },
+    {
       id: '2026-12-23-kanji-workbook-balken', date: '23. Dezember',
       items: [
         { t: 'Kanji-Workbook übersichtlicher', d: 'Jedes Kapitel ist jetzt ein Balken: links die Kanji der Lektion, rechts die Übungen mit deinem Stand. Die Seite springt zum Kapitel, an dem du zuletzt warst.' },

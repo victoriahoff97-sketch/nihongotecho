@@ -44,19 +44,37 @@
   };
 
   // Paket-Datei einlesen. Alles oder nichts: bei einem Fehler bleibt der bisherige Stand.
-  X.load = async (file) => {
-    const p = L.parsePack(new Uint8Array(await file.arrayBuffer()));
+  X.load = async (file, encV) => {
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const p = L.parsePack(bytes);
     const pages = p.dir.pages || [];
     const rows = p.dir.exercises.map((e, i) => ({ id: e.id, blob: new Blob([p.image(i)], { type: 'image/webp' }) }))
       .concat(pages.map((e, i) => ({ id: e.id, blob: new Blob([p.file(i)], { type: 'application/pdf' }) })));
     const d = Object.assign({}, p.dir, { exercises: p.dir.exercises.map((e) => { const c = Object.assign({}, e); delete c.offset; delete c.size; return c; }) },
-      p.dir.pages ? { pages: pages.map((e) => { const c = Object.assign({}, e); delete c.offset; return c; }) } : {});
+      p.dir.pages ? { pages: pages.map((e) => { const c = Object.assign({}, e); delete c.offset; return c; }) } : {}, enc() ? { encV: encV || await App.encPack.vOf(bytes, enc()) } : {});
     // Im selben Speicher liegt das Kanji-Workbook: nur die eigenen Schlüssel ersetzen
     await App.db.replace([{ store: 'exblobs', del: await ownKeys(), put: rows.concat({ id: DIR_KEY, dir: d }) }]);
     dir = d;
     dropUrls();
     await syncPages(true);
     return d.exercises.length;
+  };
+  // Web-Version: das Paket liegt verschlüsselt bei (build-web.mjs setzt window.GKA_ENC = { url, v }) und kommt mit der
+  // Genki-Freischaltung von selbst, wie die Workbooks (js/workbook.js). Neue Fassung = anderes v → wird einmal ersetzt.
+  const enc = () => window.GKA_ENC;
+  let autoRun = null;
+  X.encPending = () => !!(enc() && !(dir && dir.encV === enc().v));
+  X.autoload = () => {
+    if (!X.encPending() || autoRun) return autoRun || Promise.resolve(false);
+    const first = !dir;
+    autoRun = (async () => {
+      const blob = await App.encPack.fetch(enc());
+      if (!blob) return false;
+      await X.load(blob, enc().v);
+      return true;
+    })().catch((e) => { console.error('Genki-Buchaufgaben: Laden fehlgeschlagen', e); return false; })
+      .then((ok) => { autoRun = null; if (ok) { if (first) App.toast('Genki-Buchaufgaben sind da – bei der Grammatik unter „Üben“'); App.render(true); } return ok; });
+    return autoRun;
   };
   // Entfernt nur die Buchbilder – die eigenen Versuche bleiben
   X.remove = async () => { await App.db.delMany('exblobs', await ownKeys()); dir = null; dropUrls(); await syncPages(); };
@@ -118,13 +136,20 @@
   };
 
   // ---------- Paket-Karte (Seite „Pakete“) ----------
+  const ABOUT = 'Übungsaufgaben aus dem Lehrbuch als Bildausschnitte, zum Lösen mit dem Stift oder der Tastatur.';
+  const encCard = () => `<div class="card" data-ex-pack>
+      <div class="row between"><h3>${esc(TITLE)}</h3>${dir ? '<span class="pack-status ok">Geladen</span>' : ''}</div>
+      <p class="small muted">${dir
+    ? `${X.all().length} Aufgaben${X.pages().length ? ` · ${X.pages().length} Buchseiten-PDFs` : ''}. Kommt mit der Genki-Freischaltung und bleibt auf dem Gerät. Die Aufgaben stehen bei den Grammatik-Einträgen unter „Üben“${X.pages().length ? ', die Vokabelseiten und „Useful Expressions“ bei den <a href="#/vokabeln?tab=files">Vokabeln unter „Dateien“</a>' : ''}.`
+    : App.encPack.status(autoRun, ABOUT)}</p></div>`;
   X.card = () => {
+    if (enc()) return encCard();
     const n = X.all().length;
     return `<div class="card" data-ex-pack>
       <div class="row between"><h3>${esc(TITLE)}</h3>${dir ? '<span class="pack-status ok">Geladen</span>' : ''}</div>
       <p class="small muted">${dir
     ? `${n} Aufgaben${X.pages().length ? ` · ${X.pages().length} Buchseiten-PDFs` : ''} · Stand ${esc(App.fmtDate(dir.stand))}. Die Aufgaben stehen bei den Grammatik-Einträgen unter „Üben“${X.pages().length ? ', die Vokabelseiten und „Useful Expressions“ bei den <a href="#/vokabeln?tab=files">Vokabeln unter „Dateien“</a>' : ''}.`
-    : 'Übungsaufgaben aus dem Lehrbuch als Bildausschnitte, zum Lösen mit dem Stift oder der Tastatur. Die Paket-Datei (.ntpaket) wird einmal pro Gerät eingelesen und bleibt dann in diesem Browser.'}</p>
+    : ABOUT + ' Die Paket-Datei (.ntpaket) wird einmal pro Gerät eingelesen und bleibt dann in diesem Browser.'}</p>
       ${L.packOutdated(dir) ? '<p class="small" data-ex-old style="color:var(--shu)">Es gibt eine neuere Paket-Datei mit den Vokabelseiten und „Useful Expressions“ als PDF. Bitte die neue Datei über „Neu einlesen“ laden – deine Versuche bleiben erhalten.</p>' : ''}
       <div class="row"><button class="btn ${dir ? '' : 'btn-primary'}" data-ex-pick>${icon('upload')} ${dir ? 'Neu einlesen' : 'Paket-Datei wählen'}</button>
       ${dir ? `<button class="btn" data-ex-remove>${icon('trash')} Entfernen</button>` : ''}</div>
@@ -159,6 +184,7 @@
   // Block im Abschnitt „Üben“ eines Grammatik-Eintrags
   X.grammarBlock = (it) => {
     if (!App.isGenkiSrc(it.source)) return '';
+    if (!dir && enc()) return '<p class="small muted" style="margin-top:10px">Die Buchaufgaben zu diesem Punkt werden noch geladen – der Stand steht unter <a href="#/pakete">Pakete</a>.</p>';
     if (!dir) return '<p class="small muted" style="margin-top:10px">Buchaufgaben zu diesem Punkt gibt es im Paket „Genki – Buchaufgaben“ (<a href="#/pakete">Pakete</a>).</p>';
     const list = L.forGrammar(X.all(), it.id);
     const inLesson = L.forLesson(X.all(), it.lesson).length;

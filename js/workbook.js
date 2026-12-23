@@ -33,11 +33,25 @@
 
   // Web-Version: Ist die von Hand gewählte Datei dieselbe Fassung wie die beigelegte (v = Anfang der SHA-256, build-web.mjs),
   // gilt sie als geladen – sonst holte die App nach der Freischaltung alles noch einmal.
-  const encVOf = async (bytes, enc) => {
+  const EP = App.encPack = {};
+  EP.vOf = async (bytes, enc) => {
     if (!enc || !window.crypto || !crypto.subtle) return null;
     const h = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
     return Array.from(h, (b) => b.toString(16).padStart(2, '0')).join('').startsWith(enc.v) ? enc.v : null;
   };
+  // Verschlüsselt beigelegtes Paket holen und mit dem Genki-Schlüssel öffnen; null, solange Genki gesperrt ist
+  EP.fetch = async (enc) => {
+    const key = App.genki && App.genki.key ? await App.genki.key() : null;
+    if (!key) return null;
+    const res = await fetch(enc.url);
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const bytes = new Uint8Array(await res.arrayBuffer());
+    return new Blob([await crypto.subtle.decrypt({ name: 'AES-GCM', iv: bytes.subarray(0, 12) }, key, bytes.subarray(12))]);
+  };
+  // Text auf den Karten, solange das Paket noch nicht da ist
+  EP.status = (running, about) => (running ? 'Wird gerade geladen und entschlüsselt …'
+    : App.genki && App.genki.state() === 'open' ? about + ' Genki ist freigeschaltet – das Paket wird im Hintergrund geladen, dafür braucht das Gerät einmal Internet.'
+      : about + ' Kommt automatisch, sobald Genki mit deinem Code freigeschaltet ist.');
 
   const make = (B) => {
     const W = { B };
@@ -61,7 +75,7 @@
       const rows = parts.flatMap(({ sec, key, pdf }) => [
         { id: L.pdfKey(sec.id), blob: new Blob([pdf], { type: 'application/pdf' }) },
       ].concat(sec.noKey ? [] : [{ id: L.keyKey(sec.id), blob: new Blob([key], { type: 'image/webp' }) }]));
-      const d = { pack: p.dir.pack, title: p.dir.title, stand: p.dir.stand, sections: p.dir.sections, encV: encV || await encVOf(bytes, enc()) };
+      const d = { pack: p.dir.pack, title: p.dir.title, stand: p.dir.stand, sections: p.dir.sections, encV: encV || await EP.vOf(bytes, enc()) };
       await App.db.replace([{ store: 'exblobs', del: ownKeys(), put: rows.concat({ id: B.dirKey, dir: d }) }]);
       dir = d;
       dropUrls();
@@ -76,13 +90,9 @@
     W.autoload = () => {
       if (!W.encPending() || autoRun) return autoRun || Promise.resolve(false);
       autoRun = (async () => {
-        const key = App.genki && App.genki.key ? await App.genki.key() : null;
-        if (!key) return false;
-        const res = await fetch(enc().url);
-        if (!res.ok) throw new Error('HTTP ' + res.status);
-        const bytes = new Uint8Array(await res.arrayBuffer());
-        const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: bytes.slice(0, 12) }, key, bytes.slice(12));
-        await W.load(new Blob([plain]), enc().v);
+        const blob = await EP.fetch(enc());
+        if (!blob) return false;
+        await W.load(blob, enc().v);
         return true;
       })().catch((e) => { console.error(B.name + ': Laden fehlgeschlagen', e); return false; })
         .then((ok) => { autoRun = null; if (ok) { App.toast(`${B.name} ist da – unter Üben`); App.render(true); } return ok; });
@@ -141,8 +151,7 @@
         <div class="row between"><h3>${esc(B.title)}</h3>${dir ? '<span class="pack-status ok">Geladen</span>' : ''}</div>
         <p class="small muted">${dir && !W.encPending()
     ? `${W.sections().length} Abschnitte aus ${L.lessons(W.sections()).length} Lektionen. Kommt mit der Genki-Freischaltung und bleibt auf dem Gerät. <a href="#${B.route}">Zum Workbook</a>`
-    : autoRun ? 'Wird gerade geladen und entschlüsselt …'
-      : about + ' Kommt automatisch, sobald Genki mit deinem Code freigeschaltet ist.'}</p>
+    : EP.status(autoRun, about)}</p>
         ${dir ? `<div class="row">${open}</div>` : ''}</div>`;
     const fileCard = () => `<div class="card" data-wb-pack="${B.id}">
         <div class="row between"><h3>${esc(B.title)}</h3>${dir ? '<span class="pack-status ok">Geladen</span>' : ''}</div>
@@ -227,7 +236,7 @@
       const bytes = new Uint8Array(await file.arrayBuffer());
       const p = XL.parsePack(bytes, S.pack);
       const rows = p.dir.exercises.map((e, i) => ({ id: L.solKey(e.id), blob: new Blob([p.image(i)], { type: 'image/webp' }) }));
-      const d = { pack: p.dir.pack, title: p.dir.title, stand: p.dir.stand, ids: p.dir.exercises.map((e) => e.id), encV: encV || await encVOf(bytes, enc()) };
+      const d = { pack: p.dir.pack, title: p.dir.title, stand: p.dir.stand, ids: p.dir.exercises.map((e) => e.id), encV: encV || await EP.vOf(bytes, enc()) };
       await App.db.replace([{ store: 'exblobs', del: ownKeys(), put: rows.concat({ id: S.dirKey, dir: d }) }]);
       dir = d;
       urls.forEach((u) => URL.revokeObjectURL(u)); urls.clear();
@@ -244,13 +253,9 @@
     O.autoload = () => {
       if (!O.encPending() || autoRun) return autoRun || Promise.resolve(false);
       autoRun = (async () => {
-        const key = App.genki && App.genki.key ? await App.genki.key() : null;
-        if (!key) return false;
-        const res = await fetch(enc().url);
-        if (!res.ok) throw new Error('HTTP ' + res.status);
-        const bytes = new Uint8Array(await res.arrayBuffer());
-        const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: bytes.slice(0, 12) }, key, bytes.slice(12));
-        await O.load(new Blob([plain]), enc().v);
+        const blob = await EP.fetch(enc());
+        if (!blob) return false;
+        await O.load(blob, enc().v);
         return true;
       })().catch((e) => { console.error(S.name + ': Laden fehlgeschlagen', e); return false; })
         .then((ok) => { autoRun = null; if (ok) App.render(true); return ok; });
@@ -260,7 +265,7 @@
     const about = 'Die Lösungen aus dem Genki-Lösungsheft zu den Buchaufgaben: im Blatt einer Aufgabe auf „Lösung“ tippen.';
     O.card = () => (enc()
       ? `<div class="card" data-wb-pack="${S.pack}"><div class="row between"><h3>${esc(S.title)}</h3>${dir ? '<span class="pack-status ok">Geladen</span>' : ''}</div>
-        <p class="small muted">${dir && !O.encPending() ? `Lösungen zu ${dir.ids.length} Aufgaben. Kommt mit der Genki-Freischaltung und bleibt auf dem Gerät.` : autoRun ? 'Wird gerade geladen und entschlüsselt …' : about + ' Kommt automatisch, sobald Genki mit deinem Code freigeschaltet ist.'}</p></div>`
+        <p class="small muted">${dir && !O.encPending() ? `Lösungen zu ${dir.ids.length} Aufgaben. Kommt mit der Genki-Freischaltung und bleibt auf dem Gerät.` : EP.status(autoRun, about)}</p></div>`
       : `<div class="card" data-wb-pack="${S.pack}"><div class="row between"><h3>${esc(S.title)}</h3>${dir ? '<span class="pack-status ok">Geladen</span>' : ''}</div>
         <p class="small muted">${dir ? `Lösungen zu ${dir.ids.length} Aufgaben · Stand ${esc(App.fmtDate(dir.stand))}.` : about + ' Die Paket-Datei (.ntpaket) wird einmal pro Gerät eingelesen.'}</p>
         <div class="row"><button class="btn ${dir ? '' : 'btn-primary'}" data-wb-pick>${icon('upload')} ${dir ? 'Neu einlesen' : 'Paket-Datei wählen'}</button>
@@ -279,7 +284,8 @@
     books,
     book: byId,
     init: async () => { for (const w of packs) { try { await w.init(); } catch (e) { console.error(w.B.name + ': Laden fehlgeschlagen', e); } } },
-    autoload: () => Promise.all(packs.map((w) => w.autoload())),
+    // nacheinander, nicht zugleich: zusammen sind es über 130 MB, das wäre für Tablets im Speicher zu viel
+    autoload: async () => { const out = []; for (const w of [App.exercises].concat(packs)) if (w && w.autoload) out.push(await w.autoload()); return out; },
     pdfBlob: (secId) => { const w = ofSec(secId); return w ? w.pdfBlob(secId) : undefined; },
     card: () => packs.map((w) => w.card()).join(''),
     // Eine Paket-Datei einlesen, egal von welchem Buch; { n, title } oder Fehler code 'pack', wenn es keins der Bücher ist
@@ -322,6 +328,7 @@
     if (open) { const f = App.store.files.get(open.dataset.wbOpen); const w = f && ofSec(f.wbId); if (w) w.open(f.id); }
   });
 })(window.App);
+window.GKA_ENC = {"url":"packs/genki-aufgaben.bin?v=39ba86b90f4a","v":"39ba86b90f4a"}; // Web-Version: Genki-Buchaufgaben verschlüsselt (build-web.mjs)
 window.KLL_ENC = {"url":"packs/kll-workbook.bin?v=483b173704c8","v":"483b173704c8"}; // Web-Version: Kanji-Workbook verschlüsselt (build-web.mjs)
 window.GWB2_ENC = {"url":"packs/genki2-workbook.bin?v=8d6c2a5754d6","v":"8d6c2a5754d6"}; // Web-Version: Genki II Workbook verschlüsselt (build-web.mjs)
 window.GKL_ENC = {"url":"packs/genki-loesungen.bin?v=33f3f11cb1f4","v":"33f3f11cb1f4"}; // Web-Version: Genki-Lösungen verschlüsselt (build-web.mjs)
