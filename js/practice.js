@@ -431,6 +431,23 @@
   App.kanjiReadings = () => { loadKanjiIndex(); return kanjiReadings(); };
   // wartet auf den Kanji-Index (Grammatik-Aufgaben: schon die erste Antwort 二時間 soll zu にじかん passen)
   App.kanjiReadingsReady = async () => { await loadKanjiIndex(); return kanjiReadings(); };
+  // Lesungen dessen, was die Spracherkennung gehört hat (alle Wortstücke ab einem Kanji) – aus der eigenen Sammlung, dem
+  // Wörterbuch und den Kanji-Lesungen: gleich ausgesprochen zählt (Antwort sprechen, Vorlesen prüfen)
+  App.spokenReadings = async (list) => {
+    const words = AL.spokenWords(list), want = new Set(words.concat(list.map(AL.clean)));
+    const map = new Map();
+    const add = (k, r) => { if (!k || !r) return; if (!map.has(k)) map.set(k, []); map.get(k).push(r); };
+    ['vocab', 'phrase'].forEach((t) => App.itemsOf(t).forEach((it) => {
+      const k = t === 'phrase' ? AL.clean(JP.plain(it.jp || '')) : AL.clean(it.kanji || '');
+      if (want.has(k)) add(k, t === 'phrase' ? JP.kana(it.jp || '') : it.kana);
+    }));
+    if (App.dict && App.dict.installed()) {
+      try { (await App.dict.lookup(Array.from(want))).forEach((ents, k) => ents.forEach((e) => (e.r || []).forEach((r) => add(k, r)))); } catch (e) { console.error(e); }
+    }
+    const single = await App.kanjiReadingsReady();
+    words.filter((w) => Array.from(w).length === 1).forEach((c) => AL.kanjiKana(single(c)).forEach((r) => add(c, r)));
+    return (w) => map.get(w) || [];
+  };
   const diffHtml = (d) => d.map((x) => (x.t === 'same' ? esc(x.s) : x.t === 'del' ? `<del>${esc(x.s)}</del>` : `<ins>${esc(x.s)}</ins>`)).join('');
   const verdictHtml = (r) => (r.ok
     ? `<div class="verdict ok">✓ Richtig${r.exact || !r.missing.length ? '' : ` – mit Kanji: <span lang="ja">${r.missing.map((c) => `<b>${esc(c)}</b>`).join(' ')}</span>`}</div>`
@@ -608,35 +625,25 @@
       return true;
     };
     // ---------- Antwort sprechen ----------
-    // Lesungen dessen, was die Erkennung gehört hat – aus der eigenen Sammlung und dem Wörterbuch (gleich ausgesprochen zählt)
-    const spokenReadings = async (list) => {
-      const map = new Map();
-      const add = (k, r) => { if (!k || !r) return; if (!map.has(k)) map.set(k, []); map.get(k).push(r); };
-      const want = new Set(list);
-      ['vocab', 'phrase'].forEach((t) => App.itemsOf(t).forEach((it) => {
-        const k = t === 'phrase' ? AL.clean(JP.plain(it.jp || '')) : AL.clean(it.kanji || '');
-        if (want.has(k)) add(k, t === 'phrase' ? JP.kana(it.jp || '') : it.kana);
-      }));
-      if (App.dict && App.dict.installed()) {
-        try { (await App.dict.lookup(list)).forEach((ents, k) => ents.forEach((e) => (e.r || []).forEach((r) => add(k, r)))); } catch (e) { console.error(e); }
-      }
-      return (c) => map.get(c) || [];
-    };
     const sayUi = () => { const box = stage.querySelector('[data-answer]'); return { btn: box.querySelector('[data-asay]'), heard: box.querySelector('.say-heard'), verdict: box.querySelector('[data-averdict]') }; };
     const sayIdle = (u) => { if (!u.btn) return; u.heard.classList.remove('say-hint'); u.btn.classList.remove('active'); u.btn.querySelector('.mic-label').textContent = 'Antippen und sprechen'; };
     // Antippen startet das Zuhören, noch einmal antippen = fertig gesprochen
-    const sayListen = () => {
+    // more: Weitersprechen – die Aufnahme war zu früh vorbei, das Neue kommt hinter das schon Gehörte (zählt nicht als neuer Versuch)
+    const sayListen = (more) => {
       const a = ans;
       if (!a || a.mode !== 'say' || a.checked || flipped) return;
       if (a.rec) { a.rec.stop(); return; }
       const u = sayUi();
+      const before = more ? a.last || [] : [], verdictWas = u.verdict.innerHTML;
+      if (before.length) a.tries--;
       u.btn.classList.add('active'); u.btn.querySelector('.mic-label').textContent = 'Fertig gesprochen';
       const kb = App.dictate.viaKeyboard();
-      u.heard.textContent = kb ? App.dictate.KB_HINT : 'Ich höre zu …'; u.heard.classList.toggle('say-hint', kb); u.verdict.innerHTML = '';
+      u.heard.textContent = kb ? App.dictate.KB_HINT : before.length ? before[0] + ' …' : 'Ich höre zu …'; u.heard.classList.toggle('say-hint', kb); u.verdict.innerHTML = '';
       a.rec = App.dictate.listen({
+        before,
         host: u.heard,
         onInterim: (t) => { if (ans === a) u.heard.textContent = t; },
-        onFail: (msg) => { a.rec = null; if (ans !== a) return; sayIdle(u); u.heard.textContent = msg; },
+        onFail: (msg) => { a.rec = null; if (ans !== a) return; sayIdle(u); u.heard.textContent = msg; if (before.length) { a.tries++; u.verdict.innerHTML = verdictWas; } },
         onDone: (list) => {
           a.rec = null;
           if (ans !== a || flipped) return;
@@ -651,8 +658,9 @@
     const sayCheck = async (a, list, u) => {
       if (!readingsOf) readingsOf = kanjiReadings();
       const forms = AL.forms(ent.kind === 'conj' ? faces.check : shownForCheck(shown || cur), readingsOf);
-      const r = AL.checkSpoken(list, forms, await spokenReadings(list));
-      if (ans !== a || flipped || a.checked || !r) return;
+      const r = AL.checkSpoken(list, forms, await App.spokenReadings(list));
+      if (ans !== a || flipped || a.checked || a.rec || !r) return;
+      a.last = list;
       const heardHtml = `<span class="small" lang="de">Gehört:</span> <b lang="ja">${esc(r.heard)}</b>`;
       u.heard.innerHTML = heardHtml;
       if (r.ok) {
@@ -666,7 +674,7 @@
       }
       // Passt nicht: Die Erkennung kann auch danebenliegen – noch einmal sprechen oder aufdecken
       a.tries++;
-      u.verdict.innerHTML = `<div class="verdict no">✗ Passt nicht</div><div class="row" style="gap:8px;margin-top:6px"><button class="btn btn-sm" data-asay-again>${icon('mic')} Nochmal sprechen</button><button class="btn btn-sm btn-ghost" data-asay-show>${icon('eye')} Aufdecken</button></div>`;
+      u.verdict.innerHTML = `${r.begun ? '<div class="verdict half">◐ Bis hierhin richtig – sprich weiter</div>' : '<div class="verdict no">✗ Passt nicht</div>'}<div class="row" style="gap:8px;margin-top:6px"><button class="btn btn-sm${r.begun ? ' btn-primary' : ''}" data-asay-more title="War die Aufnahme zu früh vorbei? Der Rest kommt hinter das schon Gehörte.">${icon('mic')} Weitersprechen</button><button class="btn btn-sm" data-asay-again>${icon('mic')} Nochmal sprechen</button><button class="btn btn-sm btn-ghost" data-asay-show>${icon('eye')} Aufdecken</button></div>`;
     };
     const sayReveal = () => {
       const a = ans;
@@ -822,6 +830,7 @@
       const am = e.target.closest('[data-amode]');
       if (am) { App.lsSet('answerMode', am.dataset.amode); if (!flipped) answerBox(); else stage.querySelectorAll('[data-amode]').forEach((b) => b.classList.toggle('on', b === am)); return; }
       if (e.target.closest('[data-acheck]')) { if (!checkAnswer()) flip(); return; }
+      if (e.target.closest('[data-asay-more]')) { sayListen(true); return; }
       if (e.target.closest('[data-asay]') || e.target.closest('[data-asay-again]')) { sayListen(); return; }
       if (e.target.closest('[data-asay-show]')) { sayReveal(); return; }
       const mic = e.target.closest('[data-amic]');

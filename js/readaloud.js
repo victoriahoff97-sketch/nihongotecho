@@ -58,7 +58,7 @@
   App.readAloud = (list, at = 0, title = 'Nachsprechen') => {
     list = (list || []).filter((s) => s && s.jp);
     if (!list.length) return;
-    let i = Math.max(0, Math.min(at, list.length - 1)), rec = null, shadow = 0, hide = false, kara = null, tempo = getTempo();
+    let i = Math.max(0, Math.min(at, list.length - 1)), rec = null, last = [], shadow = 0, hide = false, kara = null, tempo = getTempo();
     const md = App.modal({ title: `<span lang="ja">声</span> ${esc(title)}`, cls: 'ra-modal', body: '<div class="ra" data-ra></div>', foot: '<div class="row between" style="width:100%" data-ra-nav></div>', onClose: () => stopAll() });
     const box = md.el.querySelector('[data-ra]');
     const modalEl = box.closest('.modal');
@@ -88,7 +88,7 @@
       if (res) {
         const v = R.verdict(res);
         box.querySelector('.ra-heard').innerHTML = `<span lang="de">Gehört:</span> <b>${esc(res.heard)}</b>`;
-        box.querySelector('.ra-verdict').innerHTML = `<div class="verdict ${v.cls}">${v.cls === 'ok' ? '✓' : v.cls === 'half' ? '◐' : '✗'} ${v.t} – ${res.got} von ${res.total} Silben</div>${res.score < 0.95 ? '<span class="muted small">Rot = nicht verstanden. Anhören und nochmal versuchen.</span>' : ''}`;
+        box.querySelector('.ra-verdict').innerHTML = `<div class="verdict ${v.cls}">${v.cls === 'ok' ? '✓' : v.cls === 'half' ? '◐' : '✗'} ${v.t} – ${res.got} von ${res.total} Silben</div>${res.score < 0.95 ? '<span class="muted small">Rot = nicht verstanden. Anhören und nochmal versuchen.</span>' : ''}${res.score < 1 ? `<button class="btn btn-sm" data-ra-more title="War die Aufnahme zu früh vorbei? Der Rest kommt hinter das schon Gehörte.">${icon('mic')} Weitersprechen</button>` : ''}`;
       }
       paint();
     };
@@ -164,26 +164,33 @@
       };
       once();
     };
-    const listen = () => {
+    // more: an das schon Gehörte anhängen (Aufnahme war zu früh vorbei)
+    const listen = (more) => {
       if (rec) { rec.stop(); return; }
+      const before = more ? last : [];
       stopAll();
       const btn = box.querySelector('[data-ra-rec]'), heard = box.querySelector('.ra-heard');
       const idle = () => { heard.classList.remove('say-hint'); btn.classList.remove('active'); btn.querySelector('.mic-label').textContent = 'Vorlesen prüfen'; };
       btn.classList.add('active'); btn.querySelector('.mic-label').textContent = 'Fertig';
       const kb = App.dictate.viaKeyboard();
-      heard.textContent = kb ? App.dictate.KB_HINT : 'Ich höre zu – lies den Satz laut vor …';
+      heard.textContent = kb ? App.dictate.KB_HINT : more ? before[0] + ' …' : 'Ich höre zu – lies den Satz laut vor …';
       heard.classList.toggle('say-hint', kb);
-      box.querySelector('.ra-verdict').innerHTML = '';
+      const verdict = box.querySelector('.ra-verdict'), verdictWas = verdict.innerHTML;
+      verdict.innerHTML = '';
       const at = i;
       rec = App.dictate.listen({
+        before,
         host: heard,
         onInterim: (t) => { heard.textContent = t; },
-        onFail: (msg) => { rec = null; idle(); heard.textContent = msg; },
-        onDone: (alts) => {
+        onFail: (msg) => { rec = null; idle(); heard.textContent = msg; if (more) verdict.innerHTML = verdictWas; },
+        onDone: async (alts) => {
           rec = null;
           if (!box.isConnected || at !== i) return;
           idle();
-          const res = R.compare(list[i].jp, alts);
+          const rd = App.spokenReadings ? await App.spokenReadings(alts) : null;
+          if (!box.isConnected || at !== i || rec) return;
+          const res = R.compare(list[i].jp, alts, rd);
+          last = alts;
           if (!res) { heard.textContent = 'Nichts gehört – tippe auf „Vorlesen prüfen“.'; return; }
           render(res);
         },
@@ -199,6 +206,7 @@
       if (e.target.closest('[data-ra-hide]')) { hide = !hide; render(); return; }
       if (e.target.closest('[data-ra-sent]') && hide) { hide = false; render(); return; }
       if (e.target.closest('[data-ra-rec]')) { listen(); return; }
+      if (e.target.closest('[data-ra-more]')) { listen(true); return; }
       const g = e.target.closest('[data-ra-go]');
       if (g && !g.disabled) { stopAll(); i += +g.dataset.raGo; render(); }
     });

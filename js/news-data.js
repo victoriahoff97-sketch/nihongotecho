@@ -7,6 +7,13 @@
 (function (App) {
   App.NEWS = [
     {
+      id: '2026-12-25-sprechen', date: '25. Dezember',
+      items: [
+        { t: 'Gesprochene Antworten fairer geprüft', d: 'Schreibt die Spracherkennung 1つ statt 一つ oder ein anderes Kanji mit gleicher Aussprache, zählt deine Antwort jetzt als richtig – auf den Karten und beim Nachsprechen.' },
+        { t: 'Weitersprechen', d: 'War die Aufnahme zu früh vorbei? Tippe auf „Weitersprechen“: Der Rest kommt hinter das schon Gehörte. Den Knopf gibt es auf den Karten und bei „Vorlesen prüfen“.' },
+      ],
+    },
+    {
       id: '2026-12-25-synonyme', date: '25. Dezember',
       items: [
         { t: 'Synonyme direkt am Wort', d: 'Öffnest du eine Vokabel, stehen rechts im neuen Kasten „Synonyme“ alle Wörter mit derselben Bedeutung, zum Beispiel 全部 bei すべて.' },

@@ -103,7 +103,16 @@
   // onDone(Vorschläge) bekommt alle Lesarten der Erkennung (beste zuerst; leer = nichts gehört), onFail(Text) bei Fehlern.
   // Rückgabe { stop(now) }: now = abbrechen, ohne dass onDone noch kommt; null, wenn es hier nicht geht.
   // host: Element, hinter dem auf dem iPad vom Home-Bildschirm das Feld für die Tastatur erscheint.
-  const listen = ({ lang = 'ja-JP', alts = 5, host, onInterim, onDone, onFail }) => {
+  // before: Weitersprechen – schon gehörte Lesarten; das Neue kommt dahinter, und kommt nichts mehr, bleiben sie.
+  const listen = ({ before = [], ...o }) => {
+    if (!before.length) return listenOnce(o);
+    return listenOnce({
+      ...o,
+      onInterim: o.onInterim && ((t) => o.onInterim(before[0] + t)),
+      onDone: o.onDone && ((l) => o.onDone(l.length ? before.slice(0, 5).flatMap((b) => l.map((t) => b + t)) : before)),
+    });
+  };
+  const listenOnce = ({ lang = 'ja-JP', alts = 5, host, onInterim, onDone, onFail }) => {
     if (homeScreenIos() && host) return listenKeyboard({ lang, host, onDone });
     if (!SR()) { if (onFail) onFail('Spracherkennung gibt es in diesem Browser nicht (Chrome oder Edge nehmen).'); return null; }
     const rec = new (SR())();

@@ -2,6 +2,7 @@
 'use strict';
 (function (App) {
   const JP = App.jp;
+  const AL = App.answerLogic; // Ziffern und gleich ausgesprochene Kanji wie beim Antwort-Sprechen
   const R = App.readAloudLogic = {};
   const KANJI = '\\u3400-\\u9fff\\uf900-\\ufaff々〆ヵヶ';
   const reKanji = new RegExp('[' + KANJI + ']');
@@ -31,31 +32,31 @@
 
   // Gehörtes in Lesung umschreiben: Kanji-Wörter des Satzes durch ihre Lesung ersetzen (längste zuerst)
   R.toReading = (heard, blocks) => {
-    let h = clean(heard);
+    let h = AL.numKanji(clean(heard));
     const words = blocks.filter((b) => !b.p && b.k !== b.r && reKanji.test(b.k)).sort((a, b) => b.k.length - a.k.length);
     for (const b of words) h = h.split(b.k).join(b.r);
     return h;
   };
 
-  // Längste gemeinsame Teilfolge: welche Zeichen von b in a vorkommen (in Reihenfolge)
-  const matched = (a, b) => {
-    a = Array.from(a); b = Array.from(b);
-    const L = Array.from({ length: a.length + 1 }, () => new Array(b.length + 1).fill(0));
-    for (let i = a.length - 1; i >= 0; i--) for (let j = b.length - 1; j >= 0; j--) L[i][j] = a[i] === b[j] ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);
-    const hit = new Array(b.length).fill(false);
-    let i = 0, j = 0;
-    while (i < a.length && j < b.length) {
-      if (a[i] === b[j]) { hit[j] = true; i++; j++; } else if (L[i + 1][j] >= L[i][j + 1]) i++; else j++;
-    }
-    return hit;
-  };
-
   // Ein gehörter Text gegen den Satz: Blöcke mit st = ok | part | miss (Satzzeichen: p), Anteil verstandener Silben
-  R.compareOne = (target, heard) => {
+  // readings(Wort) → Lesungen (optional): anderes Kanji mit gleicher Aussprache zählt auch
+  R.compareOne = (target, heard, readings) => {
     const blocks = R.blocks(target);
     const T = [], owner = [];
-    blocks.forEach((b, i) => { if (!b.p) Array.from(b.r).forEach((c) => { T.push(c); owner.push(i); }); });
-    const hit = matched(R.toReading(heard, blocks), T.join(''));
+    blocks.forEach((b, i) => {
+      if (b.p) return;
+      // Ziffern des Satzes als Kanji-Zahl vergleichen (10 → 十): die ganze Zahl gehört dann zur ersten Ziffer
+      const digit = /[0-9０-９]/;
+      if (digit.test(b.k)) {
+        if (i && digit.test(blocks[i - 1].k)) return;
+        let n = '';
+        for (let j = i; j < blocks.length && digit.test(blocks[j].k); j++) n += blocks[j].k;
+        Array.from(AL.numKanji(n)).forEach((c) => { T.push(c); owner.push(i); });
+        return;
+      }
+      Array.from(b.r).forEach((c) => { T.push(c); owner.push(i); });
+    });
+    const hit = AL.align(R.toReading(heard, blocks), T.join(''), readings).hit;
     const per = blocks.map(() => [0, 0]);
     T.forEach((c, n) => { per[owner[n]][1]++; if (hit[n]) per[owner[n]][0]++; });
     const out = blocks.map((b, i) => {
@@ -68,10 +69,10 @@
   };
 
   // Alle Lesarten der Erkennung: die beste zählt. null = nichts gehört
-  R.compare = (target, alts) => {
+  R.compare = (target, alts, readings) => {
     const list = (alts || []).filter((a) => clean(a));
     if (!list.length) return null;
-    return list.map((a) => R.compareOne(target, a)).reduce((best, r) => (r.score > best.score ? r : best));
+    return list.map((a) => R.compareOne(target, a, readings)).reduce((best, r) => (r.score > best.score ? r : best));
   };
 
   // ---------- Karaoke: Satz in Wörter, jedes Wort mit Silbenzahl → Zeitplan ----------

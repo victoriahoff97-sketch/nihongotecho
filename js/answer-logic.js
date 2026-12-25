@@ -39,6 +39,7 @@
     });
     return Array.from(out);
   };
+  A.kanjiKana = (k) => (k ? variants(k) : []);
   // 勉強 + べんきょう → ['べん', 'きょう']; null, wenn sich die Lesung nicht aufteilen lässt (z. B. 一人 = ひとり)
   const splitRun = (run, reading, readingsOf) => {
     const chars = Array.from(run);
@@ -152,6 +153,8 @@
   // Gesprochen: Die Spracherkennung schreibt, was sie für am wahrscheinlichsten hält – oft andere Kanji für dieselbe Aussprache
   // (箸 → 橋) oder Kana statt Kanji. Darum zählt jede ihrer Lesarten, und passt keine, die Aussprache:
   // readings(Lesart) → Kana-Lesungen aus Wörterbuch und eigener Sammlung. Richtig = { ok, exact, missing: [], answer, heard, sound }
+  // Dazu schreibt sie Zahlen meist als Ziffern (一つ → 1つ) und mitten im Satz andere Kanji (鼻って → 花って): beides ist richtig gesprochen.
+  // begun = bis hierhin richtig, der Rest fehlt noch
   A.checkSpoken = (alts, forms, readings) => {
     const list = (alts || []).map(A.clean).filter(Boolean);
     if (!list.length || !forms.length) return null;
@@ -164,8 +167,77 @@
         if (rs.some((x) => x === k || (f.na && x === k + 'な'))) return { ok: true, exact: true, missing: [], answer: f.kanji, heard: c, sound: true };
       }
     }
+    const numForms = forms.map((f) => Object.assign({}, f, { kanji: A.numKanji(f.kanji), kana: A.numKanji(f.kana), segs: f.segs.map((s) => Object.assign({}, s, { k: A.numKanji(s.k) })) }));
+    for (const c of list) { const r = A.check(A.numKanji(c), numForms); if (r && r.ok) return { ok: true, exact: true, missing: [], answer: forms[0].kanji, heard: c }; }
+    let begun = false;
+    for (const c of list) {
+      for (const f of numForms) {
+        const own = new Map(f.segs.filter((s) => s.r).map((s) => [s.k, hira(s.r)]));
+        const rd = (w) => [own.get(w)].concat(readings ? readings(w) || [] : []).filter(Boolean);
+        const kana = kanaOf(f);
+        for (const k of f.na ? [kana, kana + 'な'] : [kana]) {
+          const { hit, extra } = A.align(A.numKanji(c), k, rd);
+          if (extra) continue;
+          if (hit.every(Boolean)) return { ok: true, exact: true, missing: [], answer: f.kanji, heard: c, sound: true };
+          const n = hit.indexOf(false);
+          if (n >= 2 && !hit.slice(n).some(Boolean)) begun = true;
+        }
+      }
+    }
     const r = A.check(list[0], forms);
-    return Object.assign(r, { heard: list[0] });
+    return Object.assign(r, { heard: list[0] }, begun ? { begun } : {});
+  };
+  // Ziffern → Kanji-Zahl: 1つ → 一つ, 25人 → 二十五人, 7:30 → 七時三十分 (führende Null, z. B. Telefonnummer: Ziffer für Ziffer)
+  const DIG = '〇一二三四五六七八九';
+  const four = (n) => ['千', '百', '十', ''].map((u, i) => { const d = Math.floor(n / 10 ** (3 - i)) % 10; return !d ? '' : (d === 1 && u ? '' : DIG[d]) + u; }).join('');
+  const numOf = (s) => {
+    if (s.length > 12 || (s.length > 1 && s[0] === '0')) return Array.from(s).map((d) => DIG[+d]).join('');
+    const n = +s;
+    if (!n) return DIG[0];
+    return [[1e8, '億'], [1e4, '万'], [1, '']].map(([b, u]) => { const p = Math.floor(n / b) % 1e4; return p ? four(p) + u : ''; }).join('');
+  };
+  A.numKanji = (s) => String(s || '').replace(/[０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0))
+    .replace(/(\d{1,2})[:：](\d{2})(?!\d)/g, (m, h, min) => h + '時' + (+min ? +min + '分' : ''))
+    .replace(/\d+/g, numOf);
+  // Wortstücke des Gehörten ab jedem Kanji (höchstens 6 Zeichen) – deren Lesungen schlägt die Seite im Wörterbuch nach
+  A.spokenWords = (list) => {
+    const out = new Set();
+    (list || []).forEach((t) => {
+      const cs = Array.from(A.numKanji(A.clean(t)));
+      cs.forEach((c, i) => { if (reKanji.test(c)) for (let n = 1; n <= 6 && i + n <= cs.length; n++) out.add(cs.slice(i, i + n).join('')); });
+    });
+    return Array.from(out);
+  };
+  // Gehörtes an die Lesung des Satzes legen: gleiche Zeichen zählen, Kanji-Wörter auch, wenn eine ihrer Lesungen (rd) an der Stelle passt.
+  // → { hit: je Zeichen der Lesung gehört?, extra: Zeichen, die nicht in den Satz gehören }; möglichst viele Treffer, dann wenig Überzähliges
+  A.align = (heard, target, rd) => {
+    const a = Array.from(hira(heard)), b = Array.from(hira(target));
+    const words = a.map((c, i) => {
+      const w = [];
+      if (rd && reKanji.test(c)) for (let n = 1; n <= 6 && i + n <= a.length; n++) new Set(rd(a.slice(i, i + n).join('')).map((x) => hira(A.clean(x)))).forEach((r) => { if (r) w.push([n, Array.from(r)]); });
+      return w;
+    });
+    // best[i][j]: bester Rest ab a[i], b[j] als [Punkte, Schritt in a, Schritt in b, Treffer]
+    const best = Array.from({ length: a.length + 1 }, () => new Array(b.length + 1));
+    for (let i = a.length; i >= 0; i--) {
+      for (let j = b.length; j >= 0; j--) {
+        let x = [0, 0, 0, false];
+        const take = (p, di, dj, ok) => { if ((!x[1] && !x[2]) || p > x[0]) x = [p, di, dj, ok]; };
+        if (i < a.length && j < b.length && a[i] === b[j]) take(best[i + 1][j + 1][0] + 1000, 1, 1, true);
+        if (i < a.length) words[i].forEach(([n, r]) => { if (r.every((c, k) => b[j + k] === c)) take(best[i + n][j + r.length][0] + 1000 * r.length, n, r.length, true); });
+        if (i < a.length) take(best[i + 1][j][0] - 1, 1, 0, false);
+        if (j < b.length) take(best[i][j + 1][0], 0, 1, false);
+        best[i][j] = x;
+      }
+    }
+    const hit = new Array(b.length).fill(false);
+    let i = 0, j = 0, extra = 0;
+    while (i < a.length || j < b.length) {
+      const [, di, dj, ok] = best[i][j];
+      if (ok) for (let k = 0; k < dj; k++) hit[j + k] = true; else extra += di;
+      i += di; j += dj;
+    }
+    return { hit, extra };
   };
   // ---------- Kanji in der Antwort, wo die Lösung Kana hat (IME: にじかん → 二時間, きのう → 昨日) ----------
   // Wörter, deren Lesung sich nicht auf die einzelnen Kanji verteilen lässt (gelten auch ohne Kanji-Lesungen)
