@@ -212,6 +212,40 @@
     return glossList(de).find((g) => want.includes(deCore(g))) || null;
   };
 
-  const P = { rank, sure, wordForms, fill, guessClass, sentenceData, dupes, glossList, pickGerman, enParts, enScore, byEnglish, allByEnglish, germanLike };
+  // ---------- Suche Deutsch → Japanisch ----------
+  // Eingetippt ist nur das Deutsche: passende Wörterbuch-Zeilen { id, k, r, de, c }. Artikel, „sich“, Klammern, Groß-/
+  // Kleinschreibung und ß/ss zählen nicht. exact = mindestens eine ganze Bedeutung stimmt; dann stehen nur solche Treffer
+  // in der Liste, sonst Einträge, in denen das Wort vorkommt („herrenloser Hund“).
+  // Reihenfolge der genauen: häufig, bonus(e) (0–9, z. B. nach JLPT-Niveau), frühe Bedeutung, gleiche Groß-/Kleinschreibung.
+  const deKey = (g) => noParens(g).replace(/ß/g, 'ss').replace(/\s+/g, ' ').trim().replace(/^(der|die|das|ein|eine|sich)(\s+|$)/i, '').trim();
+  const deKeys = (s) => noParens(s).split(/[;,\/]/).map(deKey).filter(Boolean);
+  const byGerman = (rows, q, bonus = () => 0, limit = 8) => {
+    const want = [...new Set(deKeys(q))].filter((w) => w.length > 1).map((w) => {
+      const lc = w.toLowerCase();
+      return { w, lc, re: new RegExp('(^|[^\\p{L}])' + lc.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '($|[^\\p{L}])', 'u') };
+    });
+    const full = [], part = [];
+    if (want.length) for (const e of rows || []) {
+      if (!e.de) continue;
+      // Vorfilter: die meisten Zeilen enthalten die Eingabe gar nicht
+      const low = e.de.toLowerCase().replace(/ß/g, 'ss');
+      if (!want.some((x) => low.includes(x.lc))) continue;
+      const have = deKeys(e.de);
+      let s = 0, n = 0, inside = false;
+      for (const x of want) {
+        const at = have.findIndex((h) => h.toLowerCase() === x.lc);
+        if (at >= 0) { n++; s = Math.max(s, 20 - Math.min(at, 4) * 5 + (have.includes(x.w) ? 12 : 0)); }
+        else if (have.some((h) => x.re.test(h.toLowerCase()))) inside = true;
+      }
+      const base = (e.c ? 20 : 0) + bonus(e) * 3;
+      if (n) full.push({ e, s: s + base + (n - 1) * 30 });
+      else if (inside) part.push({ e, s: base });
+    }
+    const list = full.length ? full : part;
+    list.sort((a, b) => b.s - a.s || a.e.de.length - b.e.de.length);
+    return { list: list.slice(0, limit).map((x) => x.e), exact: !!full.length };
+  };
+
+  const P = { rank, sure, wordForms, fill, guessClass, sentenceData, dupes, glossList, pickGerman, enParts, enScore, byEnglish, allByEnglish, germanLike, byGerman };
   if (typeof module !== 'undefined' && module.exports) module.exports = P; else root.App.autofillLogic = P;
 })(typeof window !== 'undefined' ? window : globalThis);

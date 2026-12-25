@@ -27,6 +27,7 @@
     }
     return gloss;
   };
+  LK.glossList = glossList; // auch fürs Vokabel-Formular (Suche Deutsch → Japanisch)
   LK.glossLoaded = () => !!gloss && glossSig === dictSig();
 
   // id = eigener Eintrag (zum Verknüpfen); Wörterbuch-Treffer tragen stattdessen entry

@@ -7,6 +7,12 @@
 (function (App) {
   App.NEWS = [
     {
+      id: '2026-12-25-deutsch-suche', date: '25. Dezember',
+      items: [
+        { t: 'Vokabel über das deutsche Wort finden', d: 'Beim Anlegen einer Vokabel genügt jetzt das Deutsche: „Regenschirm“ eintragen, „Automatisch ausfüllen“ tippen, und die App sucht das japanische Wort dazu.' },
+      ],
+    },
+    {
       id: '2026-12-25-verknuepfen-info', date: '25. Dezember',
       items: [
         { t: 'Was macht „Verknüpfen“?', d: 'Fahr bei Vokabeln, Grammatik oder Ausdrücken mit Maus oder Stift über den Knopf oben rechts: Ein kleines Fenster erklärt, wofür er da ist.' },

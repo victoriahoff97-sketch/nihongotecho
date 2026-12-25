@@ -242,7 +242,7 @@
     }
     return ukIds.has(String(id));
   };
-  const AF_MAX = 8, AF_DICT = 'dict-common', AF_FULL = 'dict-full';
+  const AF_MAX = 8, AF_MAX_DE = 12, AF_DICT = 'dict-common', AF_FULL = 'dict-full';
   const bindAutofill = (root) => {
     const box = root.querySelector('[data-af]');
     const AL = App.autofillLogic;
@@ -306,10 +306,45 @@
       return `<button type="button" class="sugg-row" data-af-pick="${i}"><span class="jp-s" lang="ja">${esc(w.kanji || w.kana)}${w.kanji ? ` <span class="small muted">${esc(w.kana)}</span>` : ''}</span><span class="small muted">${App.meaningHtml({ de: short(e.de), en: short(e.en) })}</span></button>`;
     };
 
+    const choose = async (my, more = '') => {
+      const uk = await Promise.all(hits.map((e) => usuallyKana(e.id)));
+      if (my !== run || !root.isConnected) return;
+      show(`<div class="small"><b>Welches Wort meinst du?</b></div><div class="sugg-list">${hits.map((e, i) => hitRow(e, i, uk[i])).join('')}</div>${more}`);
+    };
+
+    // nur das kleine Wörterbuch da: das große (alle JMdict-Wörter) gleich hier anbieten, danach weiter ausfüllen
+    const fullMissing = () => {
+      const full = App.packById(AF_FULL), meta = App.packMeta.cached()[AF_FULL];
+      return !!full && full.available && !(meta && meta.complete);
+    };
+    const offerFull = (link) => {
+      const full = App.packById(AF_FULL);
+      return `<span class="small">Im kleinen Wörterbuch (häufige Wörter) steht das nicht. Das große Wörterbuch kennt ${Math.round(full.entries / 1000)}.000 Wörter – einmal laden, etwa ${Math.round(full.sizeKB / 1024)} MB, dann füllt die App aus.</span>
+        <div class="row"><button type="button" class="btn btn-sm btn-sec" data-af-install="${AF_FULL}">${icon('download')} Großes Wörterbuch laden</button>${link}</div>`;
+    };
+
+    // Deutsch → Japanisch: ein genauer Treffer füllt gleich aus, sonst wählen; das eingetippte Deutsch bleibt stehen
+    const startGerman = async (german, my) => {
+      let found;
+      try {
+        found = AL.byGerman(await App.lookup.glossList(), german, bonus, AF_MAX_DE);
+        // die Liste kennt keine Wortart – die ganzen Einträge holen
+        hits = (await App.db.getMany('dict', found.list.map((e) => e.id))).filter(Boolean);
+      } catch (e) { console.error(e); if (my === run) show(`<span class="small muted">Das Wörterbuch konnte nicht gelesen werden: ${esc(e.message || e)}</span>`); return; }
+      if (my !== run || !root.isConnected) return;
+      const wadoku = `<a class="btn btn-sm btn-ghost" href="https://www.wadoku.de/search/${encodeURIComponent(german)}" target="_blank" rel="noopener">Auf Wadoku suchen ↗</a>`;
+      if (found.exact && hits.length === 1) return apply(hits[0]);
+      const offer = !found.exact && fullMissing() ? offerFull(wadoku) : '';
+      if (hits.length) return choose(my, offer);
+      show(offer || `<span class="small muted">Kein japanisches Wort dazu im Wörterbuch gefunden – anderes deutsches Wort probieren oder von Hand ausfüllen.</span>
+        <div class="row">${wadoku}</div>`);
+    };
+
     const start = async () => {
       typed = { kana: val(root, 'kana'), kanji: val(root, 'kanji') };
       const forms = [typed.kanji, typed.kana].filter(Boolean);
-      if (!forms.length) return App.toast('Erst das Wort eintragen (Kana oder Kanji)');
+      const german = forms.length ? '' : val(root, 'de'); // nur Deutsch eingetragen: das japanische Wort dazu suchen
+      if (!forms.length && !german) return App.toast('Erst das Wort eintragen – auf Japanisch oder Deutsch');
       if (!App.dict.installed()) {
         const p = App.packById(AF_DICT);
         return show(`<span class="small">Zum Ausfüllen braucht die App das Offline-Wörterbuch${p && p.available ? ` (${Math.round(p.entries / 1000)}.000 häufige Wörter, etwa ${Math.round(p.sizeKB / 1024)} MB)` : ''}.</span>
@@ -317,6 +352,7 @@
       }
       const my = ++run;
       show('<span class="small muted">Suche im Wörterbuch …</span>');
+      if (german) return startGerman(german, my);
       const LL = App.lookupLogic;
       let direct = [], infl = [];
       try {
@@ -329,18 +365,13 @@
       } catch (e) { console.error(e); if (my === run) show(`<span class="small muted">Das Wörterbuch konnte nicht gelesen werden: ${esc(e.message || e)}</span>`); return; }
       if (my !== run || !root.isConnected) return;
       hits = AL.rank(direct.length ? direct : infl, typed, bonus).slice(0, AF_MAX);
-      // nur das kleine Wörterbuch da: das große (alle JMdict-Wörter) gleich hier anbieten, danach weiter ausfüllen
-      const full = App.packById(AF_FULL), fullMeta = App.packMeta.cached()[AF_FULL];
-      const offerFull = !hits.length && full && full.available && !(fullMeta && fullMeta.complete);
-      if (offerFull) return show(`<span class="small">Im kleinen Wörterbuch (häufige Wörter) steht das nicht. Das große Wörterbuch kennt ${Math.round(full.entries / 1000)}.000 Wörter – einmal laden, etwa ${Math.round(full.sizeKB / 1024)} MB, dann füllt die App aus.</span>
-        <div class="row"><button type="button" class="btn btn-sm btn-sec" data-af-install="${AF_FULL}">${icon('download')} Großes Wörterbuch laden</button><a class="btn btn-sm btn-ghost" href="${esc(App.jishoUrl(forms[0]))}" target="_blank" rel="noopener">Auf Jisho suchen ↗</a></div>`);
+      const jisho = `<a class="btn btn-sm btn-ghost" href="${esc(App.jishoUrl(forms[0]))}" target="_blank" rel="noopener">Auf Jisho suchen ↗</a>`;
+      if (!hits.length && fullMissing()) return show(offerFull(jisho));
       if (!hits.length) return show(`<span class="small muted">Nichts im Wörterbuch gefunden – Schreibweise prüfen oder von Hand ausfüllen.</span>
-        <div class="row"><a class="btn btn-sm btn-ghost" href="${esc(App.jishoUrl(forms[0]))}" target="_blank" rel="noopener">Auf Jisho suchen ↗</a></div>`);
+        <div class="row">${jisho}</div>`);
       const one = AL.sure(hits, typed);
       if (one) return apply(one);
-      const uk = await Promise.all(hits.map((e) => usuallyKana(e.id)));
-      if (my !== run || !root.isConnected) return;
-      show(`<div class="small"><b>Welches Wort meinst du?</b></div><div class="sugg-list">${hits.map((e, i) => hitRow(e, i, uk[i])).join('')}</div>`);
+      return choose(my);
     };
 
     root.addEventListener('click', async (e) => {
@@ -556,7 +587,7 @@
         <input class="input jp-in" name="kana" value="${esc(it.kana || '')}" placeholder="z. B. taberu → たべる" autofocus></div>
       <div class="field"><label>Kanji-Schreibweise</label><input class="input jp-in" name="kanji" value="${esc(it.kanji || '')}" placeholder="z. B. 食べる"></div></div>
       <div class="row"><button type="button" class="btn btn-sm btn-sec" data-autofill>${icon('sparkle')} Automatisch ausfüllen</button>
-        <span class="small muted">Wort eintippen – das Wörterbuch füllt die leeren Felder aus.</span></div>
+        <span class="small muted">Wort auf Japanisch oder Deutsch eintippen – das Wörterbuch füllt die leeren Felder aus.</span></div>
       <div class="sugg" data-af hidden></div>
       ${!it._existing ? '<div class="dupe-warn" data-dupe hidden></div>' : ''}
       <div class="two"><div class="field"><label>Deutsch *</label><input class="input" name="de" value="${esc(it.de || '')}" placeholder="z. B. essen / die Schule"><div class="de-alts" data-de-alts hidden></div></div>
