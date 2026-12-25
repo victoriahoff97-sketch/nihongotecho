@@ -131,7 +131,7 @@
         <div class="adv-doors">${Array.from({ length: 24 }, (_, i) => doorHtml(i + 1, st, d)).join('')}</div>
         ${intro ? '<div class="adv-curtain l"></div><div class="adv-curtain r"></div><div class="adv-bow"><svg viewBox="0 0 160 120" aria-hidden="true"><defs><linearGradient id="adv-bowg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff1b0"/><stop offset=".5" stop-color="#f0c24a"/><stop offset="1" stop-color="#b07a16"/></linearGradient></defs><path d="M80 58 C40 10 0 18 12 50 C20 74 56 70 80 58Z" fill="url(#adv-bowg)" stroke="#9a6a10" stroke-width="2"/><path d="M80 58 C120 10 160 18 148 50 C140 74 104 70 80 58Z" fill="url(#adv-bowg)" stroke="#9a6a10" stroke-width="2"/><path d="M74 62 L52 116 L64 108 L72 118 L82 66Z M86 62 L108 116 L96 108 L88 118 L78 66Z" fill="url(#adv-bowg)" stroke="#9a6a10" stroke-width="2"/><path d="M30 34 C44 30 60 40 70 52" stroke="#fff6cc" stroke-width="3" fill="none" opacity=".7"/><ellipse cx="80" cy="58" rx="14" ry="12" fill="url(#adv-bowg)" stroke="#9a6a10" stroke-width="2"/></svg></div>' : ''}
       </div></div><div class="adv-pop" hidden></div></div>
-      <div class="adv-below"><p class="adv-hint">${today ? (st.open.includes(today) ? 'Das heutige Türchen ist schon offen – morgen wartet das nächste.' : `Such im Bild das Türchen <b>${today}</b> und tippe es an.`) : 'Alle Türchen sind offen – frohe Feiertage!'}</p></div>`;
+      <div class="adv-below"><p class="adv-hint">${today ? (st.open.includes(today) ? 'Das heutige Türchen ist schon offen – morgen wartet das nächste.' : `Such im Bild das Türchen <b>${today}</b> und tippe es an.`) : 'Alle Türchen sind offen – frohe Feiertage!'}</p>${L.lastDays(d) ? '<p class="adv-hint">Noch bis 6. Januar geöffnet.</p>' : ''}</div>`;
     md = App.modal({
       title: '<span class="adv-title-jp" lang="ja">アドベントカレンダー</span> Adventskalender', body, foot: false, wide: true, cls: `advent-modal${intro ? ' adv-intro' : ''}`,
       onClose: () => { md = null; snow.stop(); refreshBtn(); if ((intro || auto) && App.news) setTimeout(() => App.news.boot(), 600); },
@@ -207,6 +207,29 @@
   document.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('[data-advent-open]')) { document.body.classList.remove('sidebar-open'); open(); } });
   document.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target.closest && e.target.closest('[data-advent-open]')) { e.preventDefault(); open(); } });
 
+  // ---------- Abschied: einmal pro Gerät sagen, bis wann der Kalender noch da ist ----------
+  const showBye = () => {
+    const st = state(); st.bye = true; save(st);
+    const m = App.modal({
+      title: '🎄 Der Adventskalender sagt bald tschüss', cls: 'news-modal advent-bye',
+      body: `<p>Nur noch bis <b>${L.lastDay(now())}</b> könnt ihr in den Adventskalender schauen. Danach wird er abgebaut.</p>
+        <p>Alle 24 Türchen sind offen. Wenn ihr noch reingucken oder euch Vokabeln und Sätze speichern wollt, macht das bitte bis dahin. Was ihr gespeichert habt, bleibt natürlich in euren Listen.</p>`,
+      foot: '<button class="btn" data-later>Später</button><button class="btn btn-primary" data-go autofocus>Kalender öffnen</button>',
+    });
+    m.el.querySelector('[data-later]').onclick = m.close;
+    m.el.querySelector('[data-go]').onclick = () => { m.close(); open(); };
+  };
+  // Wartet, bis wirklich nichts anderes dran ist (Fenster, Tour, Kartenrunde, „Was ist neu“, gerade am Tippen) –
+  // zweimal hintereinander frei, damit es nicht in die Lücke zwischen zwei Fenstern springt
+  const byeBusy = () => !!document.querySelector('.modal-back, .viewer, .mh-show, .flash-stage') || pending
+    || !!(App.tour && App.tour.active()) || !!(App.news && App.news.pending()) || !!(App.manhole && App.manhole.held && App.manhole.held())
+    || !!(document.activeElement && document.activeElement.matches('input, textarea, [contenteditable]'));
+  const byeWait = (free) => setTimeout(safe(() => {
+    if (!L.byeDue(state(), now())) return;
+    if (byeBusy()) { byeWait(0); return; }
+    if (free) showBye(); else byeWait(1);
+  }), 1300);
+
   // ---------- Start ----------
   let pending = false;
   const boot = safe(() => {
@@ -215,6 +238,7 @@
     if (!L.inSeason(d)) return;
     setTimeout(() => prepare().catch(() => {}), 1200);
     const st = state();
+    if (L.byeDue(st, d)) byeWait(0);
     // einmal pro Saison der große Auftritt; danach an jedem Dezembertag beim ersten Start von selbst (kürzer)
     const intro = !st.intro;
     if (!intro && !L.autoDue(st, d)) return;

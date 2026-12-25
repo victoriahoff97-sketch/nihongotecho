@@ -54,13 +54,21 @@
       try { o = JSON.parse(s || 'null'); } catch (e) { o = null; }
       if (!o || typeof o !== 'object') o = {};
       // neues Jahr: Türchen wieder zu, Eröffnung neu
-      if (o.year !== year) return { year, intro: false, open: [], seen: '' };
-      return { year, intro: !!o.intro, seen: typeof o.seen === 'string' ? o.seen : '', open: Array.isArray(o.open) ? o.open.filter((n) => Number.isInteger(n) && n >= 1 && n <= 24) : [] };
+      if (o.year !== year) return { year, intro: false, open: [], seen: '', bye: false };
+      return { year, intro: !!o.intro, bye: !!o.bye, seen: typeof o.seen === 'string' ? o.seen : '', open: Array.isArray(o.open) ? o.open.filter((n) => Number.isInteger(n) && n >= 1 && n <= 24) : [] };
     },
     // Tag als Text (JJJJ-MM-TT, Ortszeit) – merkt sich, ob der Kalender heute schon offen war
     dayKey: (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`,
     // beim ersten Start des Tages von selbst öffnen: nach dem großen Auftritt, 1.–24. Dezember, heute noch nicht gezeigt
     autoDue: (st, d) => !!st.intro && L.today(d) > 0 && st.seen !== L.dayKey(d),
+    // Abschied: vom 25. Dezember bis zum letzten Tag (6. Januar) einmal pro Gerät sagen, wann der Kalender verschwindet
+    lastDays: (d) => (d.getMonth() === 11 && d.getDate() >= 25) || (d.getMonth() === 0 && d.getDate() <= 6),
+    byeDue: (st, d) => !st.bye && L.lastDays(d),
+    // letzter Tag mit Wochentag: „Mittwoch, 6. Januar“
+    lastDay: (d) => {
+      const x = new Date(d.getFullYear() + (d.getMonth() === 0 ? 0 : 1), 0, 6);
+      return `${['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'][x.getDay()]}, 6. Januar`;
+    },
     opened: (st, n) => (st.open.includes(n) ? st : { ...st, open: [...st.open, n].sort((a, b) => a - b) }),
     // „noch X Tage“-Text für ein verschlossenes Türchen
     waitText: (n, d) => {
