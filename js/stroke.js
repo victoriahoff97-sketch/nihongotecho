@@ -215,6 +215,6 @@
       host.querySelector('[data-p=tpl]').innerHTML = icon(showTpl ? 'eye' : 'eyeOff') + ' Vorlage';
       renderGuide(); checkMsg();
     };
-    return { clear: () => { strokes = []; redraw(); }, reveal, setChar: null };
+    return { clear: () => { strokes = []; redraw(); }, reveal, setChar: null, strokes: () => strokes.slice() }; // strokes: Punkte 0..1 je Strich (Kanji-Sudoku erkennt damit das Kanji)
   };
 })(window.App);

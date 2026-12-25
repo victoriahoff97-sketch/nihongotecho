@@ -3209,3 +3209,92 @@ html.kb-open #toasts { bottom: auto; top: calc(var(--vvh) - 16px); transform: tr
   .adv-card { padding: 14px 16px; }
 }
 @media (prefers-reduced-motion: reduce) { .adv-blink, .adv-tw, .adv-sleigh, .adv-intro, .adv-door.glow .adv-flap { animation: none !important; } }
+
+/* ---------- Kanji-Sudoku (js/sudoku.js) ---------- */
+.sdk-filter { margin-bottom: 6px; gap: 12px; flex-wrap: wrap; }
+.sdk-open { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 12px 16px; margin-bottom: 14px; }
+.sdk-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 12px; }
+.sdk-card { display: flex; gap: 14px; align-items: center; padding: 12px; border: 1px solid var(--line); border-radius: 16px; background: var(--card); box-shadow: var(--shadow); text-decoration: none; color: inherit; }
+.sdk-card:hover { border-color: var(--sec); }
+.sdk-mini { flex: none; display: grid; grid-template-columns: repeat(3, 34px); grid-auto-rows: 34px; border: 1.5px solid var(--ink-2); border-radius: 6px; overflow: hidden; font-family: var(--font-kanji); font-size: 22px; font-weight: 600; }
+.sdk-mini i { font-style: normal; display: grid; place-items: center; border: .5px solid var(--line-2); line-height: 1; }
+.sdk-mini i.learn, .sdk-k.learn .c { background: var(--ai-soft); }
+.sdk-mini i.known, .sdk-k.known .c { background: var(--matcha-soft); }
+.sdk-card-t { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.sdk-tags { gap: 6px; }
+.sdk-won { background: var(--matcha-soft); color: var(--matcha); }
+.sdk-tip { padding: 14px 18px; border-left: 4px solid var(--sec); margin-bottom: 14px; }
+.sdk-tip p { margin: 4px 0 0; font-size: 17px; line-height: 1.6; }
+.sdk-nine { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.sdk-k { display: flex; gap: 14px; align-items: center; text-align: left; padding: 10px; border: 1px solid var(--line); border-radius: 14px; background: var(--card); color: inherit; font: inherit; cursor: pointer; }
+.sdk-k:hover { border-color: var(--sec); }
+.sdk-k .c { flex: none; width: 76px; height: 76px; display: grid; place-items: center; border-radius: 10px; background: var(--card-2); font-family: var(--font-kanji); font-size: 54px; line-height: 1; }
+.sdk-k .t { display: flex; flex-direction: column; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.sdk-g { color: var(--sec); font-weight: 700; }
+.sdk-start { margin-top: 14px; display: flex; flex-direction: column; gap: 12px; }
+.sdk-start .row { flex-wrap: wrap; gap: 12px; }
+@media (max-width: 760px) { .sdk-nine { grid-template-columns: minmax(0, 1fr); } }
+
+#view:has(.sdk-play) { padding-top: 14px; padding-bottom: 14px; }
+.sdk-play { display: flex; gap: 20px; align-items: flex-start; justify-content: center; }
+.sdk-board { flex: none; width: var(--b); height: var(--b); display: grid; grid-template: repeat(9, minmax(0, 1fr)) / repeat(9, minmax(0, 1fr)); border: 2.5px solid var(--ink-2); border-radius: 8px; overflow: hidden; background: var(--card); touch-action: manipulation; }
+.sdk-board button { min-width: 0; min-height: 0; padding: 0; border: 0; border-right: 1px solid var(--line-2); border-bottom: 1px solid var(--line-2); background: none; color: var(--ai); font-family: var(--font-kanji); font-weight: 600; font-size: calc(var(--b) / 9 * .68); line-height: 1; display: grid; place-items: center; cursor: pointer; }
+.sdk-board button.br { border-right: 2.5px solid var(--ink-2); }
+.sdk-board button.bb { border-bottom: 2.5px solid var(--ink-2); }
+.sdk-board button:nth-child(9n) { border-right: 0; }
+.sdk-board button:nth-child(n+73) { border-bottom: 0; }
+.sdk-board button.given { color: var(--ink); }
+.sdk-board button.peer { background: var(--card-2); }
+.sdk-board button.same { background: var(--sec-soft); }
+.sdk-board button.bad { color: var(--shu); background: var(--shu-soft); }
+.sdk-board button.sel { box-shadow: inset 0 0 0 3px var(--sec); }
+.sdk-board button:focus-visible { outline: none; }
+.sdk-board button.pop { animation: sdk-pop .6s ease-out; }
+@keyframes sdk-pop { from { background: var(--yamabuki-soft); } }
+@media (prefers-reduced-motion: reduce) { .sdk-board button.pop { animation: none; } }
+.sdk-side { flex: 1 1 280px; min-width: 0; max-width: 380px; display: flex; flex-direction: column; gap: 10px; }
+.sdk-msg { min-height: 54px; padding: 8px 12px; border-radius: 12px; background: var(--card-2); line-height: 1.45; }
+.sdk-msg.ok { background: var(--matcha-soft); }
+.sdk-msg.no { background: var(--shu-soft); }
+.sdk-kj, .sdk-opt { font-family: var(--font-kanji); font-size: 24px; line-height: 1.1; }
+.sdk-opt { min-height: 44px; min-width: 44px; padding: 0 8px; margin: 2px; }
+.sdk-build { display: flex; gap: 8px; align-items: stretch; }
+.sdk-slots { flex: 1 1 0; min-width: 0; min-height: 54px; display: flex; align-items: center; justify-content: center; gap: 4px; border: 1.5px dashed var(--line-2); border-radius: 12px; padding: 4px; }
+.sdk-slots button { flex: 0 1 44px; min-width: 0; height: 44px; padding: 2px; border: 0; border-radius: 8px; background: var(--sec-soft); color: var(--ink); cursor: pointer; }
+.sdk-slots svg, .sdk-tiles svg, .sdk-cmp svg { display: block; width: 100%; height: 100%; }
+.sdk-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(62px, 1fr)); gap: 6px; }
+.sdk-tiles button { height: 66px; padding: 4px 2px 3px; border: 1px solid var(--line-2); border-radius: 12px; background: var(--card); color: var(--ink); font: inherit; cursor: pointer; display: flex; flex-direction: column; align-items: center; min-width: 0; }
+.sdk-tiles button:hover { border-color: var(--sec); }
+.sdk-tiles svg { height: 40px; flex: none; }
+.sdk-tiles small { font-size: 11px; line-height: 1.1; color: var(--muted); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sdk-play.pen .sdk-msg { min-height: 84px; }
+.sdk-play.tight .sdk-tiles { grid-template-columns: repeat(auto-fill, minmax(46px, 1fr)); gap: 5px; }
+.sdk-play.tight .sdk-tiles button { height: 46px; justify-content: center; }
+.sdk-play.tight .sdk-slots { min-height: 46px; }
+.sdk-play.tight .sdk-slots button { height: 36px; }
+.sdk-play.tight .sdk-tiles small { display: none; }
+.sdk-cmp { float: right; display: grid; grid-template-columns: auto auto; gap: 0 6px; margin-left: 8px; text-align: center; }
+.sdk-cmp > span { grid-column: 1 / -1; line-height: 1.2; }
+.sdk-cmp figure { margin: 0; text-align: center; font-size: 11px; color: var(--muted); }
+.sdk-cmp svg { width: 46px; height: 46px; border-radius: 8px; background: var(--card); color: var(--ink); }
+.sdk-tools { flex-wrap: wrap; gap: 6px; }
+.sdk-tools .btn { padding: 0 10px; }
+.sdk-pad .pad-row { gap: 10px; }
+.sdk-pad .pad-wrap { width: var(--p); flex: none; }
+.sdk-pad .pad-row > .stack { min-width: 0 !important; flex: 1 1 100%; display: grid; grid-template-columns: 1.3fr 1fr 1fr; gap: 8px; }
+.sdk-pad .pad-row > .stack .btn { min-height: 50px; padding: 4px 6px; flex-direction: column; gap: 1px; font-size: 13px; line-height: 1.15; white-space: normal; text-align: center; }
+.sdk-pad .pad-row > .stack .btn-primary { flex-direction: row; gap: 6px; font-size: 15px; }
+.sdk-pad .pad-row > .stack > [data-msg] { display: none; }
+.sdk-play.stack { flex-direction: column; align-items: center; gap: 10px; }
+.sdk-play.stack .sdk-side { flex: none; width: 100%; max-width: 640px; gap: 8px; }
+.sdk-play.stack .sdk-pad .pad-row { flex-wrap: nowrap; justify-content: center; }
+.sdk-play.stack .sdk-pad .pad-row > .stack { flex: 0 1 170px; grid-template-columns: minmax(0, 1fr); align-content: start; }
+.sdk-play.stack .sdk-tiles button { height: 60px; }
+.sdk-play.stack .sdk-tiles svg { height: 36px; }
+.sdk-play.stack:not(.pen) .sdk-msg { min-height: 44px; }
+.sdk-end { text-align: center; max-width: 720px; margin: 0 auto; }
+.sdk-end .score-ring { font-family: var(--font-kanji); }
+.sdk-mix { display: flex; justify-content: center; align-items: center; gap: 22px; margin: 10px 0; }
+.sdk-pair { display: flex; flex-direction: column; align-items: center; flex: 0 1 220px; }
+.sdk-pair .c { font-family: var(--font-kanji); font-size: 64px; line-height: 1.15; }
+.sdk-endtip { max-width: 56ch; margin: 12px auto 18px; line-height: 1.6; }

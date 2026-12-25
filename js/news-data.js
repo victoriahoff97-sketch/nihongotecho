@@ -7,6 +7,13 @@
 (function (App) {
   App.NEWS = [
     {
+      id: '2026-12-25-kanji-sudoku', date: '25. Dezember',
+      items: [
+        { t: 'Kanji-Sudoku', d: 'Neun ähnlich aussehende Kanji lernen und damit ein Sudoku lösen: 118 Sets von N5 bis N3, abgeglichen mit Genki I und II. Unter Üben › Kanji-Sudoku.' },
+        { t: 'Schreiben oder zusammensetzen', d: 'Jedes fehlende Kanji schreibst du mit Stift oder Finger, die App erkennt es und zeigt die Vorlage daneben. Oder du baust es aus seinen Radikalen zusammen.' },
+      ],
+    },
+    {
       id: '2026-12-25-grosse-pruefung', date: '25. Dezember',
       items: [
         { t: 'Vokabelseiten öffnen sofort', d: 'Mit allen JLPT-Paketen brauchte jede Vokabelseite mehrere Sekunden. Jetzt ist sie gleich da.' },

@@ -372,7 +372,7 @@
     const packs = {};
     Object.entries(await App.packs.state()).forEach(([id, m]) => { if (m && (App.packById(id) || {}).kind === 'level') packs[id] = m; });
     const list = async (key) => ((await App.db.get('meta', key)) || {}).value || [];
-    return { srs: Array.from(S.srs.values()), settings: S.settings, packs, deletedPackItems: await list('deletedPackItems'), deletedSeeds: await list('deletedSeeds'), exams: ((await App.db.get('meta', 'exams')) || {}).value || null };
+    return { srs: Array.from(S.srs.values()), settings: S.settings, packs, deletedPackItems: await list('deletedPackItems'), deletedSeeds: await list('deletedSeeds'), exams: ((await App.db.get('meta', 'exams')) || {}).value || null, sudoku: ((await App.db.get('meta', 'sudoku')) || {}).value || null };
   };
   // Backup bzw. Teilen-Paket als Datei bauen → { blob, name }
   App.buildExport = async ({ withFiles = true, share = false, sections = null, sources = null } = {}) => {
@@ -396,6 +396,7 @@
       data.packs = p.packs;
       data.deletedPackItems = p.deletedPackItems; data.deletedSeeds = p.deletedSeeds;
       if (p.exams) data.exams = p.exams;
+      if (p.sudoku) data.sudoku = p.sudoku;
     }
     if (withFiles) {
       data.files = [];

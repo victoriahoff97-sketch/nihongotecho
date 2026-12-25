@@ -126,6 +126,7 @@
     if (Array.isArray(data.deletedSeeds)) meta.push({ key: 'deletedSeeds', value: data.deletedSeeds });
     if (isObj(data.settings)) meta.push({ key: 'settings', value: data.settings });
     if (data.exams) meta.push({ key: 'exams', value: data.exams });
+    if (data.sudoku) meta.push({ key: 'sudoku', value: data.sudoku });
     const ops = [
       { store: 'items', clear: true, put: data.items },
       { store: 'srs', clear: true, put: Array.isArray(data.srs) ? data.srs : [] },
