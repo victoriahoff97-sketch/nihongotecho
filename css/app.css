@@ -730,6 +730,14 @@ a.ref[href^="#/ausdruecke/"] { --sec: var(--matcha); --sec-soft: var(--matcha-so
 }
 .stat-wrap:last-child .stat-pop, .stat-wrap:nth-last-child(2) .stat-pop { left: auto; right: 0; }
 .stat-wrap:hover .stat-pop, .stat-wrap:focus-within .stat-pop { opacity: 1; visibility: visible; transform: none; transition-delay: .15s, .15s, .15s; }
+/* Dasselbe Fenster am Knopf „Verknüpfen“ der Detailseiten; ohne :focus, sonst bliebe es nach dem Schließen der Auswahl stehen */
+/* An der ganzen Knopfreihe ausgerichtet, nicht am Knopf: bei langen Ausdrücken rutscht die Reihe nach links, das Fenster ragte sonst unters Menü */
+.detail-acts { position: relative; }
+.link-wrap { display: inline-flex; }
+.link-pop { width: 300px; line-height: 1.45; text-align: left; white-space: normal; }
+.link-pop > * { display: block; }
+.link-pop > * + * { margin-top: 6px; }
+.link-wrap:hover .link-pop { opacity: 1; visibility: visible; transform: none; transition-delay: .15s, .15s, .15s; }
 /* Handy: Kacheln stehen untereinander – das Fenster würde die nächste Kachel verdecken, darum dort aus */
 @media (max-width: 640px) { .stat-pop { display: none; } }
 .sp-bar { display: flex; height: 8px; border-radius: 4px; overflow: hidden; margin: 2px 0 10px; background: var(--line); }

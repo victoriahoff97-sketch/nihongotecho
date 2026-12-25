@@ -7,6 +7,12 @@
 (function (App) {
   App.NEWS = [
     {
+      id: '2026-12-25-verknuepfen-info', date: '25. Dezember',
+      items: [
+        { t: 'Was macht „Verknüpfen“?', d: 'Fahr bei Vokabeln, Grammatik oder Ausdrücken mit Maus oder Stift über den Knopf oben rechts: Ein kleines Fenster erklärt, wofür er da ist.' },
+      ],
+    },
+    {
       id: '2026-12-25-feiner-unterschied', date: '25. Dezember',
       items: [
         { t: 'Der feine Unterschied', d: 'Bei 44 Gruppen ähnlicher Wörter, zum Beispiel 横 und 隣 für „neben“, erklärt ein Kasten an der Vokabel, wann du sie austauschen kannst.' },

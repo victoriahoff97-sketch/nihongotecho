@@ -679,8 +679,17 @@
     const it = App.item(b.dataset.attach);
     App.uploadDialog({ itemId: it.id, source: it.source, lesson: it.lesson, section: it.type });
   });
+  // „Verknüpfen“ erklärt sich beim Darüberfahren (Maus, schwebender Stift) – Aussehen wie das Fenster der Sammlung (.stat-pop)
+  const LINK_WHAT = {
+    vocab: ['dieses Wort', 'mit dem Gegenteil oder einer passenden Grammatik'],
+    grammar: ['diese Grammatik', 'mit einer ähnlichen Grammatik oder typischen Vokabeln'],
+    phrase: ['diesen Ausdruck', 'mit einem ähnlichen Ausdruck oder einer passenden Grammatik'],
+  };
+  const linkInfo = (it) => `<span class="stat-pop link-pop" role="tooltip" id="link-info"><b>Eigene Verbindung anlegen</b>
+        <span>Verbinde ${LINK_WHAT[it.type][0]} mit anderen Einträgen, die für dich zusammengehören, zum Beispiel ${LINK_WHAT[it.type][1]}.</span>
+        <span class="muted">Du findest sie dann im Kasten „Verknüpft“ auf dieser Seite und genauso beim anderen Eintrag.</span></span>`;
   const detailActions = (it) => `<button class="icon-btn ${it.star ? 'active' : ''}" data-star="${it.id}" title="Merken">${icon(it.star ? 'starFill' : 'star')}</button>
-      <button class="btn btn-sm" data-link-item="${it.id}">${icon('link')} Verknüpfen</button>
+      <span class="link-wrap"><button class="btn btn-sm" data-link-item="${it.id}" aria-describedby="link-info">${icon('link')} Verknüpfen</button>${linkInfo(it)}</span>
       <button class="btn btn-sm" data-edit="${it.id}">${icon('edit')} Bearbeiten</button>`;
   document.addEventListener('click', async (e) => {
     const s = e.target.closest('[data-star]');
@@ -714,7 +723,7 @@
       <div class="split"><div>
         <div class="card pad-lg"><div class="row between" style="align-items:flex-start">
           <div class="detail-hero"><div class="big" lang="ja">${JP.wordRuby(it)}</div>${App.speakBtn(it.kana || it.kanji, '')}</div>
-          <div class="row">${detailActions(it)}</div></div>
+          <div class="row detail-acts">${detailActions(it)}</div></div>
           <div class="de-big" style="margin:4px 0 14px">${App.meaningHtml(it)}</div>
           <dl class="kv">${it.level ? `<dt>JLPT</dt><dd>${App.levelBadge(it)}</dd>` : ''}<dt>Lesung</dt><dd lang="ja" style="font-size:18px">${esc(it.kana)}</dd>${App.accentHtml(it) ? `<dt>Pitch Accent</dt><dd>${App.accentHtml(it)}</dd>` : ''}
           ${it.kanji ? `<dt>Kanji</dt><dd lang="ja" style="font-size:18px">${Array.from(it.kanji).map((c) => App.kanjiByChar(c) ? `<a href="#/kanji/${encodeURIComponent(c)}" style="text-decoration:none;border-bottom:2px solid var(--murasaki)">${esc(c)}</a>` : esc(c)).join('')}</dd>` : ''}
@@ -816,7 +825,7 @@
       <div class="split"><div>
         <div class="card pad-lg"><div class="row between" style="align-items:flex-start"><div>
           <div lang="ja" style="font-size:30px;color:var(--sec);line-height:1.6">${JP.ruby(it.jp || '')}</div>
-          <h1 style="font-size:26px;margin-top:4px">${esc(it.title)}</h1></div><div class="row">${detailActions(it)}</div></div>
+          <h1 style="font-size:26px;margin-top:4px">${esc(it.title)}</h1></div><div class="row detail-acts">${detailActions(it)}</div></div>
           <p style="font-size:17px;color:var(--ink-2);margin:10px 0 12px">${esc(it.summary || '')}</p>
           <div class="row">${App.levelBadge(it)}${App.srcBadge(it)} ${App.tagsHtml(it.tags)}</div>
           ${gramStatus}</div>
@@ -975,7 +984,7 @@
     const hopNav = App.detailHop(it, App.itemsOf('phrase').slice().sort((a, b) => gIdx(a) - gIdx(b) || App.ord(a) - App.ord(b)), (x) => x.group || '', (x) => `<span lang="ja">${esc(JP.plain(x.jp || ''))}</span>`, 'Ausdruck');
     view.innerHTML = `<div class="${sec.cls}"><div class="row between detail-nav"><div class="crumbs"><a href="#/ausdruecke">Ausdrücke</a> › <a href="#/ausdruecke?g=${encodeURIComponent(it.group)}">${esc(it.group)}</a></div>${hopNav}</div>
       <div class="split"><div><div class="card pad-lg"><div class="row between" style="align-items:flex-start">
-        <div class="detail-hero"><div class="big" lang="ja">${JP.ruby(it.jp)}</div>${App.speakBtn(it.jp, '')}</div><div class="row">${detailActions(it)}</div></div>
+        <div class="detail-hero"><div class="big" lang="ja">${JP.ruby(it.jp)}</div>${App.speakBtn(it.jp, '')}</div><div class="row detail-acts">${detailActions(it)}</div></div>
         <div class="de-big" style="margin:4px 0 12px">${esc(it.de)}</div>
         ${it.note ? `<div class="pitfall" style="background:var(--yamabuki-soft);border-color:var(--yamabuki)">${JP.ruby(it.note)}</div>` : ''}
         <dl class="kv" style="margin-top:14px"><dt>Lesung</dt><dd lang="ja">${esc(JP.kana(it.jp))}</dd><dt>Gruppe</dt><dd>${esc(it.group)}</dd><dt>Quelle</dt><dd>${App.srcBadge(it) || '–'}</dd>
