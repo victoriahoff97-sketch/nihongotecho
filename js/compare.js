@@ -67,7 +67,10 @@
   const renderCols = () => {
     if (!pop) return;
     const html = colHtml(0) + colHtml(1);
-    pop.querySelector('.cmp-cols').innerHTML = html + (html.includes('cmp-diff') ? legend : '');
+    // Ähnliche Wörter (横 / 隣): der Unterschied in Worten – nicht, solange die Karte der Runde zugedeckt ist
+    const [x, y] = slots;
+    const nuance = x && y && x.it && y.it && !x.hidden && !y.hidden ? App.nuancePairHtml(x.it, y.it) : '';
+    pop.querySelector('.cmp-cols').innerHTML = html + nuance + (html.includes('cmp-diff') ? legend : '');
   };
 
   const list = (res) => {

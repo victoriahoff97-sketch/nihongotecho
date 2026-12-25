@@ -690,7 +690,7 @@ window.EXAMPLE_INDEX = {version:1002613509,v:{
 "八日|ようか":["日本[にほん]では、八月[はちがつ]八日[ようか]はヒゲの日[ひ]です。","In Japan ist der achte August der Tag des Bartes.","der Achte (des Monats); acht Tage"],
 "洋服|ようふく":["とてもすてきな洋服[ようふく]ですね。","Das ist sehr schöne Kleidung.","die westliche Kleidung"],
 "よく|よく":["よく見[み]て。","Schau genau hin.","oft; gut; gründlich"],
-"横|よこ":["銀行[ぎんこう]の横[よこ]に本屋[ほんや]があります。","Neben der Bank ist eine Buchhandlung.","die Seite; neben; die Breite"],
+"横|よこ":["ドアの横[よこ]に傘[かさ]があります。","Neben der Tür steht ein Schirm.","die Seite; neben; die Breite"],
 "四日|よっか":["四月[しがつ]四日[よっか]に学校[がっこう]が始[はじ]まります。","Am 4. April beginnt die Schule.","der Vierte (des Monats); vier Tage"],
 "四つ|よっつ":["今週[こんしゅう]、テストが四[よっ]つもありました。","Diese Woche hatte ich ganze vier Tests.","vier; vier Stück"],
 "呼ぶ|よぶ":["トムと呼[よ]んで。","Nenn mich Tom.","rufen; einladen; nennen"],

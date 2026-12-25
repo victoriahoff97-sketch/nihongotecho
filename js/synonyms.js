@@ -6,7 +6,7 @@
   const S = App.synonyms;
   const POS_FILTER = [['', 'Alle'], ['noun', 'Nomen'], ['verb', 'Verben'], ['adj', 'Adjektive']];
   const posGroup = (it) => (it.pos === 'i-adj' || it.pos === 'na-adj' ? 'adj' : it.pos || '');
-  const word = (it) => it.kanji || it.kana;
+  const word = (it) => (it.type === 'phrase' ? JP.plain(it.jp) : it.kanji || it.kana);
   const learned = (it) => App.vocabStatus(it.id) !== 'unchecked';
   const rank = (it) => ({ known: 2, learn: 1 }[App.vocabStatus(it.id)] || 0);
   const changedAt = (it) => {
@@ -41,20 +41,23 @@
         <span class="gk-chips">${items.map((it) => `<span class="gk-chip sec-vocab ${learned(it) ? '' : 'off'}"><b lang="ja">${esc(word(it))}</b>${esc(App.itemSub(it) || '')}</span>`).join('')}</span>
         ${g.fresh ? '<span class="badge sec">neu</span>' : ''}<span class="gk-caret" aria-hidden="true">▾</span></summary>
       <div class="gk-body"><div class="small muted">${items.length === 1 ? '1 Wort – dasselbe deutsche Wort gibt es auch als Nomen bzw. Verb' : items.length + ' Wörter'}</div>
-        <div class="gk-tiles">${items.map(tile).join('')}</div></div>
+        ${App.nuanceForItems(items)}<div class="gk-tiles">${items.map(tile).join('')}</div></div>
     </details>`;
   };
 
   const allGroups = () => S.groups(App.itemsOf('vocab'), rank);
+  // Im Reiter dazu: erklärte Gruppen, deren Wörter (teils) unter Ausdrücke stehen, z. B. 横 / 隣 / そば
+  const tabGroups = () => { const gs = allGroups(); return gs.concat(App.nuance.extraGroups(gs, App.itemsOf('vocab').concat(App.itemsOf('phrase')), rank)); };
   const SEARCH_MAX = 40;
 
   App.route('/bedeutung', (view, p, query) => {
-    const all = S.sort(allGroups(), changedAt, Date.now());
+    const all = S.sort(tabGroups(), changedAt, Date.now());
     // ohne Suche nur Gruppen mit einem Wort, das du lernst; die Suche findet alle
     const shown = S.visible(all, App.vocabStatus);
     const words = shown.reduce((n, g) => n + g.items.length, 0);
     view.innerHTML = `<div class="sec-homophone ${App.furiClass()}"><div class="page-head"><div class="titles"><h1>Gleiche Bedeutung <span class="jp-title">同義</span></h1>
-        <p>Wörter, die auf Deutsch dasselbe heißen – zum Beispiel 着る und はく für „anziehen“. Die Klammern in der Bedeutung zeigen den Unterschied. Die Übersicht wächst von selbst, sobald du eines der Wörter lernst; die Suche findet auch die übrigen.</p></div></div>
+        <p>Wörter, die auf Deutsch dasselbe heißen – zum Beispiel 着る und はく für „anziehen“. Die Klammern in der Bedeutung zeigen den Unterschied. Die Übersicht wächst von selbst, sobald du eines der Wörter lernst; die Suche findet auch die übrigen.</p></div>
+        <div class="row"><a class="btn" href="#/ueben/unterschied" title="Kann ich das eine Wort für das andere nehmen?">${icon('practice')} Was passt?</a></div></div>
       <div class="tabs"><a class="tab" href="#/vokabeln" style="text-decoration:none">Einträge</a><a class="tab" href="#/vokabeln?tab=files" style="text-decoration:none">${icon('file')} Dateien</a>${App.GK_TAB(false)}${App.GB_TAB(true)}</div>
       <div class="toolbar"><input class="input" type="search" data-gb-q placeholder="anziehen, Schüler, kiru …" value="${esc(query.q || keepQ)}" style="max-width:280px">
           <div class="seg" data-gb-pos>${POS_FILTER.map(([k, l], i) => `<button class="${i ? '' : 'on'}" data-v="${k}">${l}</button>`).join('')}</div>

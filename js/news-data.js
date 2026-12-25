@@ -7,6 +7,13 @@
 (function (App) {
   App.NEWS = [
     {
+      id: '2026-12-25-feiner-unterschied', date: '25. Dezember',
+      items: [
+        { t: 'Der feine Unterschied', d: 'Bei 44 Gruppen ähnlicher Wörter, zum Beispiel 横 und 隣 für „neben“, erklärt ein Kasten an der Vokabel, wann du sie austauschen kannst.' },
+        { t: 'Neue Übung „Was passt?“', d: 'Passt nur das eine Wort, nur das andere oder beide? Zu finden im Kasten und unter Vokabeln › Gleiche Bedeutung, nur mit Wörtern aus deiner Lernschlange.' },
+      ],
+    },
+    {
       id: '2026-12-25-sprechen', date: '25. Dezember',
       items: [
         { t: 'Gesprochene Antworten fairer geprüft', d: 'Schreibt die Spracherkennung 1つ statt 一つ oder ein anderes Kanji mit gleicher Aussprache, zählt deine Antwort jetzt als richtig – auf den Karten und beim Nachsprechen.' },
