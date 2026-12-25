@@ -132,6 +132,18 @@
     return out;
   };
 
+  // „Neue lernen“ bei „Alles“ (Karteikarten): lists = je Art eine Liste von Einträgen in ihrer Lernreihenfolge.
+  // Lektion für Lektion; innerhalb einer Lektion gleichmäßig verteilt, damit nicht erst alle Vokabeln und dann alle Kanji kommen.
+  W.mixFresh = (lists, lessonOf) => {
+    const out = [];
+    lists.forEach((list, k) => {
+      const by = new Map();
+      list.forEach((e) => { const l = lessonOf(e.it); if (!by.has(l)) by.set(l, []); by.get(l).push(e); });
+      by.forEach((es, l) => es.forEach((e, i) => out.push({ e, l, pos: (i + 0.5) / es.length, k })));
+    });
+    return out.sort((a, b) => a.l - b.l || a.pos - b.pos || a.k - b.k).map((x) => x.e);
+  };
+
   W.gramDue = (s, now) => !!(App.grammarSrs && App.grammarMix && App.grammarMix.hasTasks(App.grammarTasks, s.id) && App.grammarSrs.isDue(s, now));
   // Fällige Karten insgesamt – der Schwerpunkt blendet bei Kanji die jeweils andere Seite aus
   W.dueCount = (srs, items, focus, now) => {

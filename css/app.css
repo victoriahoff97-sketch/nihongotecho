@@ -1136,6 +1136,7 @@ body.ink-fit #view { padding-bottom: 16px; }
 .flag { width: 18px; height: 12px; border-radius: 2px; box-shadow: 0 0 0 1px var(--line-2); flex: none; }
 .karten-sep { width: 1px; align-self: stretch; background: var(--line); margin: 4px 2px; }
 .karten-go { border-top: 1px solid var(--line); padding-top: 12px; }
+.karten-go .btn { padding-inline: 11px; } /* eine Zeile, auch wenn bei „Alles“ vierstellige Zahlen in den Knöpfen stehen */
 .karten-hint { background: var(--yamabuki-soft); border-radius: 10px; padding: 6px 6px 6px 12px; font-size: 14px; }
 .flash-stage { max-width: 760px; margin: 0 auto; }
 .flash {

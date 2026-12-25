@@ -7,6 +7,12 @@
 (function (App) {
   App.NEWS = [
     {
+      id: '2026-12-25-karten-alles', date: '25. Dezember',
+      items: [
+        { t: 'Karteikarten: alles gemischt', d: 'Unter Üben › Karteikarten gibt es jetzt „Alles“: Vokabeln, Kanji, Grammatik und Ausdrücke in einer Runde – auch nur für eine Lektion oder ein Niveau.' },
+      ],
+    },
+    {
       id: '2026-12-25-ueben', date: '25. Dezember',
       items: [
         { t: 'Üben: aufgeräumt', d: 'Oben bleiben die vier Hauptsachen: Wiederholen, Karteikarten, Einstufen und Grammatik üben. Konjugieren und Lückensätze öffnest du über die Kachel „Grammatik üben“.' },
