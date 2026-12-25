@@ -519,6 +519,8 @@
     if (it.type === 'vocab') {
       const chars = kanjiChars(it.kanji);
       if (chars.length) groups.push({ title: 'Kanji in diesem Wort', html: kanjiOfHtml(chars) });
+      const syn = App.synonymBox ? App.synonymBox(it) : '';
+      if (syn) groups.push({ title: 'Synonyme', html: syn });
       add('Wörter mit gleichem Kanji', App.sameKanji(it, all, (x) => App.vocabStatus(x.id) !== 'unchecked'));
       add('Ausdrücke mit diesem Wort', App.phrasesWith(it, all), 5);
     }

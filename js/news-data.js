@@ -7,6 +7,13 @@
 (function (App) {
   App.NEWS = [
     {
+      id: '2026-12-25-synonyme', date: '25. Dezember',
+      items: [
+        { t: 'Synonyme direkt am Wort', d: 'Öffnest du eine Vokabel, stehen rechts im neuen Kasten „Synonyme“ alle Wörter mit derselben Bedeutung, zum Beispiel 全部 bei すべて.' },
+        { t: 'Gleiche Bedeutung findet mehr', d: 'Unter Vokabeln › Gleiche Bedeutung fehlten Wörter wie すべて (alles) oder 一番 (am meisten). Sie stehen jetzt bei den passenden Wörtern.' },
+      ],
+    },
+    {
       id: '2026-12-25-kanji-sudoku', date: '25. Dezember',
       items: [
         { t: 'Kanji-Sudoku', d: 'Neun ähnlich aussehende Kanji lernen und damit ein Sudoku lösen: 118 Sets von N5 bis N3, abgeglichen mit Genki I und II. Unter Üben › Kanji-Sudoku.' },

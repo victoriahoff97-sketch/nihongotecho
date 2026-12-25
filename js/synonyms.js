@@ -109,10 +109,13 @@
     apply();
   });
 
-  // Zeile „Bedeutet ähnlich“ auf der Vokabel-Detailseite: je Gruppe die anderen Wörter, Sprung in die Übersicht
-  App.synonymHint = (it) => {
-    const gs = S.groupsOf(it, allGroups()).slice(0, 3);
-    if (!gs.length) return '';
-    return `<dt>Bedeutet ähnlich</dt><dd>${gs.map((g) => `<div class="gk-hint"><a class="small muted" href="${link(g)}" title="In „Gleiche Bedeutung“ ansehen">${esc(S.label(g))}:</a>${g.items.filter((o) => word(o) !== word(it)).map((o) => `<a class="gk-chip sec-vocab ${learned(o) ? '' : 'off'}" href="${App.link(o)}" title="${esc(o.de || '')}"><b lang="ja">${esc(word(o))}</b>${esc(App.itemSub(o) || '')}</a>`).join('')}</div>`).join('')}</dd>`;
-  };
+  // Kasten „Synonyme“ in der rechten Spalte der Vokabelseite: je Bedeutung die anderen Wörter (gelernte zuerst),
+  // ein Tipp auf die Bedeutung öffnet die Gruppe in „Gleiche Bedeutung“
+  const HINT_MAX = 6;
+  App.synonymBox = (it) => S.others(it, allGroups()).map(({ group, items }) => {
+    const list = items.slice().sort((a, b) => rank(b) - rank(a));
+    const more = list.length - HINT_MAX;
+    return `<div class="syn-group"><a class="syn-label" href="${link(group)}" title="In „Gleiche Bedeutung“ ansehen">${esc(S.label(group))}</a>
+      <div class="rel-list">${list.slice(0, HINT_MAX).map(App.relItem).join('')}</div>${more > 0 ? `<a class="small muted" href="${link(group)}">… und ${more} weitere</a>` : ''}</div>`;
+  }).join('');
 })(window.App);

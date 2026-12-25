@@ -11,7 +11,7 @@
   // (der Morgen 朝 / morgen 明日) oder so allgemein, dass die Gruppe nichts zeigt. Kleingeschrieben.
   S.STOP = ['morgen', 'gleich', 'sie', 'er', 'es', 'ich', 'tag', 'seite', 'nun', 'so', 'also', 'noch', 'schon',
     'mal', 'sein', 'haben', 'werden', 'lassen', 'stück', 'teil', 'art', 'sache', 'ding', 'zeit', 'ganz', 'aber', 'oder',
-    'und', 'wie', 'was', 'da', 'dort', 'hier', 'ja', 'nein', 'nicht', 'kein', 'alle', 'etwas', 'viel', 'wenig',
+    'und', 'wie', 'was', 'da', 'dort', 'hier', 'ja', 'nein', 'nicht', 'kein', 'etwas', 'viel', 'wenig',
     'laut', 'nach', 'recht', 'befinden', 'fest', 'sinn', 'vor', 'grad', 'treffen', 'ablegen', 'ausgehen'];
 
   // Von Hand: Wörter, die dasselbe meinen, aber im Deutschen verschieden heißen (Student / Schüler).
@@ -36,7 +36,9 @@
   // Ob groß oder klein, entscheidet die Wortart des japanischen Worts (pos), nicht die Schreibung im Text –
   // maschinell übersetztes Deutsch (WaniKani) schreibt 生きる auch mal „Leben“. Ohne Wortart: Artikel → groß, sonst wie geschrieben.
   const NOUNS = ['noun', 'counter'], AS_WRITTEN = ['', 'expression', 'prefix-suffix'];
-  S.keys = (de, pos = '') => {
+  S.keys = (de, pos = '') => S.entries(de, pos).map((e) => e.k);
+  // wie keys, dazu small: im Text klein und ohne Artikel geschrieben („alles“ bei 全て, obwohl 全て als Nomen zählt)
+  S.entries = (de, pos = '') => {
     const parts = [];
     let depth = 0, cur = '';
     for (const c of String(de ?? '')) {
@@ -51,13 +53,14 @@
       // mit Artikel ist es ein Nomen: groß, auch wenn es klein eingetragen ist
       const noun = /^(der|die|das|ein|eine|einen)\s/i.test(p);
       p = p.replace(/^(der|die|das|ein|eine|einen|sich|zu|etw\.?|jdn\.?|jdm\.?)\s+/i, '').replace(/^(der|die|das|sich)\s+/i, '');
+      const written = !noun && /^[a-zäöü]/.test(p);
       const big = NOUNS.includes(pos) || (AS_WRITTEN.includes(pos) && noun);
       const small = !NOUNS.includes(pos) && !AS_WRITTEN.includes(pos);
       if (big) p = p.charAt(0).toUpperCase() + p.slice(1);
       else if (small) p = p.charAt(0).toLowerCase() + p.slice(1);
       // lange Umschreibungen sind keine Stichwörter
       if (p.length < 3 || p.split(' ').length > 2 || S.STOP.includes(p.toLowerCase())) continue;
-      if (!out.includes(p)) out.push(p);
+      if (!out.some((e) => e.k === p)) out.push({ k: p, small: written });
     }
     return out;
   };
@@ -99,6 +102,22 @@
       if (top) count.forEach((n, k) => n === top && add(k, k, it));
       else S.enKeys(it.en).forEach((e) => add('en:' + e, e, it));
     });
+    // Japanische Nomen, die auf Deutsch keine sind (全て „alles“, 一番 „am meisten“), zählen zum kleingeschriebenen Stichwort,
+    // sobald dort ein Pronomen, Adverb o. Ä. steht (全部, みんな). Verben bleiben getrennt (生活 „leben“ / 住む).
+    // WaniKani schreibt groß und klein beliebig: es zieht nur mit, wenn kein echtes Nomen in der Gruppe steht (足 „der Fuß“).
+    const free = (it) => !noun(it) && it.pos && it.pos !== 'verb';
+    const unsure = (it) => !!it._wk || !String(it.de || '').trim();
+    const small = (it, k) => S.entries(it.de, it.pos || '').some((e) => e.k === k && e.small);
+    Array.from(map.keys()).forEach((k) => {
+      const low = k.charAt(0).toLowerCase() + k.slice(1);
+      if (k.startsWith('＊') || low === k || !map.has(low) || !map.get(low).items.some(free)) return;
+      const g = map.get(k);
+      const real = g.items.some((it) => !unsure(it) && !small(it, k));
+      const move = g.items.filter((it) => noun(it) && (unsure(it) ? !real : small(it, k)));
+      move.forEach((it) => add(low, low, it));
+      g.items = g.items.filter((it) => !move.includes(it));
+      if (!g.items.length) map.delete(k);
+    });
     // die Stichwörter der Überschrift gehören zur Gruppe von Hand: ein neues Wort mit „anziehen“ kommt dorthin
     S.EXTRA.forEach((x) => S.keys(x.label.replace(/ · /g, ';')).forEach((k) => {
       if (!map.has(k)) return;
@@ -139,6 +158,14 @@
 
   // Gruppen, in denen das Wort steht (für den Hinweis an der Vokabel)
   S.groupsOf = (it, groups) => groups.filter((g) => g.items.some((o) => o.id === it.id || word(o) === word(it)));
+
+  // Synonyme eines Worts: je Gruppe die anderen Wörter, jedes nur einmal. Dasselbe Wort nur in Kana (すべて / 全て) zählt nicht mit.
+  S.others = (it, groups) => {
+    const same = (o) => word(o) === word(it) || (strip(o.kana) === strip(it.kana) && (!strip(o.kanji) || !strip(it.kanji)));
+    const seen = new Set();
+    return S.groupsOf(it, groups).map((g) => ({ group: g, items: g.items.filter((o) => !same(o) && !seen.has(word(o)) && seen.add(word(o))) }))
+      .filter((x) => x.items.length);
+  };
 
   // Suche: deutsches Stichwort, Lesung (Kana oder Romaji), Schreibung oder Bedeutung
   S.matches = (g, query) => {
