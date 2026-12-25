@@ -460,6 +460,55 @@
       App.toast(`${c} aufgenommen – steht jetzt in der Lernschlange`);
     } catch (err) { console.error(err); b.disabled = false; App.toast('Aufnehmen hat nicht geklappt'); }
   });
+  // Wörter mit gleichem Kanji: gezeigt werden nur wenige, deshalb zuerst die, die man leicht verwechselt –
+  // derselbe Stamm mit anderer Endung (下がる / 下げる, 通る / 通う), dann mehr gemeinsame Kanji, dann Gelerntes
+  App.sameKanji = (it, all, learned = () => false) => {
+    const chars = [...new Set(kanjiChars(it.kanji))];
+    const stem = (x) => { const m = /^([^぀-ヿ]+)[぀-ゟ]+$/.exec(x.kanji || ''); return m ? m[1] : ''; };
+    const own = stem(it);
+    const score = (x) => (own && stem(x) === own ? 100 : 0) + chars.filter((c) => x.kanji.includes(c)).length * 10
+      + (x.kanji[0] === it.kanji[0] ? 2 : 0) + (learned(x) ? 1 : 0);
+    return all.filter((x) => x.type === 'vocab' && x.id !== it.id && chars.some((c) => (x.kanji || '').includes(c)))
+      .map((x) => [score(x), x]).sort((a, b) => b[0] - a[0]).map(([, x]) => x);
+  };
+  // Vokabeln, die in einem Ausdruck stecken (auch konjugiert). Unsicheres fällt weg: gleich geschriebene Wörter mit
+  // anderer Lesung (本 in 一本[いっぽん]) und reine Kana-Treffer, die mehrere Wörter sein können (あった: 会う, ある …).
+  App.phraseWords = (it) => {
+    if (!App.matchVocab || !it.jp) return [];
+    const kana = JP.toHira(JP.kana(it.jp)), spans = new Map();
+    const plain = JP.plain(it.jp);
+    App.matchVocab(plain).filter((m) => !m.nested).forEach((m) => {
+      if (m.form === '何で' && /^[すし]/.test(plain.slice(m.end))) return; // 何ですか ist „was“, nicht „warum“
+      const read = JP.toHira(m.v.kana || ''), stem = ['verb', 'i-adj'].includes(m.v.pos) ? read.slice(0, -1) : read;
+      if (JP.hasKanji(m.form) && read && !kana.includes(stem)) return;
+      const key = m.start + '-' + m.end;
+      if (!spans.has(key)) spans.set(key, []);
+      const list = spans.get(key), w = (x) => (x.kanji || x.kana) + '|' + x.kana;
+      if (!list.some((o) => w(o.v) === w(m.v))) list.push(m);
+    });
+    const out = [];
+    spans.forEach((list) => {
+      if (list.length > 1 && !JP.hasKanji(list[0].form)) list = list.filter((m) => !m.v.kanji);
+      if (list.length === 1 || (list.length && JP.hasKanji(list[0].form))) out.push(...list.map((m) => m.v));
+    });
+    return out;
+  };
+  let phraseIdx = null;
+  if (App.onChange) App.onChange((w) => { if (w === 'items') phraseIdx = null; });
+  // Umgekehrt: Ausdrücke, in denen die Vokabel vorkommt (gleiche Schreibung zählt mit: Genki- und JLPT-Eintrag)
+  App.phrasesWith = (it, all) => {
+    if (!phraseIdx) {
+      phraseIdx = new Map();
+      all.filter((x) => x.type === 'phrase').forEach((p) => App.phraseWords(p).forEach((v) => {
+        const k = (v.kanji || '') + '|' + v.kana;
+        if (!phraseIdx.has(k)) phraseIdx.set(k, []);
+        phraseIdx.get(k).push(p);
+      }));
+    }
+    return phraseIdx.get((it.kanji || '') + '|' + it.kana) || [];
+  };
+  // Eintrag gelöscht oder alter Link: nicht in der Sackgasse stehen lassen
+  App.notFound = (href, label) => `<div class="empty-state"><h3>Nicht gefunden</h3><p class="muted">Vielleicht wurde der Eintrag gelöscht oder sein Paket ist auf diesem Gerät nicht installiert.</p><a class="btn" href="${href}">${icon('back')} ${esc(label)}</a></div>`;
   App.related = (it) => {
     const groups = [];
     const all = Array.from(App.store.items.values());
@@ -470,10 +519,8 @@
     if (it.type === 'vocab') {
       const chars = kanjiChars(it.kanji);
       if (chars.length) groups.push({ title: 'Kanji in diesem Wort', html: kanjiOfHtml(chars) });
-      add('Wörter mit gleichem Kanji', all.filter((x) => x.type === 'vocab' && chars.some((c) => (x.kanji || '').includes(c))));
-      const ex = (it.examples || []).map((e) => e.jp).join('');
-      add('Ausdrücke', all.filter((x) => x.type === 'phrase' && it.kanji && JP.plain(x.jp).includes(it.kanji)), 5);
-      if (!ex) { /* nichts */ }
+      add('Wörter mit gleichem Kanji', App.sameKanji(it, all, (x) => App.vocabStatus(x.id) !== 'unchecked'));
+      add('Ausdrücke mit diesem Wort', App.phrasesWith(it, all), 5);
     }
     if (it.type === 'grammar') {
       add('Verwandte Grammatik', (it.related || []).map(App.item).concat(all.filter((x) => x.type === 'grammar' && (x.related || []).includes(it.id))).filter((x, i, a) => x && a.indexOf(x) === i));
@@ -485,6 +532,7 @@
       add('Kanji derselben Lektion', all.filter((x) => x.type === 'kanji' && sameLesson(x)), 16);
     }
     if (it.type === 'phrase') {
+      add('Wörter darin', App.phraseWords(it), 12);
       add('Gleiche Gruppe', all.filter((x) => x.type === 'phrase' && x.group === it.group).sort((a, b) => (a.order || 0) - (b.order || 0)), 12);
       const pc = kanjiChars(JP.plain(it.jp));
       if (pc.length) groups.push({ title: 'Kanji darin', html: kanjiOfHtml(pc) });
@@ -533,6 +581,15 @@
       <div class="msel-pop card">${opts.map((o) => `<label><input type="checkbox" value="${esc(o.value)}" ${on.includes(o.value) ? 'checked' : ''}>${o.html}</label>`).join('')}
       ${on.length ? `<button type="button" class="msel-clear" data-msel-clear>Auswahl aufheben</button>` : ''}</div></details>`;
   };
+  // Am Handy ragt die Liste rechter Felder über den Rand: so weit nach links rücken, dass sie ganz zu sehen ist
+  document.addEventListener('toggle', (e) => {
+    const d = e.target;
+    if (!d.matches || !d.matches('details.msel') || !d.open) return;
+    const pop = d.querySelector('.msel-pop');
+    pop.style.left = '';
+    const over = pop.getBoundingClientRect().right - (document.documentElement.clientWidth - 8);
+    if (over > 0) pop.style.left = -Math.min(over, Math.max(0, d.getBoundingClientRect().left - 8)) + 'px';
+  }, true);
   App.sourceSelect = (items, active, param = 'src') => {
     const counts = {};
     items.forEach((it) => App.srcsOf(it).forEach((s) => { counts[s] = (counts[s] || 0) + 1; }));

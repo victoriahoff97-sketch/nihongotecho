@@ -120,10 +120,14 @@
     // Gegenstück zu Nomen/Verb: gibt es „Essen“ als Gruppe, steht „essen“ auch da, selbst mit nur einem Wort (食べる)
     const heads = (g) => g.labels.flatMap((l) => S.keys(l.replace(/ · /g, ';')));
     const flip = (k) => (k[0] === k[0].toUpperCase() ? k[0].toLowerCase() : k[0].toUpperCase()) + k.slice(1);
+    // Stichwort → erste Gruppe: mit allen JLPT-Paketen sind es Tausende Stichwörter, jedes Mal alle Gruppen zu durchsuchen dauerte Sekunden
+    const byHead = new Map();
+    const index = (g) => heads(g).forEach((k) => byHead.has(k) || byHead.set(k, g));
+    kept.forEach(index);
     map.forEach((g) => {
       if (g.items.length !== 1 || g.key.startsWith('＊') || flip(g.key) === g.key) return;
-      const other = kept.find((h) => heads(h).includes(flip(g.key)));
-      if (other && !other.items.includes(g.items[0])) kept.push(Object.assign(g, { single: true }));
+      const other = byHead.get(flip(g.key));
+      if (other && !other.items.includes(g.items[0])) { kept.push(Object.assign(g, { single: true })); index(g); }
     });
     return kept;
   };

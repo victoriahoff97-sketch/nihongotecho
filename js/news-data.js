@@ -7,6 +7,16 @@
 (function (App) {
   App.NEWS = [
     {
+      id: '2026-12-25-grosse-pruefung', date: '25. Dezember',
+      items: [
+        { t: 'Vokabelseiten öffnen sofort', d: 'Mit allen JLPT-Paketen brauchte jede Vokabelseite mehrere Sekunden. Jetzt ist sie gleich da.' },
+        { t: 'Vorlesen: は richtig als „wa“', d: 'Sätze wie 彼は学生です wurden manchmal mit „ha“ vorgelesen. Das ist behoben, 92 Aufnahmen sind neu gesprochen.' },
+        { t: 'Ausdrücke und Wörter verknüpft', d: 'Bei einem Ausdruck steht rechts „Wörter darin“, bei einer Vokabel „Ausdrücke mit diesem Wort“.' },
+        { t: 'Ähnliche Wörter zuerst', d: 'Unter „Wörter mit gleichem Kanji“ stehen jetzt die vorn, die man leicht verwechselt, zum Beispiel 下がる und 下げる.' },
+        { t: 'Grammatikaufgaben eindeutiger', d: 'Bei 26 Aufgaben war auch eine der „falschen“ Antworten möglich oder der Satz unglücklich. Sie sind ausgetauscht.' },
+      ],
+    },
+    {
       id: '2026-12-23-buchaufgaben-code', date: '23. Dezember',
       items: [
         { t: 'Buchaufgaben kommen von selbst', d: 'In der Web-App laden sich die Genki-Buchaufgaben jetzt mit dem Genki-Code, ganz ohne Datei. Du findest sie bei der Grammatik unter Üben und in der Bibliothek.' },

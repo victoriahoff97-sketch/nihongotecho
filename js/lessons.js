@@ -103,7 +103,7 @@
   // ---------- Detail ----------
   App.route('/unterricht/:id', (view, p, q) => {
     const s = App.item(p.id);
-    if (!s) { view.innerHTML = '<div class="empty-state"><h3>Nicht gefunden</h3></div>'; return; }
+    if (!s) { view.innerHTML = App.notFound('#/unterricht', 'Zum Unterricht'); return; }
     const sec = App.SECTIONS.session;
     const tab = q.tab || 'hand';
     const files = App.filesFor({ sessionId: s.id });

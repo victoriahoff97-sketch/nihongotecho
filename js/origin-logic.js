@@ -22,6 +22,9 @@
     ['/bedeutung', 'Gleiche Bedeutung', 'zu „Gleiche Bedeutung“'],
     ['/anwenden', 'Anwenden', 'zu Anwenden'], ['/unterricht', 'Unterricht', 'zum Unterricht'], ['/bibliothek', 'Bibliothek', 'zur Bibliothek'],
     ['/aufgabe', 'Buchaufgabe', 'zur Buchaufgabe'], ['/suche', 'Suche', 'zur Suche'], ['/eingang', 'Eingang', 'zum Eingang'], ['/saetze', 'Sätze', 'zu den Sätzen'],
+    ['/pruefung', 'Prüfungen', 'zu den Prüfungen'], ['/kompass', 'Kompass', 'zum Kompass'], ['/hoeren', 'Hören', 'zum Hören'],
+    ['/lernweg', 'So läuft das Lernen', 'zu „So läuft das Lernen“'], ['/gullideckel', 'Gullideckel', 'zu den Gullideckeln'],
+    ['/pakete', 'Pakete', 'zu den Paketen'], ['/einstellungen', 'Einstellungen', 'zu den Einstellungen'],
   ];
   O.label = (hash) => {
     const p = pathOf(hash);

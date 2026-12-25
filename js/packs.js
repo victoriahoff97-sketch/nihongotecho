@@ -392,9 +392,8 @@
     if (!list.some((c) => /kanjivg/i.test(c.name))) add({ name: 'KanjiVG', license: 'CC-BY-SA 3.0', url: 'https://kanjivg.tagaini.net' });
     // Stimmen der Hördialoge in den Prüfungen (Pflichtangabe laut VOICEVOX- und Sprecher-Nutzungsbedingungen)
     if (window.EXAM_AUDIO_CREDIT) add({ name: 'Stimmen (Prüfungen und Genki-Beispielsätze): ' + window.EXAM_AUDIO_CREDIT, license: 'VOICEVOX-Nutzungsbedingungen', url: 'https://voicevox.hiroshiba.jp' });
-    view.innerHTML = `<div class="sec-settings"><div class="page-head"><div class="titles"><h1>Lizenzen <span class="jp-title">権利</span></h1>
-      <p>Die Paket-Inhalte stammen aus freien Quellen. Die Paketdateien stehen unter CC-BY-SA 4.0 (Einzelheiten in packs/LIZENZEN.txt).</p></div>
-      <a class="btn btn-sm" href="#/pakete">${icon('back')} Pakete</a></div>
+    view.innerHTML = `<div class="sec-settings"><div class="crumbs"><a href="#/pakete">Pakete</a> › Lizenzen</div><div class="page-head"><div class="titles"><h1>Lizenzen <span class="jp-title">権利</span></h1>
+      <p>Die Paket-Inhalte stammen aus freien Quellen. Die Paketdateien stehen unter CC-BY-SA 4.0 (Einzelheiten in packs/LIZENZEN.txt).</p></div></div>
       <div class="stack">${list.map((c) => `<div class="card"><div class="row between"><h3>${esc(c.name)}</h3><span class="badge">${esc(c.license || '')}</span></div>
         ${c.url ? `<p class="small"><a href="${esc(c.url)}" target="_blank" rel="noopener">${esc(c.url)}</a></p>` : ''}</div>`).join('')}</div></div>`;
   });

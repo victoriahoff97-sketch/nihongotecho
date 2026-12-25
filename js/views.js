@@ -706,7 +706,7 @@
 
   App.route('/vokabeln/:id', (view, p) => {
     const it = App.item(p.id);
-    if (!it) { view.innerHTML = '<div class="empty-state"><h3>Nicht gefunden</h3></div>'; return; }
+    if (!it) { view.innerHTML = App.notFound('#/vokabeln', 'Zu den Vokabeln'); return; }
     const sec = App.SECTIONS.vocab;
     const srs = App.srsOf(it.id);
     const hopNav = App.detailHop(it, App.itemsOf('vocab').slice().sort(byLesson), lessonKey, (x) => `<span lang="ja">${esc(x.kanji || x.kana)}</span>`, 'Wort');
@@ -800,7 +800,7 @@
     }).join('')}</tr>`).join('')}</tbody></table></div>` : '');
   App.route('/grammatik/:id', (view, p) => {
     const it = App.item(p.id);
-    if (!it) { view.innerHTML = '<div class="empty-state"><h3>Nicht gefunden</h3></div>'; return; }
+    if (!it) { view.innerHTML = App.notFound('#/grammatik', 'Zur Grammatik'); return; }
     const sec = App.SECTIONS.grammar;
     const srs = App.srsOf(it.id);
     // vor/zurück in der Reihenfolge der Grammatikliste (Quelle, Lektion, Buchreihenfolge)
@@ -967,7 +967,7 @@
   });
   App.route('/ausdruecke/:id', (view, p) => {
     const it = App.item(p.id);
-    if (!it) { view.innerHTML = '<div class="empty-state"><h3>Nicht gefunden</h3></div>'; return; }
+    if (!it) { view.innerHTML = App.notFound('#/ausdruecke', 'Zu den Ausdrücken'); return; }
     const sec = App.SECTIONS.phrase;
     const srs = S.srs.get(it.id);
     const gOrd = App.phraseGroups(), gIdx = (x) => { const i = gOrd.indexOf(x.group); return i < 0 ? 999 : i; };

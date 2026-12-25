@@ -99,12 +99,34 @@
   };
   JP.plain = (s) => String(s ?? '').replace(reFuri, (m, g1, r1, k2) => g1 || k2);   // nur Kanji-Schreibung
   JP.kana = (s) => String(s ?? '').replace(reFuri, (m, g1, r1, k2, r2) => r1 || r2); // nur Lesung
-  // Für die Vorlese-Stimme: wie JP.kana, aber eine Lesung, die mit は/へ beginnt und direkt hinter Hiragana steht,
-  // geht als Katakana raus – sonst liest die Stimme 部屋に入る (へやにはいる) als „heya ni wa iru“. Länge bleibt gleich (Karaoke).
-  JP.sayText = (s) => String(s ?? '').replace(reFuri, (m, g1, r1, k2, r2, at, all) => {
-    const r = r1 || r2;
-    return /^[はへ]/.test(r) && /[ぁ-ゖ]/.test(all[at - 1] || '') ? JP.toKata(r) : r;
+  // Für die Vorlese-Stimme: wie JP.kana, aber so geschrieben, dass sie は/へ nicht falsch liest. In reinen Kana fehlen
+  // die Wortgrenzen: 彼は (かれは) klang wie 枯れ葉 „kareha“, 母 (はは) wie „wawa“, 部屋に入る wie „heya ni wa iru“.
+  // Darum: Partikel は → わ (nach einer Lesung, direkt vor einer Lesung, nach Katakana und さん/くん/ちゃん/さま),
+  // und Lesungen mit は/へ → Katakana. Die Länge bleibt gleich (Karaoke).
+  const NO_TOPIC = /^は(じめ|じま|たら|っきり|やく|やい|なす|なし|しる|しっ|しり|さみ|っぴ|る)/; // 今日[きょう]はじめて: gehört zum nächsten Wort
+  const NAME_END = /([ァ-ヶー]|さん|くん|ちゃん|さま)$/;
+  const sayKana = (t, before, next) => t.replace(/は/g, (c, i) => {
+    const pre = (before + t.slice(0, i)).slice(-3), rest = t.slice(i);
+    if (next && i === t.length - 1 && /[ぁ-んァ-ヶー]$/.test(pre) && !/は$/.test(pre)) return 'わ';
+    return NAME_END.test(pre) && !NO_TOPIC.test(rest) ? 'わ' : c;
   });
+  const sayRead = (r) => {
+    if (r.includes('は')) return JP.toKata(r);
+    return /^へ(や|た)/.test(r) ? JP.toKata(r) : r; // へい/へっ/へる bleiben: als ヘイ/ヘっ/ヘる liest sie die Stimme „ei/e“
+  };
+  JP.sayText = (s) => {
+    s = String(s ?? '');
+    if (!s.includes('[')) return /^[はへ][ぁ-ゖー]{0,4}$/.test(s) ? JP.toKata(s) : sayKana(s, '', false); // einzelnes Wort: はは, はだ
+    let out = '', last = 0;
+    s.replace(reFuri, (m, g1, r1, k2, r2, at) => {
+      out += sayKana(s.slice(last, at), s.slice(0, last), true);
+      out += sayRead(r1 || r2);
+      last = at + m.length;
+      if (s[last] === 'は' && !NO_TOPIC.test(s.slice(last))) { out += 'わ'; last++; }
+      return m;
+    });
+    return out + sayKana(s.slice(last), s.slice(0, last), false);
+  };
   JP.hasNotation = (s) => /\[[^\]]+\]/.test(s || '');
 
   // Kanji + Kana → Notation (食べる + たべる → 食[た]べる)

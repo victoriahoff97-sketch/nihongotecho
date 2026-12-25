@@ -242,7 +242,7 @@
       const inset = `<rect class="mh-inset" x="${box.x}" y="${box.y}" width="${box.w}" height="${box.h}" rx="14" data-mh="${oki.id}" tabindex="0" aria-label="${label(oki)}"/>
         <text class="mh-inset-lbl" x="${box.x + 14}" y="${box.y + 34}" lang="ja">沖縄</text>`;
       const bonus = v.have[BONUS.id];
-      root.innerHTML = `<div class="sec-home mh-page">
+      root.innerHTML = `<div class="sec-home mh-page"><div class="crumbs"><a href="#/">Start</a> › Gullideckel</div>
         <div class="page-head"><div class="titles"><h1><span><span lang="ja">日本</span> Sammlung</span><span class="mh-head-n">· ${v.n} von ${PREFS.length}</span>${bonus ? ' <span class="mh-head-bonus"><span lang="ja">日本</span>-Deckel ✓</span>' : ''}</h1>
           <p>Jeder Meilenstein bringt einen Gullideckel. Fahr über eine Präfektur oder tipp sie an – unten stehen alle Deckel.</p></div></div>
         <div class="mh-wrap"><div class="card mh-mapcard"><svg class="mh-map" viewBox="${J.viewBox}" role="group" aria-label="Japan-Karte mit deinen Gullideckeln">

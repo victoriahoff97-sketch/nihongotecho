@@ -1,9 +1,9 @@
 /* Nihongo Techō – Verb-Index: Verbklasse und Partikel-Muster je Paket-Verb (generiert von tools/build/build-verb-index.mjs)
  * Schlüssel: Schreibung|Lesung → [Klasse u|ru|irr, Partikel-Muster, Bedeutung des Wortes]
  * Wortliste siehe packs/<level>/vocab.js
- * Version: 731717777
+ * Version: 712468267
  */
-window.VERB_INDEX = {version:731717777,v:{
+window.VERB_INDEX = {version:712468267,v:{
 "続ける|つづける":["ru",[{"jp":"仕事[しごと]|を|続[つづ]ける","de":"die Arbeit fortsetzen"},{"jp":"勉強[べんきょう]|を|続[つづ]ける","de":"mit dem Lernen weitermachen"}],"fortsetzen; weitermachen"],
 "会う|あう":["u",[{"jp":"人[ひと]|に|会[あ]う","de":"jemanden treffen"},{"jp":"人[ひと]|と|会[あ]う","de":"sich mit jemandem treffen"}],"treffen; begegnen"],
 "開く|あく":["u",[{"jp":"ドア|が|開[あ]く","de":"die Tür geht auf"}],"aufgehen; sich öffnen"],
@@ -280,7 +280,7 @@ window.VERB_INDEX = {version:731717777,v:{
 "焼ける|やける":["ru",[{"jp":"肉[にく]|が|焼[や]ける","de":"das Fleisch wird gar"},{"jp":"家[いえ]|が|焼[や]ける","de":"das Haus brennt ab"}],"abbrennen; verbrennen; gar werden (gebraten, gebacken)"],
 "痩せる|やせる":["ru",[{"jp":"運動[うんどう]|で|痩[や]せる","de":"durch Sport abnehmen"}],"abnehmen (Gewicht); dünn werden"],
 "止む|やむ":["u",[{"jp":"雨[あめ]|が|止[や]む","de":"der Regen hört auf"}],"aufhören (Regen, Wind)"],
-"止める|やめる":["ru",[{"jp":"たばこ|を|止[や]める","de":"mit dem Rauchen aufhören"},{"jp":"仕事[しごと]|を|止[や]める","de":"die Arbeit aufgeben"}],"aufhören mit; aufgeben; lassen"],
+"止める|やめる":["ru",[{"jp":"たばこ|を|止[や]める","de":"mit dem Rauchen aufhören"},{"jp":"お酒[さけ]|を|止[や]める","de":"mit dem Trinken aufhören"}],"aufhören mit; aufgeben; lassen"],
 "揺れる|ゆれる":["ru",[{"jp":"家[いえ]|が|揺[ゆ]れる","de":"das Haus wackelt"}],"schwanken; wackeln; beben"],
 "汚れる|よごれる":["ru",[{"jp":"手[て]|が|汚[よご]れる","de":"die Hände werden schmutzig"}],"schmutzig werden"],
 "予約する|よやくする":["irr",[{"jp":"ホテル|を|予約[よやく]する","de":"ein Hotel buchen"}],"reservieren; buchen"],

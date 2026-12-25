@@ -1899,7 +1899,7 @@
       why: 'Froh über etwas: て-Form + よかったです.' },
     { id: 'gt-g19-te-yokatta-02', g: 'g-g19-te-yokatta', kind: 'choice',
       jp: '電車[でんしゃ]に乗[の]り遅[おく]れ{なくて}よかったです。', de: 'Ich bin froh, dass ich den Zug nicht verpasst habe.',
-      wrong: ['ないで', 'ない', 'なくで'],
+      wrong: ['ないくて', 'ない', 'なくで'],
       why: 'Für „gut, dass nicht …“ wird ない zu なくて + よかったです.' },
     { id: 'gt-g19-te-yokatta-03', g: 'g-g19-te-yokatta', kind: 'choice',
       jp: '仕事[しごと]が{見[み]つかって}よかったですね。', de: 'Schön, dass du eine Arbeit gefunden hast.',
