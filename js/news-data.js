@@ -7,6 +7,13 @@
 (function (App) {
   App.NEWS = [
     {
+      id: '2026-12-25-ueben', date: '25. Dezember',
+      items: [
+        { t: 'Üben: aufgeräumt', d: 'Oben bleiben die vier Hauptsachen: Wiederholen, Karteikarten, Einstufen und Grammatik üben. Konjugieren und Lückensätze öffnest du über die Kachel „Grammatik üben“.' },
+        { t: 'Weitere Übungen zum Aufklappen', d: 'Kanji und Schreiben, Workbooks und Testen (Prüfungen, Kimon) sind jetzt drei Zeilen unten auf der Seite Üben. Antippen klappt sie auf, offene bleiben offen.' },
+      ],
+    },
+    {
       id: '2026-12-25-deutsch-suche', date: '25. Dezember',
       items: [
         { t: 'Vokabel über das deutsche Wort finden', d: 'Beim Anlegen einer Vokabel genügt jetzt das Deutsche: „Regenschirm“ eintragen, „Automatisch ausfüllen“ tippen, und die App sucht das japanische Wort dazu.' },

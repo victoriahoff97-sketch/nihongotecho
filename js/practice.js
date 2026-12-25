@@ -49,29 +49,47 @@
       ${App.externTile.vocab()}</div>`;
 
   // =========================================================
-  // Übersicht
+  // Übersicht: oben die externen Trainer, dann die vier Hauptsachen, alles Weitere in aufklappbaren Zeilen
   // =========================================================
+  // Welche Zeilen offen sind, merkt sich das Gerät (localStorage „pracOpen“)
+  const openRows = () => (App.lsGet('pracOpen') || '').split(',').filter(Boolean);
+  const countBadge = (n, txt) => (n ? `<span class="badge count">${n} ${txt}</span>` : '');
+  const pracRow = (r, open) => !r.list.length ? '' : `<details class="prac-row ${r.cls}" data-prac="${r.key}" ${open.includes(r.key) ? 'open' : ''}>
+      <summary><span class="k" lang="ja">${r.k}</span><b>${r.title}</b><span class="muted prac-names">${r.list.map((x) => App.esc(x.name)).join(' · ')}</span>${r.badge || ''}<span class="prac-chev">${icon('chevD')}</span></summary>
+      <div class="prac-list">${r.list.map((x) => `<a class="prac-item ${x.cls}" href="${x.href}"><span class="k" lang="ja">${x.k}</span><span class="grow"><b>${App.esc(x.name)}</b><span class="muted">${x.d}</span></span>${x.badge || ''}</a>`).join('')}</div></details>`;
   App.route('/ueben', (view) => {
     const sec = App.SECTIONS.practice;
     const due = App.dueCount();
     const wDue = kanjiFocus() === 'read' ? 0 : App.writeQueue().due.length;
+    const kanaDue = App.kanaQueue().due.length;
+    const demons = App.kimon ? App.kimon.count() : 0;
+    const exams = App.examLogic.STAGES.filter((s) => App.exam.status(s.key).state === 'open').length;
+    const rows = [
+      { key: 'kanji', cls: 'sec-kanji', k: '書', title: 'Kanji und Schreiben', badge: countBadge(wDue + kanaDue, 'zu schreiben'), list: [
+        { name: 'Kanji-Quiz', cls: 'sec-kanji', href: '#/ueben/kanji', k: '書', d: 'Bedeutung sehen → mit dem Stift schreiben, oder Lesungen erkennen.', badge: countBadge(wDue, 'zu schreiben') },
+        { name: 'Kanji-Sudoku', cls: 'sec-kanji', href: '#/ueben/sudoku', k: '数', d: 'Neun Kanji, die sich ähnlich sehen: erst lernen, dann damit ein Sudoku lösen.' },
+        { name: 'Kana schreiben', cls: 'sec-kanji', href: '#/ueben/kana', k: 'あ', d: 'Hiragana und Katakana: Strichfolge ansehen, nachspuren, aus dem Kopf schreiben.', badge: countBadge(kanaDue, 'fällig') },
+      ] },
+      { key: 'books', cls: 'sec-grammar', k: '本', title: 'Workbooks', list: (App.workbooks || []).filter((w) => w.dir()).map((w) => (
+        { name: w.B.name, cls: w.B.cls, href: '#' + w.B.route, k: w.B.jp, d: w.B.kanji ? 'Kanji Look and Learn: Seiten mit dem Stift bearbeiten, Lösungsheft bei Bedarf daneben.' : 'Arbeitsblätter mit dem Stift ausfüllen, Lösungsheft bei Bedarf daneben.' })) },
+      { key: 'test', cls: 'sec-practice', k: '試', title: 'Testen', badge: countBadge(exams, 'bereit'), list: [
+        { name: 'Prüfungen', cls: 'sec-practice', href: '#/pruefung', k: '試', d: 'Wie ein kleiner JLPT, je Lektion und Stufe – frei ab 85 % „kann ich“ (Grammatik zählt ab Lernschlange).', badge: countBadge(exams, 'bereit') },
+        { name: 'Kimon 鬼門', cls: 'sec-practice kimon-card', href: '#/ueben/kimon', k: App.KIMON_ICON || '鬼', d: 'Das Dämonentor: deine hartnäckigsten Wörter ansehen und gezielt üben.', badge: countBadge(demons, demons === 1 ? 'Dämon' : 'Dämonen') },
+      ] },
+    ];
+    const open = openRows();
     view.innerHTML = `<div class="${sec.cls}">${App.pageHead(sec, 'Wiederholen, Grammatik üben, schreiben – alles passend zu deinem Niveau und aus deinen eigenen Inhalten.', `<a class="btn" href="#/lernweg">${icon('map')} So läuft das Lernen</a>`)}
       ${externStrip()}<div class="section-title">In der App</div><div class="practice-home">
-        <a class="mode-card sec-practice" href="#/ueben/heute${due ? '?auto=1' : ''}"><span class="k">復</span><h3>Jetzt wiederholen</h3><span class="muted">Alles, was heute fällig ist, gemischt in einer Runde – Vokabeln, Kanji, Ausdrücke & Grammatik.</span>${due ? `<span class="badge count">${due} fällig</span>` : '<span class="badge">für heute alles wiederholt</span>'}</a>
-        <a class="mode-card sec-practice" href="#/ueben/karten"><span class="k">札</span><h3>Karteikarten</h3><span class="muted">Einzeln nach Art, Lektion oder Quelle: wiederholen, Neues lernen oder frei üben.</span></a>
-        ${!App.checkOn() ? '' : `<a class="mode-card sec-vocab" href="#/ueben/einstufen"><span class="k">確</span><h3>Einstufen</h3><span class="muted">Vokabeln, Kanji &amp; Ausdrücke: Kenne ich das? In Runden prüfen, was du schon kannst und was in die Lernschlange kommt.</span>${(() => { const n = App.vocabCounts().unchecked + App.vocabCounts(App.itemsOf('phrase')).unchecked + App.vocabCounts(App.itemsOf('kanji').filter((k) => k.char !== '々')).unchecked + W.activeCounts(App.itemsOf('vocab').concat(App.itemsOf('phrase')), S.srs, App.needsCheck).unchecked; return n ? `<span class="badge">${n} ungeprüft</span>` : ''; })()}</a>`}
-        <a class="mode-card sec-grammar" href="#/ueben/konjugieren"><span class="k">活</span><h3>Konjugieren</h3><span class="muted">Formen von Verben und Adjektiven selbst bilden – welche, wählst du aus.</span></a>
+        <a class="mode-card sec-practice" href="#/ueben/heute${due ? '?auto=1' : ''}"><span class="k">復</span><h3>Jetzt wiederholen</h3><span class="muted">Alles, was heute fällig ist, gemischt in einer Runde.</span>${due ? `<span class="badge count">${due} fällig</span>` : '<span class="badge">für heute alles wiederholt</span>'}</a>
+        <a class="mode-card sec-practice" href="#/ueben/karten"><span class="k">札</span><h3>Karteikarten</h3><span class="muted">Nach Art, Lektion oder Quelle: wiederholen, Neues lernen oder frei üben.</span></a>
+        ${!App.checkOn() ? '' : `<a class="mode-card sec-vocab" href="#/ueben/einstufen"><span class="k">確</span><h3>Einstufen</h3><span class="muted">Kenne ich das schon – oder kommt es in die Lernschlange?</span>${(() => { const n = App.vocabCounts().unchecked + App.vocabCounts(App.itemsOf('phrase')).unchecked + App.vocabCounts(App.itemsOf('kanji').filter((k) => k.char !== '々')).unchecked + W.activeCounts(App.itemsOf('vocab').concat(App.itemsOf('phrase')), S.srs, App.needsCheck).unchecked; return n ? `<span class="badge">${n} ungeprüft</span>` : ''; })()}</a>`}
+        <div class="mode-card sec-grammar"><span class="k">文</span><h3><a class="mode-main" href="#/ueben/grammatik">Grammatik üben</a></h3><span class="muted">Aufgaben zu deiner Grammatik: auswählen, umformen, selbst bilden.</span>
+          <span class="mode-links"><a href="#/ueben/konjugieren">Konjugieren</a><a href="#/ueben/luecken">Lückensätze</a></span></div>
       </div>
-      <div class="section-title">Weitere Übungen</div><div class="practice-home">
-        <a class="mode-card sec-grammar" href="#/ueben/grammatik"><span class="k">文</span><h3>Grammatik üben</h3><span class="muted">Aufgaben zu deiner Grammatik: auswählen, umformen, selbst bilden – frei geübt, ohne den Lernstand zu ändern.</span></a>
-        <a class="mode-card sec-grammar" href="#/ueben/luecken"><span class="k">助</span><h3>Lückensätze</h3><span class="muted">Welche Partikel gehört in die Lücke? Mehrere Sätze auf einer Seite, Partikeln aus der Wortbank hineinziehen.</span></a>
-        <a class="mode-card sec-kanji" href="#/ueben/kanji"><span class="k">書</span><h3>Kanji-Quiz</h3><span class="muted">Bedeutung sehen → mit dem Stift schreiben, oder Lesungen erkennen.</span>${wDue ? `<span class="badge count">${wDue} zu schreiben</span>` : ''}</a>
-        <a class="mode-card sec-kanji" href="#/ueben/sudoku"><span class="k" lang="ja">数</span><h3>Kanji-Sudoku</h3><span class="muted">Neun Kanji, die sich ähnlich sehen: erst lernen und schreiben, dann damit ein Sudoku lösen.</span></a>
-        ${(App.workbooks || []).filter((w) => w.dir()).map((w) => `<a class="mode-card ${w.B.cls}" href="#${w.B.route}"><span class="k">${w.B.jp}</span><h3>${App.esc(w.B.name)}</h3><span class="muted">${w.B.kanji ? 'Kanji Look and Learn: die Workbook-Seiten mit dem Stift bearbeiten, das Lösungsheft klappst du bei Bedarf daneben auf.' : 'Die Arbeitsblätter mit dem Stift ausfüllen, das Lösungsheft klappst du bei Bedarf daneben auf.'}</span></a>`).join('')}
-        <a class="mode-card sec-kanji" href="#/ueben/kana"><span class="k">あ</span><h3>Kana schreiben</h3><span class="muted">Hiragana und Katakana: Strichfolge ansehen, nachspuren, dann aus dem Kopf schreiben.</span>${(() => { const n = App.kanaQueue().due.length; return n ? `<span class="badge count">${n} fällig</span>` : ''; })()}</a>
-        <a class="mode-card sec-practice kimon-card" href="#/ueben/kimon"><span class="k">${App.KIMON_ICON || '鬼'}</span><h3>Kimon 鬼門</h3><span class="muted">Das Dämonentor: deine hartnäckigsten Wörter – die du am häufigsten nicht gewusst hast. Ansehen und gezielt üben.</span>${(() => { const n = App.kimon ? App.kimon.count() : 0; return n ? `<span class="badge count">${n} ${n === 1 ? 'Dämon' : 'Dämonen'}</span>` : ''; })()}</a>
-        <a class="mode-card sec-practice" href="#/pruefung"><span class="k">試</span><h3>Prüfungen</h3><span class="muted">Wie ein kleiner JLPT: Vokabeln, Grammatik, Hören und Kanji – je Lektion und Stufe, frei ab 85 % „kann ich“ (Grammatik zählt ab Lernschlange).</span>${(() => { const n = App.examLogic.STAGES.filter((s) => App.exam.status(s.key).state === 'open').length; return n ? `<span class="badge count">${n} bereit</span>` : ''; })()}</a>
-      </div></div>`;
+      <div class="section-title">Weitere Übungen</div><div class="prac-rows">${rows.map((r) => pracRow(r, open)).join('')}</div></div>`;
+    view.querySelectorAll('details[data-prac]').forEach((d) => d.addEventListener('toggle', () => {
+      App.lsSet('pracOpen', openRows().filter((k) => k !== d.dataset.prac).concat(d.open ? d.dataset.prac : []).join(','));
+    }));
   });
 
   // =========================================================

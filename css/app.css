@@ -1099,10 +1099,39 @@ body.ink-fit #view { padding-bottom: 16px; }
 /* ---------- Üben ---------- */
 .practice-home { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
 @media (min-width: 900px) { .practice-home { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 1100px) { .practice-home { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); } }
 .mode-card { text-align: left; border: 1px solid var(--line); background: var(--card); border-radius: 18px; padding: 22px; cursor: pointer; box-shadow: var(--shadow); display: flex; flex-direction: column; gap: 8px; text-decoration: none; transition: transform .12s; }
 .mode-card:hover { transform: translateY(-3px); box-shadow: var(--shadow-lg); }
 .mode-card .k { font-family: var(--font-kanji); font-size: 40px; color: var(--sec); line-height: 1; }
 .mode-card h3 { font-size: 19px; }
+@media (min-width: 1100px) { .practice-home .mode-card { padding: 18px; } .practice-home .mode-card .muted { font-size: 14.5px; } }
+.practice-home .mode-card > .badge { align-self: flex-start; }
+/* Kachel mit Hauptlink (ganze Fläche) und kleinen Knöpfen darin: „Grammatik üben“ */
+.mode-card:has(.mode-main) { position: relative; }
+.mode-main { color: inherit; text-decoration: none; }
+.mode-main::after { content: ""; position: absolute; inset: 0; border-radius: 18px; }
+.mode-links { position: relative; z-index: 1; display: flex; flex-wrap: wrap; gap: 6px; padding-top: 2px; pointer-events: none; }
+.mode-links a { pointer-events: auto; display: inline-flex; align-items: center; min-height: 36px; padding: 0 8px; border-radius: 99px; background: var(--sec-soft); color: var(--sec); font-size: 12.5px; font-weight: 800; text-decoration: none; }
+/* Üben › Weitere Übungen: drei Zeilen zum Aufklappen */
+.prac-rows { border: 1px solid var(--line); background: var(--card); border-radius: 18px; box-shadow: var(--shadow); overflow: hidden; }
+.prac-row + .prac-row { border-top: 1px solid var(--line); }
+.prac-row > summary { display: flex; align-items: center; gap: 14px; min-height: 58px; padding: 8px 18px; cursor: pointer; list-style: none; }
+.prac-row > summary::-webkit-details-marker { display: none; }
+.prac-row > summary:hover, .prac-item:hover { background: var(--card-2); }
+.prac-row > summary b { font-size: 17px; }
+.prac-row .k { flex: none; width: 34px; text-align: center; font-family: var(--font-kanji); font-size: 26px; line-height: 1; color: var(--sec); }
+.prac-names { flex: 1; min-width: 0; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.prac-row[open] .prac-names { visibility: hidden; }
+.prac-row .badge { flex: none; }
+.prac-chev { flex: none; display: grid; margin-left: auto; color: var(--muted); transition: transform .15s; }
+.prac-row[open] .prac-chev { transform: rotate(180deg); }
+.prac-list { border-top: 1px solid var(--line); background: var(--card-2); padding: 4px 0; }
+.prac-item { display: flex; align-items: center; gap: 14px; min-height: 56px; padding: 8px 18px 8px 34px; color: var(--ink); text-decoration: none; }
+.prac-item:hover { background: var(--sec-soft); }
+.prac-item b, .prac-item .muted { display: block; }
+.prac-item .muted { font-size: 14px; }
+.prac-item.kimon-card .k { color: var(--shu); }
+@media (max-width: 700px) { .prac-names { display: none; } .prac-item { padding-left: 18px; } }
 /* Karteikarten-Auswahl: Trennstrich zwischen Lernstand und „Nur gemerkte“, Startknöpfe mit „pro Runde“ rechts, schmaler Einstufen-Hinweis */
 .flag { width: 18px; height: 12px; border-radius: 2px; box-shadow: 0 0 0 1px var(--line-2); flex: none; }
 .karten-sep { width: 1px; align-self: stretch; background: var(--line); margin: 4px 2px; }
