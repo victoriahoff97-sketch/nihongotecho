@@ -91,9 +91,9 @@
   const doorHtml = (n, st, d) => {
     const [x, y] = L.SPOTS[n], D = L.DOORS[n - 1];
     const open = st.open.includes(n), can = L.canOpen(n, d);
-    const glyph = D.glyph || (D.word.kanji || D.word.kana).slice(0, 2);
-    return `<button type="button" class="adv-door${n === 24 ? ' big' : ''}${open ? ' open' : ''}${can && !open ? ' ready' : ''}" data-n="${n}" style="left:${(x / 16).toFixed(2)}%;top:${(y / 10).toFixed(2)}%"
-      aria-label="Türchen ${n}${open ? ' (offen)' : can ? '' : ' (noch zu)'}"><span class="adv-in" lang="ja">${esc(glyph)}</span><span class="adv-flap"><b>${n}</b></span></button>`;
+    const glyph = D.glyph || (D.word.kanji || D.word.kana).replace(/^お(?=[一-龯])/, '').slice(0, 2);
+    return `<button type="button" class="adv-door${n === 24 || n === 32 ? ' big' : ''}${n > L.ADVENT ? ' ny' : ''}${open ? ' open' : ''}${can && !open ? ' ready' : ''}" data-n="${n}" style="left:${(x / 16).toFixed(2)}%;top:${(y / 10).toFixed(2)}%"
+      aria-label="Türchen ${n > L.ADVENT ? L.dateText(n) : n}${open ? ' (offen)' : can ? '' : ' (noch zu)'}"><span class="adv-in" lang="ja">${esc(glyph)}</span><span class="adv-flap"><b>${L.label(n)}</b></span></button>`;
   };
 
   const hasVocab = (w) => App.itemsOf('vocab').find((v) => (v.kana || '') === w.kana && (v.kanji || '') === (w.kanji || ''));
@@ -103,7 +103,7 @@
     const D = L.DOORS[n - 1], w = D.word, v = hasVocab(w), p = hasPhrase(D);
     const wordLabel = `${w.kanji ? `${esc(w.kanji)} (${esc(w.kana)})` : esc(w.kana)}`;
     return `<div class="adv-card" data-card="${n}">
-      <div class="adv-card-top"><span class="adv-day">${n}. Dezember</span><span class="adv-kind">${D.proverb ? 'Sprichwort 諺' : 'Satz zum Mitnehmen'}</span>
+      <div class="adv-card-top"><span class="adv-day">${L.dateText(n)}</span><span class="adv-kind">${D.proverb ? 'Sprichwort 諺' : n > L.ADVENT ? 'Rund um Neujahr 正月' : 'Satz zum Mitnehmen'}</span>
         <button type="button" class="icon-btn" data-speak="${esc(D.jp)}" title="Vorlesen" aria-label="Vorlesen">${App.icon('speak')}</button><button type="button" class="icon-btn" data-adv-x title="Zurück zum Bild" aria-label="Zurück zum Bild">${App.icon('close')}</button></div>
       <div class="adv-jp" lang="ja">${App.jp.ruby(D.jp)}</div>
       <div class="adv-de">${esc(D.de)}</div>
@@ -123,15 +123,15 @@
     const d = now();
     let st = state();
     st.seen = L.dayKey(d); save(st); // heute schon gezeigt → kein automatisches Öffnen mehr
-    const today = L.today(d);
+    const today = L.today(d), lastTurn = today === L.DOORS.length;
     const body = document.createElement('div');
     body.className = 'adv-wrap';
     body.innerHTML = `${garland()}
       <div class="adv-frame"><div class="adv-scroll"><div class="adv-stage"><div class="adv-bg">${artUrl ? `<img class="adv-art" src="${artUrl}" alt="">` : ''}</div>${App.adventArt.lights()}
-        <div class="adv-doors">${Array.from({ length: 24 }, (_, i) => doorHtml(i + 1, st, d)).join('')}</div>
+        <div class="adv-doors">${Array.from({ length: L.count(d) }, (_, i) => doorHtml(i + 1, st, d)).join('')}</div>
         ${intro ? '<div class="adv-curtain l"></div><div class="adv-curtain r"></div><div class="adv-bow"><svg viewBox="0 0 160 120" aria-hidden="true"><defs><linearGradient id="adv-bowg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff1b0"/><stop offset=".5" stop-color="#f0c24a"/><stop offset="1" stop-color="#b07a16"/></linearGradient></defs><path d="M80 58 C40 10 0 18 12 50 C20 74 56 70 80 58Z" fill="url(#adv-bowg)" stroke="#9a6a10" stroke-width="2"/><path d="M80 58 C120 10 160 18 148 50 C140 74 104 70 80 58Z" fill="url(#adv-bowg)" stroke="#9a6a10" stroke-width="2"/><path d="M74 62 L52 116 L64 108 L72 118 L82 66Z M86 62 L108 116 L96 108 L88 118 L78 66Z" fill="url(#adv-bowg)" stroke="#9a6a10" stroke-width="2"/><path d="M30 34 C44 30 60 40 70 52" stroke="#fff6cc" stroke-width="3" fill="none" opacity=".7"/><ellipse cx="80" cy="58" rx="14" ry="12" fill="url(#adv-bowg)" stroke="#9a6a10" stroke-width="2"/></svg></div>' : ''}
       </div></div><div class="adv-pop" hidden></div></div>
-      <div class="adv-below"><p class="adv-hint">${today ? (st.open.includes(today) ? 'Das heutige Türchen ist schon offen – morgen wartet das nächste.' : `Such im Bild das Türchen <b>${today}</b> und tippe es an.`) : 'Alle Türchen sind offen – frohe Feiertage!'}</p>${L.lastDays(d) ? '<p class="adv-hint">Noch bis 6. Januar geöffnet.</p>' : ''}</div>`;
+      <div class="adv-below"><p class="adv-hint">${today ? (st.open.includes(today) ? lastTurn ? 'Das war das letzte Türchen – auf ein gutes neues Jahr!' : 'Das heutige Türchen ist schon offen – morgen wartet das nächste.' : `Such im Bild das Türchen <b>${L.label(today)}</b> und tippe es an.`) : 'Alle Türchen sind offen – frohe Feiertage!'}${L.lastDays(d) ? ` <span>${lastTurn ? 'Heute ist der letzte Tag, morgen wird der Kalender abgebaut.' : 'Bis 6. Januar geht jeden Tag ein Neujahrs-Türchen auf, danach wird der Kalender abgebaut.'}</span>` : ''}</p></div>`;
     md = App.modal({
       title: '<span class="adv-title-jp" lang="ja">アドベントカレンダー</span> Adventskalender', body, foot: false, wide: true, cls: `advent-modal${intro ? ' adv-intro' : ''}`,
       onClose: () => { md = null; snow.stop(); refreshBtn(); if ((intro || auto) && App.news) setTimeout(() => App.news.boot(), 600); },
@@ -213,7 +213,7 @@
     const m = App.modal({
       title: '🎄 Der Adventskalender sagt bald tschüss', cls: 'news-modal advent-bye',
       body: `<p>Nur noch bis <b>${L.lastDay(now())}</b> könnt ihr in den Adventskalender schauen. Danach wird er abgebaut.</p>
-        <p>Alle 24 Türchen sind offen. Wenn ihr noch reingucken oder euch Vokabeln und Sätze speichern wollt, macht das bitte bis dahin. Was ihr gespeichert habt, bleibt natürlich in euren Listen.</p>`,
+        <p>Bis dahin geht noch jeden Tag ein Türchen rund um Jahresende und Neujahr auf. Wenn ihr noch reingucken oder euch Vokabeln und Sätze speichern wollt, macht das bitte bis dahin. Was ihr gespeichert habt, bleibt natürlich in euren Listen.</p>`,
       foot: '<button class="btn" data-later>Später</button><button class="btn btn-primary" data-go autofocus>Kalender öffnen</button>',
     });
     m.el.querySelector('[data-later]').onclick = m.close;

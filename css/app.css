@@ -3209,6 +3209,11 @@ html.kb-open #toasts { bottom: auto; top: calc(var(--vvh) - 16px); transform: tr
 .adv-door:nth-child(3n+1) .adv-flap b { color: #ffe9b0; }
 .adv-door.big .adv-flap { background: linear-gradient(145deg, #f6d37a, #c98a1c); border: 2px solid #fff3c0; box-shadow: 0 0 18px rgba(255, 210, 110, .6), inset 0 0 0 3px #f6d37a; }
 .adv-door.big .adv-flap b { color: #7a1520; font-size: clamp(16px, 2.4vw, 34px); }
+/* Neujahrs-Türchen: rot-weiß mit Gold wie die Neujahrsdeko; Januar-Türchen tragen das Datum („1.1.“) */
+.adv-door.ny.ny .adv-flap { background: linear-gradient(90deg, #fffdf8 0 32%, #c8202c 32% 68%, #fffdf8 68%); border: 2px solid #e9c46a; box-shadow: 0 3px 8px rgba(0, 0, 0, .35), 0 0 10px rgba(255, 215, 120, .45); }
+.adv-door.ny.ny .adv-flap b { color: #7a1520; background: #fffdf8; border-radius: 999px; padding: 1px 5px; font-size: clamp(9px, 1.25vw, 18px); line-height: 1.2; box-shadow: 0 0 0 1px #e9c46a; }
+.adv-door.ny.big .adv-flap b { font-size: clamp(12px, 1.7vw, 25px); }
+.adv-door.ny.ny.open .adv-flap { box-shadow: none; }
 .adv-door:hover .adv-flap { transform: rotateY(-14deg); }
 .adv-door.open .adv-flap { transform: rotateY(-108deg); box-shadow: none; }
 .adv-door.sel .adv-in { box-shadow: inset 0 0 12px rgba(0, 0, 0, .7), 0 0 0 2px #ffd27a, 0 0 16px rgba(255, 210, 110, .8); }
