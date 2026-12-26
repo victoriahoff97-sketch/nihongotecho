@@ -23,6 +23,8 @@
   // Aus WaniKani angelegte Vokabeln: lesen lernt man dort – hier gelten sie als lesbar und werden nur aktiv (Deutsch → Japanisch) eingestuft.
   // Ebenso aus WaniKani angelegte Kanji: lesen lernt man dort – hier kommen sie nur zum Schreiben (ab Master, wk-logic.js).
   const wkLearned = (it) => !!it && !!it._wk && (it.type === 'vocab' || it.type === 'kanji');
+  // Genki- und Paket-Kanji, die schon da waren, bevor ihr WaniKani-Level eingeschaltet wurde, tragen kein _wk: ab Master gelten sie genauso
+  const wkReads = (it) => wkLearned(it) || (!!it && it.type === 'kanji' && !App.isOwn(it) && !!App.wk && !!App.wk.mastered && App.wk.mastered(it.char));
   const W = App.writeLogic;
   App.checkOn = () => S.settings.check !== 'off';
   // selbst angelegt – nicht aus Paket, Genki, Import oder WaniKani
@@ -37,7 +39,7 @@
     // Grammatik: eigene Lernschlange (js/grammar-srs-logic.js) – Ungeprüft · Lernschlange · Kann ich;
     // ein alter Lernstand aus der Zeit der Grammatik-Karten gilt als „kann ich“, wenn er es damals war (ab 60 Tagen Abstand)
     if (isGrammar(id)) return App.grammarSrs ? App.grammarSrs.status(s) : App.furiLogic.readKnown(S.srs, id) ? 'known' : 'unchecked';
-    if (!s) return wkLearned(S.items.get(id)) ? 'known' : ownWord(id) ? 'learn' : 'unchecked';
+    if (!s) return wkReads(S.items.get(id)) ? 'known' : ownWord(id) ? 'learn' : 'unchecked';
     if (s.check === 'unchecked') return ownWord(id) ? 'learn' : 'unchecked';
     return App.furiLogic.readKnown(S.srs, id) ? 'known' : 'learn';
   };

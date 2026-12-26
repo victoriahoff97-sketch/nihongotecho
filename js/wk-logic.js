@@ -69,11 +69,11 @@
     return { id: 'k-' + c.codePointAt(0).toString(16), type: 'kanji', char: c, source: 'WaniKani', de: '', en: k.en.join(', '), on: k.on, kun: k.kun, words: [], tags: [], _wk: true };
   });
   // Automatisch angelegte Einträge eines Levels (level null = alle), die niemand angefasst hat: kein Lernstand
-  // (Lesen/Schreiben), nicht bearbeitet, nicht markiert, in keiner Stunde verwendet
+  // (Lesen/Schreiben), nicht bearbeitet, nicht markiert, in keiner Stunde verwendet, nicht von Genki übernommen (_seed)
   K.removable = (state, level, items, { srs, refs }) => items.filter((it) => {
     const k = it._wk && state.kanji[it.char];
     if (!k || (level != null && k.level !== level)) return false;
-    if (it._edited || it.star || (Array.isArray(it.marks) && it.marks.length)) return false;
+    if (it._seed || it._edited || it.star || (Array.isArray(it.marks) && it.marks.length)) return false;
     return !srs.has(it.id) && !srs.has('w:' + it.id) && !(refs && refs.has(it.id));
   }).map((it) => it.id);
 

@@ -37,7 +37,7 @@
     await App.db.put('meta', { key: 'kvg:' + ch, value: paths, downloaded: Date.now() });
     // Strichzahl beim Kanji-Eintrag ergänzen, falls leer
     const it = App.kanjiByChar && App.kanjiByChar(ch);
-    if (it && !it.strokes) { it.strokes = paths.length; await App.saveItem(it, { silent: true }); }
+    if (it && !it.strokes) { it.strokes = paths.length; await App.saveItem(it, { silent: true, keepSeed: true }); } // keepSeed: das ist keine Bearbeitung – Genki-Daten dürfen weiter hinein
     document.dispatchEvent(new CustomEvent('kvg-loaded', { detail: ch }));
     return { ok: true, paths };
   };

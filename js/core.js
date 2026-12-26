@@ -605,15 +605,19 @@ if (window.AbortController && window.AbortSignal && !AbortSignal.timeout) {
     const puts = [];
     let created = 0;
     (window.SEED || []).forEach((raw, i) => { if (raw) ORD.set(raw.id, i); });
-    const absorbed = await absorbPackItems(deleted);
+    const first = await genkiFirst(deleted);
+    const absorbed = await absorbPackItems(deleted, first.seeds);
     const fromImport = await absorbImported(deleted);
     for (const raw of (window.SEED || [])) {
       if (!raw || !raw.id || deleted.has(raw.id)) continue;
       const h = hash(raw);
       const cur = S.items.get(raw.id);
-      if (cur && (cur._edited || cur._seedHash === h)) continue;
+      const takes = !!App.seedTakesKanji && App.seedTakesKanji(cur, raw); // Kanji aus WaniKani oder einem Paket: Genki geht vor
+      if (cur && !takes && (cur._edited || cur._seedHash === h)) continue;
       const it = Object.assign({}, cur || {}, JSON.parse(JSON.stringify(raw)), { _seed: true, _seedHash: h });
+      if (takes) App.keepOwnKanji(it, cur);
       if (cur) { const ex = App.keepWildExamples(cur.examples, it.examples); if (ex) it.examples = ex; } // gemerkte Sätze bleiben
+      if (it._ownTags) it.tags = [...new Set([...(it.tags || []), ...it._ownTags])]; // Schlagwörter des Nutzers (App.planGenkiFirst)
       if (!it.created) it.created = 0;
       // Seed-Daten tragen pauschal level:"N5" – das JLPT-Niveau kommt aus dem Index (außer bei manueller Wahl)
       if (it.levelManual && cur) it.level = cur.level; // manuelle Wahl bleibt
@@ -632,8 +636,9 @@ if (window.AbortController && window.AbortSignal && !AbortSignal.timeout) {
     }
     if (puts.length) await App.db.putMany('items', puts);
     const cleaned = await cleanupMergedSeeds(fromImport.map);
+    const taken = await foldGenkiFirst(first);
     const folded = await foldWk();
-    stat.changed = !!(puts.length || absorbed.changed || fromImport.changed || cleaned || folded);
+    stat.changed = !!(taken || puts.length || absorbed.changed || fromImport.changed || cleaned || folded);
     return created;
   }
 
@@ -641,13 +646,15 @@ if (window.AbortController && window.AbortSignal && !AbortSignal.timeout) {
   // einem Update): dasselbe Wort soll nicht doppelt stehen. Unberührte Paket-Einträge werden gelöscht und ihr
   // Seed-Eintrag übernimmt Paket-Kennung und Niveau (tag); führt ein berührter Paket-Eintrag das Wort schon,
   // wird der Seed-Eintrag wie ein gelöschter behandelt (deleted + meta.deletedSeeds). Regeln: App.planSeedAbsorb.
-  async function absorbPackItems(deleted) {
+  // Vokabeln, die wirklich dasselbe Wort sind, übernimmt vorher schon genkiFirst – auch berührte.
+  // done: Genki-IDs, die schon einen gelernten Paket-Eintrag übernehmen (genkiFirst)
+  async function absorbPackItems(deleted, done) {
     const none = { tag: new Map(), changed: false };
     if (!App.planSeedAbsorb || !App.allRefs) return none;
     let hasPack = false;
     for (const it of S.items.values()) if (it._pack) { hasPack = true; break; }
     if (!hasPack) return none;
-    const fresh = (window.SEED || []).filter((raw) => raw && raw.id && !deleted.has(raw.id) && !S.items.has(raw.id));
+    const fresh = (window.SEED || []).filter((raw) => raw && raw.id && !deleted.has(raw.id) && !S.items.has(raw.id) && !(done && done.has(raw.id)));
     if (!fresh.length) return none;
     // „berührt“ weiter gefasst als beim Paket-Entfernen: hier löscht die App von sich aus, also bleibt auch stehen,
     // worauf Tagebuch, Antworten oder Verknüpfungen zeigen und woran eine Datei hängt (App.allRefs)
@@ -667,6 +674,35 @@ if (window.AbortController && window.AbortSignal && !AbortSignal.timeout) {
       }
     }
     return { tag: r.tag, changed: !!(r.skip.length || r.del.length) };
+  }
+
+  // Genki geht vor: gelernte Paket-Einträge und eigene Vokabeln, die es auch in Genki gibt (Regeln: App.planGenkiFirst).
+  // Plan vor dem Einspielen; früher übersprungene Genki-Einträge kommen dabei von der Löschliste. Der Durchgang über alle
+  // eigenen Wörter läuft einmal je Datenbestand (settings.genkiFirst, wandert mit dem Backup).
+  async function genkiFirst(deleted) {
+    const seeds = window.SEED || [];
+    if (!App.planGenkiFirst || !App.vocabKey || !seeds.some((s) => s && s.type === 'vocab' && /^Genki/.test(s.source || ''))) return { map: {}, seeds: new Set() };
+    const all = Array.from(S.items.values());
+    const once = !S.settings.genkiFirst;
+    const r = App.planGenkiFirst(seeds, all, { deleted, once, ctx: { srs: S.srs, sessionRefs: App.allRefs(all, S.files.values()) } });
+    if (r.revive.length) {
+      r.revive.forEach((id) => deleted.delete(id));
+      const m = (await App.db.get('meta', 'deletedSeeds')) || { key: 'deletedSeeds', value: [] };
+      await App.db.put('meta', Object.assign({}, m, { value: m.value.filter((id) => !r.revive.includes(id)) }));
+    }
+    return Object.assign(r, { once });
+  }
+  // … und nach dem Einspielen ausführen: Lernstand, Verweise und Dateien umhängen, Eigenes übernehmen, alte Einträge weg
+  async function foldGenkiFirst(first) {
+    let changed = false;
+    if (Object.keys(first.map).length) {
+      changed = await applyCleanup(App.planSeedCleanup(first.map, Array.from(S.items.values()), S.srs, { force: first.force, bare: true }), first.patch);
+      const files = Array.from(S.files.values()).filter((f) => f && first.map[f.itemId]).map((f) => Object.assign({}, f, { itemId: first.map[f.itemId] }));
+      files.forEach((f) => S.files.set(f.id, f));
+      if (files.length) await App.db.putMany('files', files);
+    }
+    if (first.once) await App.saveSettings({ genkiFirst: 1 }, { silent: true });
+    return changed;
   }
 
   // Seed-Einträge gelten als gelöscht (meta.deletedSeeds), weil ein Eintrag des Nutzers das Wort schon führt

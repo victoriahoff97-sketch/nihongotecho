@@ -117,6 +117,13 @@
       S.items.delete(id);
       await App.db.del('items', id);
     }
+    // von Genki übernommene Kanji bleiben, gelten aber nicht mehr als bei WaniKani gelernt
+    for (const it of App.itemsOf('kanji')) {
+      const k = it._seed && it._wk && wk.state.kanji[it.char];
+      if (!k || (level != null && k.level !== level)) continue;
+      delete it._wk;
+      await App.db.put('items', it);
+    }
   };
   // Schlüssel der Wörter, die es in der App schon gibt: Vokabeln (mit oder ohne die aus WaniKani) und Ausdrücke
   const haveKeys = (withWk) => {
@@ -289,6 +296,8 @@
 
   // Für Anzeige: Level und Stufe eines Zeichens (null = kein WaniKani-Kanji oder nicht verbunden)
   wk.info = (char) => { const k = wk.state.kanji[char]; return k ? { level: k.level, stage: wk.state.stage[char], name: K.stageName(wk.state.stage[char]), on: wk.levels().includes(k.level) } : null; };
+  // Bei WaniKani gelernt: Level eingeschaltet und dort ab Master
+  wk.mastered = (char) => K.ready(wk.state, wk.levels(), char);
   // Vokabel aus WaniKani: Level und Stufe (null = nicht von dort oder nicht verbunden)
   wk.vInfo = (it) => { const id = it && it._wk && it.type === 'vocab' ? String(it.id).slice(4) : '', v = wk.state.vocab[id]; return v ? { level: v.level, stage: wk.state.vstage[id], name: K.stageName(wk.state.vstage[id]) } : null; };
   // Gehört ein vorhandener Eintrag (Genki, JLPT, eigene) auch zu einem eingeschalteten WaniKani-Level? → zweite Quelle

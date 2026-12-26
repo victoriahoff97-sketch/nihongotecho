@@ -377,7 +377,7 @@
   };
   // Backup bzw. Teilen-Paket als Datei bauen → { blob, name }
   App.buildExport = async ({ withFiles = true, share = false, sections = null, sources = null } = {}) => {
-    let items = Array.from(S.items.values()).filter((i) => !i._seed || i._edited || (!share && (S.srs.has(i.id) || S.srs.has('w:' + i.id) || i.star || App.hasWildExamples(i))));
+    let items = Array.from(S.items.values()).filter((i) => !i._seed || i._edited || (!share && (S.srs.has(i.id) || S.srs.has('w:' + i.id) || i.star || i._kept || App.hasWildExamples(i))));
     if (share) {
       // unberührte Paket-Einträge nicht teilen – Freunde schalten das Paket selbst frei
       // ebenso unbearbeitete, aus WaniKani angelegte Kanji (Inhalte stammen von dort)
@@ -671,7 +671,7 @@
       const s = e.target.closest('[data-s]');
       if (s) { let v = s.value; if (s.type === 'number' || s.type === 'range') v = +v; await App.saveSettings({ [s.dataset.s]: v }); }
       const sn = e.target.closest('[data-sn]');
-      if (sn) { const i = +sn.dataset.sn; const old = st.sources[i].name; const nn = sn.value.trim(); if (nn && nn !== old) { st.sources[i].name = nn; for (const it of S.items.values()) if (it.source === old) { it.source = nn; await App.db.put('items', it); } for (const f of S.files.values()) if (f.source === old) { f.source = nn; await App.db.put('files', f); } await App.saveSettings({}); App.toast('Quelle umbenannt'); App.render(true); } }
+      if (sn) { const i = +sn.dataset.sn; const old = st.sources[i].name; const nn = sn.value.trim(); if (nn && nn !== old) { st.sources[i].name = nn; for (const it of S.items.values()) { const more = (it.moreSources || []).includes(old); if (it.source !== old && !more) continue; if (it.source === old) it.source = nn; if (more) it.moreSources = it.moreSources.map((s) => (s === old ? nn : s)); await App.db.put('items', it); } for (const f of S.files.values()) if (f.source === old) { f.source = nn; await App.db.put('files', f); } await App.saveSettings({}); App.toast('Quelle umbenannt'); App.render(true); } }
       const sc = e.target.closest('[data-sc]');
       if (sc) { st.sources[+sc.dataset.sc].color = sc.value; await App.saveSettings({}); App.render(true); }
       const imp = e.target.closest('[data-imp]');

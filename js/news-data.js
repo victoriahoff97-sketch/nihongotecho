@@ -7,6 +7,14 @@
 (function (App) {
   App.NEWS = [
     {
+      id: '2026-12-26-genki2-kanji', date: '26. Dezember',
+      items: [
+        { t: 'Genki-Wörter stehen nur noch einmal da', d: 'Hattest du ein Wort wie 予定 oder 呼ぶ schon selbst oder aus JLPT N5, gehört es jetzt zu seiner Genki-Lektion. Lernstand, eigene Sätze und Notizen ziehen mit um.' },
+        { t: 'Genki-II-Kanji vollständig', d: 'Kanji wie 不 oder 世, die schon aus WaniKani da waren, haben jetzt Lektion, Beispielwörter und Merkhilfe aus Genki II. Dein Lernstand bleibt.' },
+        { t: 'Einstufen: WaniKani zählt mit', d: 'Genki- und JLPT-Kanji, die bei WaniKani ab „Master“ stehen, fragt „Einstufen“ nicht mehr ab. Dafür muss ihr WaniKani-Level auf der Seite „Pakete“ an sein.' },
+      ],
+    },
+    {
       id: '2026-12-26-kanji-wahl', date: '26. Dezember',
       items: [
         { t: 'Kanji-Quiz: Welches Kanji ist es?', d: 'Kanji › Kanji-Quiz › „Bedeutung → Kanji“: „kaufen“ lesen, aus vier ähnlichen das richtige wählen – auch unbekannte sind dabei. Danach siehst du alle Bedeutungen.' },

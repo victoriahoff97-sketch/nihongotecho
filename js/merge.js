@@ -12,6 +12,9 @@
   // Lesung oder wenn eine Seite keine Kana hat), (3) gleiche Lesung mit mind. einer Seite ohne Kanji - Regel 3
   // greift nur, wenn die Lesung innerhalb des Pakets eindeutig ist (sonst: ambiguousReading=true, kein Treffer)
   // und nichts auf zwei verschiedene Wörter hindeutet (sameWord): 鳴る ist nicht なる, ～やすい nicht 安い
+  // Paket- und Genki-Wort, die gleich geschrieben werden, aber verschiedene Wörter sind: nie zusammenlegen
+  const HOMONYMS = { 'v-n5-396aa1a8': 'v-g15-soba' }; // そば: neben – Buchweizennudeln
+  App.homonyms = (a, b) => HOMONYMS[a.id] === b.id || HOMONYMS[b.id] === a.id;
   const hasTilde = (it) => /[〜～~]/.test(String(it.kana || '') + String(it.kanji || ''));
   const sameWord = (packItem, ex) => {
     if (hasTilde(packItem) !== hasTilde(ex)) return false; // Wortteil (～だす) gegen eigenständiges Wort (出す)
@@ -85,7 +88,7 @@
     else if (type === 'kanji') ruleMatches = kanjiMatches(packItem, sameType);
     else if (type === 'grammar') ruleMatches = grammarMatches(packItem, existing);
 
-    ruleMatches = ruleMatches.filter((m) => !(m._pack === packId && m.id !== packItem.id));
+    ruleMatches = ruleMatches.filter((m) => !(m._pack === packId && m.id !== packItem.id) && !App.homonyms(packItem, m));
 
     const byId = new Map();
     for (const m of idMatch.concat(ruleMatches)) byId.set(m.id, m);
@@ -285,7 +288,7 @@
       const moved = App.vocabKey(o) !== App.vocabKey(packById.get(o.id));
       if (!moved && (o._edited || (Array.isArray(o.marks) && o.marks.length))) continue;
       if ((Array.isArray(o.packs) ? o.packs : []).some((p) => p !== packId)) continue;
-      const hits = (others.get(App.vocabKey(o)) || []).filter((h) => hasTilde(h) === hasTilde(o));
+      const hits = (others.get(App.vocabKey(o)) || []).filter((h) => hasTilde(h) === hasTilde(o) && !App.homonyms(o, h));
       if (hits.length !== 1) continue;
       out.map[o.id] = hits[0].id;
       if (o.star) out.star.push(hits[0].id);
@@ -375,6 +378,111 @@
     out.del = packItems.filter((p) => del.has(p.id)).map((p) => p.id);
     return out;
   };
+
+  // Kanji haben überall dieselbe Kennung (k-<hex>). Stand das Zeichen schon aus WaniKani oder einem JLPT-Paket da, übernimmt
+  // der Genki-Eintrag (Lehrbuch vor freien Inhalten) – auch wenn der alte als bearbeitet gilt: das setzten früher schon
+  // Strichfolge, Stern und Verknüpfung.
+  App.seedTakesKanji = (cur, raw) => !!cur && raw.type === 'kanji' && ((!!cur._wk && !cur._seed) || !!cur._pack);
+  // it = alter Eintrag, schon mit den Genki-Daten überschrieben: Paket-Kennung lösen und zurückholen, was der Nutzer selbst
+  // geschrieben hat – im Formular bearbeitet (daran zu erkennen, dass es das Feld Merkhilfe anlegt) oder eigene Bedeutung bei WaniKani
+  App.keepOwnKanji = (it, cur) => {
+    ['_pack', '_packHash', '_packTags', '_packExN', '_edited'].forEach((k) => delete it[k]);
+    if (cur._de !== 'own') delete it._de; else if (cur.de) it.de = cur.de;
+    if (!cur._edited || !('mnemonic' in cur)) return it;
+    it._edited = true;
+    ['de', 'on', 'kun', 'words', 'mnemonic', 'tags'].forEach((k) => { if (cur[k] && cur[k].length) it[k] = cur[k]; });
+    return it;
+  };
+
+  // Genki geht vor (Vokabeln): Steht ein Genki-Wort schon als gelernter Paket-Eintrag oder als eigene Vokabel da, übernimmt
+  // der Genki-Eintrag. Ergebnis, ohne die Eingaben zu verändern:
+  //   map    – alte ID → Genki-ID (Lernstand + Verweise: App.planSeedCleanup)
+  //   force  – alte IDs, die auch als eigene oder bearbeitete aufgehen
+  //   patch  – Genki-ID → was der Eintrag vom Nutzer übernimmt (Sätze, Notiz, Fundorte, Stern, Quelle …)
+  //   seeds  – Genki-IDs, die damit versorgt sind (App.planSeedAbsorb soll sie nicht mehr überspringen)
+  //   revive – davon oder von HOMONYMS früher übersprungene (deleted), die wieder angelegt werden
+  // Paket: nur Genki-Einträge, die noch fehlen, und nur berührte Paket-Einträge (unberührte: planSeedAbsorb).
+  // Eigene Wörter: gleiche Schreibung und Lesung; mit once alle, sonst nur gegen neue Genki-Einträge – ein zweites Wort,
+  // das der Nutzer trotz Warnung im Formular anlegt, bleibt. Von ihm gelöschte Genki-Wörter holt ein eigenes nicht zurück.
+  const deWords = (t) => (String(t || '').toLowerCase().match(/[a-zäöüß]{3,}/g) || []).filter((w) => !/^(der|die|das|den|dem|ein|eine|einen|einer|sich|etwas|und|oder|mit|von|vor|für|auf|bei|zum|zur|nach)$/.test(w));
+  const shareDe = (a, b) => { const B = new Set(deWords(b)); return deWords(a).some((w) => B.has(w)); };
+  const hiraOnly = (it) => !it.kanji && /[ぁ-ゖ]/.test(it.kana || '');
+  const uniq = (...lists) => [...new Set(lists.flatMap((l) => (Array.isArray(l) ? l : [])))];
+  App.planGenkiFirst = (seeds, items, { deleted, ctx, once }) => {
+    const out = { map: {}, force: new Set(), patch: new Map(), seeds: new Set(), revive: [] };
+    const have = new Map(items.map((it) => [it.id, it]));
+    const vocab = seeds.filter((s) => s && s.type === 'vocab');
+    const seedById = new Map(vocab.map((s) => [s.id, s]));
+    const sameKey = (a, b) => App.vocabKey(a) === App.vocabKey(b) && hasTilde(a) === hasTilde(b);
+
+    // Paket-Einträge
+    const missing = vocab.filter((s) => !have.has(s.id));
+    const packs = items.filter((it) => it && it.type === 'vocab' && it._pack);
+    if (missing.length && packs.length) {
+      const key = (p) => p._pack + '|' + App.jp.toHira(norm(p.kana || ''));
+      const count = new Map();
+      packs.forEach((p) => count.set(key(p), (count.get(key(p)) || 0) + 1));
+      const hits = new Map(); // Genki-ID → Paket-Einträge
+      packs.forEach((p) => {
+        const m = findMatches(p, missing, p._pack, count.get(key(p)) > 1).find((s) => sameKey(p, s) || (hasTilde(p) === hasTilde(s) && shareDe(p.de, s.de)));
+        if (!m) return;
+        if (!hits.has(m.id)) hits.set(m.id, []);
+        hits.get(m.id).push(p);
+      });
+      hits.forEach((ps, id) => { if (ps.some((p) => !App.isRemovable(p, ctx))) ps.forEach((p) => { out.map[p.id] = id; if (p._edited) out.force.add(p.id); }); });
+      if (once) Object.entries(HOMONYMS).forEach(([p, s]) => { if (have.has(p) && seedById.has(s) && deleted.has(s)) out.revive.push(s); });
+    }
+
+    // Eigene Wörter
+    const byKey = new Map();
+    vocab.forEach((s) => { if (!deleted.has(s.id) && (once || !have.has(s.id))) byKey.set(App.vocabKey(s), (byKey.get(App.vocabKey(s)) || []).concat(s)); });
+    if (byKey.size) items.forEach((o) => {
+      if (!o || o.type !== 'vocab' || o._seed || o._pack || o._wk || o.imported) return;
+      const s = (byKey.get(App.vocabKey(o)) || []).filter((x) => sameKey(o, x) && (!hiraOnly(o) || shareDe(o.de, x.de)));
+      if (s.length !== 1) return;
+      out.map[o.id] = s[0].id;
+      out.force.add(o.id);
+    });
+
+    Object.entries(out.map).forEach(([old, id]) => {
+      if (!have.has(id) && deleted.has(id) && !out.seeds.has(id)) out.revive.push(id);
+      out.seeds.add(id);
+      const o = have.get(old), base = Object.assign({}, seedById.get(id), have.get(id), out.patch.get(id));
+      out.patch.set(id, Object.assign(out.patch.get(id) || {}, takeOver(o, base, out.force.has(old))));
+    });
+    // Verknüpfungen auf Einträge, die gerade selbst aufgehen
+    out.patch.forEach((p, id) => { if (p.links) p.links = [...new Set(p.links.map((x) => out.map[x] || x))].filter((x) => x !== id); });
+    return out;
+  };
+  // Was der Genki-Eintrag (base) vom alten Eintrag o übernimmt; mine = eigener oder bearbeiteter Eintrag
+  function takeOver(o, base, mine) {
+    const p = {};
+    const plainJp = (x) => String(x || '').replace(/\[[^\]]*\]/g, '').replace(/\s+/g, '');
+    if (mine) { // was Genki gar nicht führt (Englisch, Fundort …) oder leer lässt
+      Object.keys(o).forEach((k) => {
+        const empty = base[k] === undefined || base[k] === null || base[k] === '' || (Array.isArray(base[k]) && !base[k].length);
+        if (!k.startsWith('_') && empty && !['source', 'lesson', 'created', 'updated', 'imported'].includes(k) && o[k] !== undefined && o[k] !== '') p[k] = o[k];
+      });
+    }
+    if (o.star) p.star = true;
+    if (o.levelManual && !base.levelManual) { p.levelManual = o.levelManual; p.level = o.level; } else if (o._pack && !base.levelManual && o.level !== undefined) p.level = o.level;
+    ['marks', 'links', 'contexts', 'packs'].forEach((k) => { if (Array.isArray(o[k]) && o[k].length) p[k] = uniq(base[k], o[k]); });
+    // als „gemerkt“ (wild): so überleben die Sätze spätere Genki-Updates (App.keepWildExamples)
+    const ex = Array.isArray(base.examples) ? base.examples : [];
+    const more = (Array.isArray(o.examples) ? o.examples : []).filter((x) => x && x.jp && (mine || x.wild) && !ex.some((y) => y && plainJp(y.jp) === plainJp(x.jp)));
+    if (more.length) p.examples = ex.concat(more.map((x) => ({ ...x, wild: x.wild || true })));
+    if (!mine) return p;
+    const de = String(o.de || '').trim();
+    const known = new Set(deWords(base.de));
+    const note = [String(base.notes || '').trim(), String(o.notes || '').trim(), de && deWords(de).some((w) => !known.has(w)) ? 'Bisherige Übersetzung: ' + de : ''];
+    const notes = note.filter((x, i) => x && note.indexOf(x) === i).join('\n');
+    if (notes) p.notes = notes;
+    const tags = (Array.isArray(o.tags) ? o.tags : []).filter((t) => !(o._packTags || []).includes(t) && !(base.tags || []).includes(t));
+    if (tags.length) { p._ownTags = uniq(base._ownTags, tags); p.tags = uniq(base.tags, tags); }
+    if (!o._pack && (o.source || 'Eigene') !== base.source) p.moreSources = uniq(base.moreSources, o.moreSources, [o.source || 'Eigene']);
+    p._kept = true; // trägt Eigenes: gehört auch ohne Lernstand ins Backup
+    return p;
+  }
 
   // Seed-Einträge kommen nach einem Teilen-Paket (Genki-Freischaltung nach Duolingo, Wortliste): dasselbe Wort soll
   // nicht doppelt stehen. Gleiche Regel wie beim Import (App.paketLogic.shareSkip: dupes-Treffer „same“). Ergebnis:
@@ -486,13 +594,14 @@
 
   // force (Set alter IDs): geht auch bearbeitet auf – dann wandern Markierungen, eigene Beispielsätze und Notizen mit
   // (das Deutsch des Ziels bleibt; Stern über planPackDupes.star)
-  App.planSeedCleanup = (map, items, srs, { force } = {}) => {
+  // bare: die Inhalte übernimmt der Aufrufer selbst (App.planGenkiFirst.patch)
+  App.planSeedCleanup = (map, items, srs, { force, bare } = {}) => {
     const out = { delItems: [], putItems: [], putSrs: [], delSrs: [] };
     const byId = new Map(items.map((it) => [it.id, it]));
     const gone = new Map();
     for (const [old, kept] of Object.entries(map || {})) {
       const o = byId.get(old);
-      if (o && (o._seed || o._pack || o._wk || o.imported) && (!o._edited || (force && force.has(old))) && byId.has(kept)) gone.set(old, kept);
+      if (o && ((force && force.has(old)) || ((o._seed || o._pack || o._wk || o.imported) && !o._edited)) && byId.has(kept)) gone.set(old, kept);
     }
     // Den zweiten Lernstand („w:“) gibt es für Vokabeln und Ausdrücke (aktiv) und Kanji (schreiben).
     // Der eines bleibenden Eintrags wird nie gelöscht: map enthält SEED_MERGED und läuft bei jedem Start.
@@ -534,7 +643,7 @@
       }
       if (copy) out.putItems.push(copy);
     }
-    if (force) {
+    if (force && !bare) {
       for (const [old, kept] of gone) {
         if (!force.has(old)) continue;
         const o = byId.get(old);
