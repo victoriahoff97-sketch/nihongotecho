@@ -261,7 +261,7 @@
     // Standard-Stift (sonst der zuletzt benutzte) – außer der Aufrufer reicht den Zustand eines gerade offenen Blatts weiter (der hat penId)
     const handed = opts.penId !== undefined;
     const tool0 = PEN.PEN_TOOLS.includes(opts.defaultTool) ? 'ink' : opts.defaultTool;
-    const st = { tool: handed && TOOLS.includes(tool0) ? tool0 : 'ink', penId: handed && pens.list.some((p) => p.id === opts.penId) ? opts.penId : PEN.startPen(pens), color: PEN_COLORS[0], mcolor: MARK_COLORS[0], zoom: 1, penOnly: S.penOnly !== false, pages: [], undo: [], redo: [], sel: null, ssel: null, moving: null, ruler: false, stamp: null, book: bookable && !!S.inkBook, spread: 0, split: splittable && S.exSplit !== false, side: S.exSide === 'r' ? 'r' : 'l', cols: null, exOff: 0, marksOnly: !!opts.marksOnly };
+    const st = { tool: handed && TOOLS.includes(tool0) ? tool0 : 'ink', penId: handed && pens.list.some((p) => p.id === opts.penId) ? opts.penId : PEN.startPen(pens), color: PEN_COLORS[0], mcolor: MARK_COLORS[0], zoom: 1, penOnly: S.penOnly !== false, pages: [], undo: [], redo: [], sel: null, ssel: null, moving: null, ruler: false, stamp: null, book: bookable && !!S.inkBook, spread: 0, split: splittable && S.exSplit !== false, side: S.exSide === 'r' ? 'r' : 'l', cols: null, exOff: 0, marksOnly: !!opts.marksOnly, autoPages: 0 };
     // Radier-Ende des Stifts: nimmt den zuletzt gewählten Radierer
     // Blättern gibt es nur ohne „Nur Stift“ – sonst scrollt ohnehin der Finger
     if (st.tool === 'hand' && st.penOnly) st.tool = 'ink';
@@ -1543,7 +1543,7 @@
       if (!st.book) pg.el.scrollIntoView({ behavior: 'smooth' });
     };
     // Im Buch gibt es keine halbe Doppelseite: die fehlende rechte Seite bekommt gleich das Papier der linken
-    const fillSpread = () => { const plan = st.book && BK.fillPlan(st.pages.length); if (plan) addPage(plan); };
+    const fillSpread = () => { const plan = st.book && BK.fillPlan(st.pages.length); if (plan) { st.autoPages += plan.count; addPage(plan); } };
 
     // Drucken / als PDF speichern
     const printAll = async () => {
@@ -1615,7 +1615,67 @@
     ready = true;
     fillSpread();
     if (st.penOnly && !embedded) note('✍ Stift schreibt · Finger scrollt & zoomt');
-    return { flush: flushAll, destroy, dropLinks, state: () => ({ defaultTool: st.tool, eraser: st.eraser, penId: st.penId, marksOnly: st.marksOnly }) };
+    return { flush: flushAll, destroy, dropLinks, autoPages: () => st.autoPages, state: () => ({ defaultTool: st.tool, eraser: st.eraser, penId: st.penId, marksOnly: st.marksOnly }) };
+  };
+
+  // ---------- Leere Seiten von selbst entfernen ----------
+  // Notizblätter (Unterricht, Tagebuch, Antworten, Heft, Bibliothek): Seiten ohne Striche, Bilder/Sticker und Markierungen fallen weg,
+  // die übrigen rücken nach. Ein ganz leeres Blatt an einer Stunde/einem Eintrag verschwindet ganz (Regeln: uLogic.emptyPagePlan).
+  // Liefert { pages, sheets, undo } – undo() stellt alles genau wie vorher wieder her.
+  const inkCountOf = (rows) => rows.filter((r) => App.inkImages.hasInk(r)).length;
+  INK.pruneEmpty = async (fileIds) => {
+    const files = (fileIds || Array.from(App.store.files.keys())).map((id) => App.store.files.get(id)).filter(UL.prunable);
+    const res = { pages: 0, sheets: 0, undo: async () => {} };
+    if (!files.length) return res;
+    // ein einzelnes Blatt (beim Schließen): nur seine Seiten lesen, nicht die Tinte aller Blätter
+    const all = files.length > 1 ? await App.db.all('ink')
+      : (await App.db.getMany('ink', Array.from({ length: files[0].pages || 1 }, (_, i) => files[0].id + ':' + i))).filter(Boolean);
+    const snaps = [], drops = [];
+    for (const f of files) {
+      const rows = all.filter((r) => r.fileId === f.id);
+      const plan = UL.emptyPagePlan(f, rows);
+      if (!plan) continue;
+      if (inkCountOf(rows) < (App.store.inkCount.get(f.id) || 0)) continue; // es gibt mehr Beschriebenes, als hier gelesen wurde: nichts anfassen
+      snaps.push({ file: JSON.parse(JSON.stringify(f)), rows, dropped: !!plan.drop });
+      if (plan.drop) { drops.push(f.id); res.sheets++; continue; }
+      const out = UL.applyPagePlan(f, rows, plan);
+      // alles in einer Transaktion: bricht etwas ab, bleibt das Blatt, wie es war
+      await App.db.replace([{ store: 'ink', del: out.del, put: out.put }, { store: 'files', put: [out.file] }]);
+      Object.assign(f, out.file); // dasselbe Objekt im Speicher behalten – andere Ansichten halten es fest
+      App.store.inkCount.set(f.id, inkCountOf(out.put));
+      res.pages += plan.removed;
+    }
+    if (drops.length) await App.deleteFiles(drops); // meldet 'files'
+    else if (snaps.length) App.emit('files');
+    res.undo = async () => {
+      for (const s of snaps) {
+        const cur = (await App.db.all('ink')).filter((r) => r.fileId === s.file.id).map((r) => r.key);
+        if (cur.length) await App.db.delMany('ink', cur);
+        if (s.rows.length) await App.db.putMany('ink', s.rows);
+        if (s.dropped) await App.db.put('blobs', { id: s.file.id, blob: new Blob(['{}'], { type: 'application/x-notebook' }) });
+        const live = App.store.files.get(s.file.id);
+        const f = live ? Object.assign(live, s.file) : s.file;
+        App.store.files.set(f.id, f);
+        await App.db.put('files', f);
+        App.store.inkCount.set(f.id, inkCountOf(s.rows));
+      }
+      App.emit('files');
+    };
+    return res;
+  };
+  INK.pruneMsg = (r) => [r.sheets ? (r.sheets === 1 ? 'Leeres Blatt' : `${r.sheets} leere Blätter`) : '', r.pages ? (r.pages === 1 ? '1 leere Seite' : `${r.pages} leere Seiten`) : '']
+    .filter(Boolean).join(' und ') + ' entfernt';
+  INK.pruneToast = (r, after) => App.toast(INK.pruneMsg(r), {
+    label: 'Rückgängig', ms: 8000, id: 'undo',
+    fn: async () => { await r.undo(); App.toast('Rückgängig gemacht'); if (after) after(); },
+  });
+  // Einmalig beim Start: was schon leer herumliegt, aufräumen (danach erledigt das Schließen eines Blatts)
+  INK.pruneMigrate = async () => {
+    if (App.store.settings.emptyPagesPruned === 1) return null;
+    const r = await INK.pruneEmpty();
+    await App.saveSettings({ emptyPagesPruned: 1 });
+    if (r.pages || r.sheets) { if (App.backup && App.backup.noteChange) App.backup.noteChange(); INK.pruneToast(r, () => App.render(true)); }
+    return r;
   };
 
   // Markierungen eines Wortes von einem Blatt nehmen, das gerade nicht geöffnet ist (direkt im Speicher)
@@ -1649,7 +1709,15 @@
     const root = document.createElement('div');
     $('#overlay-root').appendChild(root);
     const home = (!opts.onLinkWord && App.sheetLinkOpts && App.sheetLinkOpts(App.store.files.get(fileId))) || {};
-    const ctrl = await INK.mount(root, fileId, { ...home, ...opts, embedded: false, onClose: () => { ctrl.destroy(); root.remove(); App.backup.nudge(); if (opts.afterClose) opts.afterClose(); } });
+    const ctrl = await INK.mount(root, fileId, { ...home, ...opts, embedded: false, onClose: async () => {
+      ctrl.destroy(); root.remove();
+      // leere Seiten (und ein ganz leeres Blatt) gleich wegräumen; die Füllseite der Buchansicht geht still
+      try {
+        const r = await INK.pruneEmpty([fileId]);
+        if (r.sheets || r.pages > ctrl.autoPages()) INK.pruneToast(r, () => App.render(true));
+      } catch (e) { console.error(e); }
+      App.backup.nudge(); if (opts.afterClose) opts.afterClose();
+    } });
     if (!ctrl) root.remove();
   };
 })(window.App);

@@ -228,6 +228,17 @@
     });
     return out;
   };
+  // Schon gelernte (nicht bearbeitete) WaniKani-Vokabeln, die es als Ausdruck gibt (七 = 七[なな]／七[しち]): sie gehen im
+  // Ausdruck auf – Lernstand, Stern, Markierungen und Verweise wandern mit (App.planSeedCleanup). phraseOf(Schlüssel) → Ausdruck-Id
+  K.vIntoPhrase = (items, phraseOf, alts) => {
+    const map = {};
+    items.filter((it) => wkVocab(it) && !it._edited).forEach((it) => {
+      // andere Schreibweisen nur mit Kanji – eine reine Kana-Schreibung kann ein anderes Wort sein, und hier wandert Lernstand
+      const to = [App.vocabKey(it), ...alts(it).filter((k) => KANJI.test(k.split('|')[0]))].map(phraseOf).find(Boolean);
+      if (to) map[it.id] = to;
+    });
+    return map;
+  };
 
   // ---------- Gibt es das Wort schon? ----------
   const norm = (s) => String(s || '').replace(/[\s〜～~]/g, '');
@@ -277,7 +288,9 @@
   // Zuerst die geprüfte Bedeutung aus dem Satz-Index der Pakete (gleiches Wort, auch in anderer Schreibweise mit Kanji),
   // sonst die übersetzte englische Bedeutung von WaniKani (js/wanikani.js). Vor beidem: eigene Bedeutung bei WaniKani (K.applyOwn).
   // _de = 'own' | 'pack' | 'mt' merkt die Herkunft.
-  K.needsGerman = (it) => wkVocab(it) && !it._edited && (!it.de || !it._de);
+  // Bearbeitete (_edited) nur bei leerem Deutsch – das setzt auch das Markieren, und ein leeres Feld hat niemand gewollt
+  const open = (it) => !it._edited || !String(it.de || '').trim();
+  K.needsGerman = (it) => wkVocab(it) && open(it) && (!it.de || !it._de);
   K.packGerman = (index, it, alts) => {
     if (!index || !index.v) return '';
     const key = App.vocabKey(it);
@@ -285,12 +298,14 @@
     return '';
   };
   // Eigene Bedeutungen („User Synonyms“ bei WaniKani): own = WaniKani-Nummer → [Bedeutungen].
-  // Eine Seite von /v2/study_materials einarbeiten; leere Liste oder versteckt = wieder weg.
+  // Eine Seite von /v2/study_materials einarbeiten (Vokabeln und Kanji – die Nummern sind bei WaniKani eindeutig);
+  // leere Liste oder versteckt = wieder weg.
+  K.OWN_SCHEMA = 2; // ab 2 auch Kanji – ältere Stände holen die eigenen Bedeutungen einmal vollständig neu
   K.mergeOwn = (state, page) => {
     state.own = state.own || {};
     ((page && page.data) || []).forEach((d) => {
       const x = d && d.data;
-      if (!x || !VOCAB.includes(x.subject_type)) return;
+      if (!x || (!VOCAB.includes(x.subject_type) && x.subject_type !== 'kanji')) return;
       const syn = (x.meaning_synonyms || []).map((m) => String(m || '').trim()).filter(Boolean);
       if (x.hidden_at || !syn.length) delete state.own[x.subject_id];
       else state.own[x.subject_id] = syn;
@@ -303,7 +318,7 @@
   };
   // Eigene Bedeutung eintragen, geänderte übernehmen, gelöschte wieder freigeben (dann gilt Paket/Übersetzung).
   // In der App Bearbeitetes bleibt. Liefert die geänderten Einträge.
-  K.applyOwn = (state, items) => items.filter((it) => wkVocab(it) && !it._edited).filter((it) => {
+  K.applyOwn = (state, items) => items.filter((it) => wkVocab(it) && open(it)).filter((it) => {
     const own = K.ownGerman(state, it);
     if (own) {
       if (it.de === own && it._de === 'own') return false;
@@ -312,10 +327,28 @@
     if (it._de !== 'own') return false;
     it.de = ''; delete it._de; return true;
   });
+  // Deutsch der WaniKani-Kanji: eigene Bedeutung bei WaniKani → Kanji-Index (packDe(Zeichen)) → bleibt leer (dann gilt das Englische).
+  // Angefasst wird nur ein leeres Feld oder eines, das schon von hier stammt (_de 'own' | 'pack') – auch bei _edited,
+  // denn das setzt schon das Markieren. Selbst geschriebenes Deutsch (ohne _de) bleibt immer. Liefert die geänderten Einträge.
+  K.kanjiOwn = (state, it) => {
+    const k = state && state.kanji[it.char], s = k && state.own && state.own[k.id];
+    return s && s.length ? s.join('; ') : '';
+  };
+  K.applyKanjiGerman = (state, items, packDe) => items.filter((it) => it._wk && it.type === 'kanji').filter((it) => {
+    if (it.de && it._de !== 'own' && it._de !== 'pack') return false;
+    const own = K.kanjiOwn(state, it), pack = own ? '' : String((packDe && packDe(it.char)) || '');
+    const de = own || pack, src = own ? 'own' : pack ? 'pack' : '';
+    if (!de) {
+      if (!it._de) return false;
+      it.de = ''; delete it._de; return true; // eigene Bedeutung gelöscht, nichts im Index: wieder frei
+    }
+    if (it.de === de && it._de === src) return false;
+    it.de = de; it._de = src; return true;
+  });
   // Von Hand korrigiertes Deutsch für Wörter, deren englische WaniKani-Bedeutung falsch übersetzt wird
   // (水星: „Mercury“ → Google „Quecksilber“). Geht vor Paket und Übersetzung, nur eigene Bedeutung und Bearbeitetes gehen vor.
   K.FIX_DE = { '水星|すいせい': 'Merkur (Planet)' };
-  K.applyFix = (items) => items.filter((it) => wkVocab(it) && !it._edited && it._de !== 'own').filter((it) => {
+  K.applyFix = (items) => items.filter((it) => wkVocab(it) && open(it) && it._de !== 'own').filter((it) => {
     const de = K.FIX_DE[App.vocabKey(it)];
     if (!de || (it.de === de && it._de === 'fix')) return false;
     it.de = de; it._de = 'fix'; return true;

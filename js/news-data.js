@@ -7,6 +7,22 @@
 (function (App) {
   App.NEWS = [
     {
+      id: '2026-12-26-aufraeumen', date: '26. Dezember',
+      items: [
+        { t: 'Einstufen: nur aufräumen', d: 'Beim Einstufen oben „Nur aufräumen“ wählen: Du sagst „Kann ich“ oder „Noch offen“. Was offen ist, bleibt ungeprüft – in die Lernschlange kommt nichts.' },
+        { t: 'Leere Seiten verschwinden', d: 'Schließt du ein Schreibblatt, fallen Seiten ohne Inhalt von selbst weg, einmalig auch in alten Blättern. Kurz danach geht es mit „Rückgängig“ zurück.' },
+        { t: 'Hören: Durchsagen machen Pause', d: 'Der Reiter „Durchsagen“ war noch zu schwer und ist vorerst weg. Er kommt zurück, wenn wir so weit sind.' },
+      ],
+    },
+    {
+      id: '2026-12-26-korrekturen', date: '26. Dezember',
+      items: [
+        { t: 'Mehr Deutsch bei WaniKani', d: 'Kanji aus WaniKani haben jetzt eine deutsche Bedeutung, und leere Deutsch-Felder (z. B. 磨く, 頼む) sind gefüllt. Was du selbst geschrieben hast, bleibt.' },
+        { t: 'Suche und Konjugieren', d: 'Bei „Hund“ steht nicht mehr „auch als ふんd“. Und 要る (brauchen) wird nicht mehr nach einer Potentialform gefragt, die es nicht gibt.' },
+        { t: 'Gullideckel fürs Tagebuch', d: 'Für die Tagebuch-Deckel zählen jetzt nur noch japanische Sätze, keine deutschen Zeilen oder Notizen. Ein zu früh vergebener Deckel kommt mit genug Sätzen zurück.' },
+      ],
+    },
+    {
       id: '2026-12-26-doppelte', date: '26. Dezember',
       items: [
         { t: 'WaniKani: keine doppelten Wörter mehr', d: 'Wörter wie 文化, die es aus WaniKani und aus Genki II gab, stehen jetzt nur noch einmal da. Dein Lernstand geht dabei mit, „Kann ich“ bleibt „Kann ich“.' },

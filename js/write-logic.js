@@ -158,7 +158,9 @@
   // Fällige Karten insgesamt – der Schwerpunkt blendet bei Kanji die jeweils andere Seite aus
   W.dueCount = (srs, items, focus, now) => {
     let n = 0;
+    const twin = (App.twins ? App.twins() : { of: new Map() }).of; // Zwillings-Ausdruck: zählt nur der Haupteintrag (W.twins)
     srs.forEach((s) => {
+      if (twin.has(W.isId(s.id) ? W.itemId(s.id) : s.id)) return;
       if (W.isId(s.id)) {
         // Kana schreiben (js/kana-logic.js): feste Liste ohne Eintrag in der Sammlung, unabhängig vom Kanji-Schwerpunkt
         if (W.itemId(s.id).startsWith('kana:')) { if (s.due <= now && !W.isKnown(s)) n++; return; }
@@ -225,9 +227,10 @@
   // Einstufen pro Lektion: eine Runde mischt beide Richtungen – lesen (Japanisch → Deutsch) für Ungeprüftes und
   // aktiv (de: Deutsch → Japanisch) für das, was beim Lesen „Kann ich“ ist (W.activeOpen). Dasselbe Wort steht nie zweimal in einer Runde:
   // die Gegenrichtung kommt frühestens in der nächsten. Solange beides offen ist, teilen sich die Richtungen die Runde.
-  W.lessonRound = (items, srs, needsCheck, readOpen, n, shuffle) => {
-    const de = items.filter((i) => W.activeOpen(srs, i, needsCheck));
-    const jp = items.filter(readOpen);
+  // skip(Schlüssel): Zeilen, die nicht noch einmal drankommen sollen („Nur aufräumen“: schon als „Noch offen“ durchgesehen)
+  W.lessonRound = (items, srs, needsCheck, readOpen, n, shuffle, skip = () => false) => {
+    const de = items.filter((i) => W.activeOpen(srs, i, needsCheck) && !skip(W.id(i.id)));
+    const jp = items.filter((i) => readOpen(i) && !skip(i.id));
     const nDe = Math.min(de.length, jp.length ? Math.max(Math.ceil(n / 2), n - jp.length) : n);
     return shuffle(de.slice(0, nDe).map((item) => ({ item, de: true })).concat(jp.slice(0, n - nDe).map((item) => ({ item, de: false }))));
   };
@@ -256,11 +259,75 @@
     });
     return out;
   };
+  // Einstufen › „Nur aufräumen“: „Noch offen“ lässt den Eintrag ungeprüft und merkt nur, dass er schon durchgesehen ist.
+  // seen = { Schlüssel (Id oder „w:<Id>“): Zeitpunkt }; keys null = Merker löschen. Was inzwischen einen Lernstand hat, fällt heraus.
+  W.tidySeen = (seen, srs, keys, now) => {
+    const out = {};
+    Object.entries(seen || {}).forEach(([k, t]) => { if (!srs.has(k)) out[k] = t; });
+    keys.forEach((k) => { if (now) out[k] = now; else delete out[k]; });
+    return out;
+  };
   // Zahlen fürs Einstufen: unchecked = jetzt einzustufen · locked = kommt, sobald das Lesen sitzt
   W.activeCounts = (items, srs, needsCheck) => {
     const c = { locked: 0, unchecked: 0, learn: 0, known: 0, total: items.length };
     items.forEach((i) => { const st = W.activeStatus(srs, i, needsCheck); c[st === 'unchecked' && !W.activeOpen(srs, i, needsCheck) ? 'locked' : st]++; });
     return c;
+  };
+
+  // ---------- Zwillinge: derselbe Ausdruck in zwei Gruppen ----------
+  // いつ steht unter „Fragewörter“ und „Zeitangaben“, 三十分[さんじゅっぷん] unter „Zeitdauer“ und „Minuten“. In den Tabellen
+  // bleiben beide, gelernt wird das Wort aber nur einmal: der Lernstand ist gespiegelt (beide Einträge tragen denselben, je
+  // Richtung) und beim Lernen und Zählen fällt der zweite weg, wenn der erste mit in der Liste steht.
+  // Gleich heißt: gleiche Schreibung UND Lesung (gleiche jp-Notation bzw. gleiche also-Liste) – 一日[ついたち] ≠ 一日[いちにち].
+  W.twinKey = (it) => {
+    if (!it || it.type !== 'phrase') return '';
+    if (Array.isArray(it.also) && it.also.length) return 'a:' + it.also.map((x) => (x.kanji || '') + '|' + (x.kana || '')).sort().join(',');
+    const jp = String(it.jp || '').replace(/\s+/g, '');
+    return jp ? 'j:' + jp : '';
+  };
+  // items: alle Ausdrücke · order(a, b): Lernreihenfolge – der erste ist der Hauptertrag. → { of: Id → Hauptertrag-Id (nur Zweite), groups: [[Haupt, Zweite …]] }
+  W.twins = (items, order) => {
+    const by = new Map();
+    (items || []).forEach((it) => { const k = W.twinKey(it); if (!k) return; if (!by.has(k)) by.set(k, []); by.get(k).push(it); });
+    const of = new Map(), groups = [];
+    by.forEach((list) => {
+      if (list.length < 2) return;
+      const ids = list.slice().sort(order || (() => 0)).map((it) => it.id);
+      ids.slice(1).forEach((id) => of.set(id, ids[0]));
+      groups.push(ids);
+    });
+    return { of, groups };
+  };
+  // Liste zum Lernen/Zählen: ein Zweiter fällt weg, wenn sein Haupteintrag auch drinsteht (eine Gruppe allein behält beide)
+  W.twinDedupe = (list, tw) => {
+    if (!tw || !tw.of.size) return list;
+    const ids = new Set(list.map((i) => i.id));
+    return list.filter((i) => !(tw.of.has(i.id) && ids.has(tw.of.get(i.id))));
+  };
+  // Alle Ids derselben Gruppe (ohne id selbst) – für Lese- (id) und Aktiv-Stand (w:id)
+  W.twinsOf = (tw, id) => {
+    const base = W.isId(id) ? W.itemId(id) : id, pre = W.isId(id) ? 'w:' : '';
+    const g = tw && tw.groups.find((x) => x.includes(base));
+    return g ? g.filter((x) => x !== base).map((x) => pre + x) : [];
+  };
+  // Lernstände angleichen. initial: erstes Zusammenführen – der weiter fortgeschrittene gewinnt (wie bei planSeedCleanup);
+  // danach der zuletzt geänderte (Spiegeln ist der Normalfall, das hier fängt nur Abweichungen auf, z. B. nach einem Import).
+  // Nie wird gelöscht: fehlt einem der Stand, bekommt er den des anderen. → zu schreibende Lernstände
+  W.twinSync = (srs, tw, initial) => {
+    const puts = [];
+    const ahead = (a, b) => (a.reps || 0) - (b.reps || 0) || (a.ivl || 0) - (b.ivl || 0);
+    const when = (s) => Math.max(s.last || 0, s.checked || 0);
+    const same = (a, b) => { const x = { ...a }, y = { ...b }; delete x.id; delete y.id; return JSON.stringify(x, Object.keys(x).sort()) === JSON.stringify(y, Object.keys(y).sort()); };
+    (tw ? tw.groups : []).forEach((ids) => ['', 'w:'].forEach((pre) => {
+      const recs = ids.map((id) => srs.get(pre + id)).filter(Boolean);
+      if (!recs.length) return;
+      const win = recs.reduce((a, b) => {
+        const d = initial ? ahead(b, a) || when(b) - when(a) : when(b) - when(a) || ahead(b, a);
+        return d > 0 ? b : a;
+      });
+      ids.forEach((id) => { const cur = srs.get(pre + id); if (!cur || !same(cur, win)) puts.push({ ...win, id: pre + id }); });
+    }));
+    return puts;
   };
 
   // Bewertung eines Schreibversuchs (g: 0 falsch … 3 leicht) – braucht den Speicher der App

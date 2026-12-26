@@ -206,6 +206,12 @@
     return out;
   };
   JP.looksRomaji = (s) => /^[a-z' \-]+$/i.test(s || '') && /[aeiou]/i.test(s);
+  // Romaji → Kana nur, wenn wirklich alles Kana wird (taberu → たべる); deutsche Wörter (Hund → ふんd) liefern ''
+  JP.romajiKana = (s) => {
+    if (!JP.looksRomaji(s)) return '';
+    const k = JP.romaji(String(s).toLowerCase());
+    return /^[ぁ-ゖァ-ヺー\s]+$/.test(k) ? k : '';
+  };
 
   // ---------- Normalisierung für Suche / Antwortvergleich ----------
   JP.norm = (s) => JP.toHira(JP.kana(String(s || ''))).replace(/[\s　。、．，,.!！?？「」『』・〜～〰∼~]/g, '').toLowerCase();
@@ -271,8 +277,10 @@
     return JP.notate(kj, kana);
   };
 
-  // Verben ohne Potentialform: ある, わかる und was schon „können“ heißt (できる, 〜できる, 見える, 聞こえる)
-  JP.noPotential = (it) => /^(ある|わかる|みえる|きこえる)$|できる$/.test((it && it.kana) || '');
+  // Verben ohne Potentialform: ある, わかる, 要る (brauchen) und was schon „können“ heißt (できる, 〜できる, 見える, 聞こえる).
+  // 要る und いる (sein) teilen die Kana – 要る erkennt man am Kanji oder an der u-Verb-Klasse (いる „sein“ ist ein る-Verb: いられる geht).
+  const needIru = (it) => it.kana === 'いる' && (/要/.test(it.kanji || '') || (it.v && it.v.cls) === 'u');
+  JP.noPotential = (it) => /^(ある|わかる|みえる|きこえる)$|できる$/.test((it && it.kana) || '') || (!!it && needIru(it));
 
   // ---------- Adjektive ----------
   JP.adj = (it, form) => {

@@ -571,7 +571,7 @@
     it.use = now.map((l) => {
       const keep = old.find((u) => useLine(u).trim() === l);
       if (keep) { const k = { jp: keep.jp, de: keep.de || '' }; return k; }
-      const i = l.indexOf('=');
+      const i = l.search(/[=＝]/);
       const jp = (i < 0 ? l : l.slice(0, i)).trim(), de = i < 0 ? '' : l.slice(i + 1).trim();
       return { jp: JP.useParse(jp, verb, useLookup), de };
     }).filter((u) => u.jp);
@@ -766,9 +766,9 @@
       // Eingabe landet in de; englische Bedeutung bleibt erhalten (unverändertes Englisch wird nicht zu Deutsch)
       const oldW = new Map((root._autoWords || []).concat(it.words || []).map((w) => [w.jp, w]));
       it.words = val(root, 'words').split('\n').map((l) => {
-        const [a, ...b] = l.split('=');
+        const [a, ...b] = l.replace(/＝/g, '=').split('=');
         if (!a || !a.trim()) return null;
-        const jp = a.trim(), t = b.join('=').trim(), o = oldW.get(jp) || {};
+        const jp = a.trim(), t = b.join('=').replace(/^[\s=]+|[\s=]+$/g, ''), o = oldW.get(jp) || {};
         const w = { jp, de: o.en && !o.de && t === o.en ? '' : t };
         if (o.en) w.en = o.en;
         return w;
@@ -796,7 +796,7 @@
     sw.addEventListener('change', () => { const v = ownWord(sw.value.trim()); if (v && !sde.value.trim()) sde.value = v.de || ''; });
     alts.addEventListener('change', () => {
       alts.value = alts.value.split('\n').map((l) => {
-        if (!l.trim() || l.includes('=')) return l;
+        if (!l.trim() || /[=＝]/.test(l)) return l;
         const v = ownWord(l.trim());
         return v && v.de ? `${l.trim()} = ${v.de}` : l;
       }).join('\n');
@@ -807,7 +807,7 @@
     if (!w) { delete it.slot; return; }
     if (!App.patternCard.locate(it.jp, w)) throw new Error(`Das austauschbare Wort „${w}“ steht so nicht im Ausdruck.`);
     const alts = val(root, 'slotalts').split('\n').map((l) => {
-      const [a, ...b] = l.split('=');
+      const [a, ...b] = l.replace(/＝/g, '=').split('=');
       const jp = (a || '').trim();
       if (!jp) return null;
       const v = ownWord(jp);
@@ -885,6 +885,7 @@
     const save = async (more) => {
       try {
         F.read(body, it);
+        if (item && item._de && it.de !== item.de) delete it._de; // Deutsch von Hand geändert: gehört jetzt dem Nutzer, kein Abgleich überschreibt es
         if (type === 'vocab' && isNew && !dupeOk && !(await confirmDupe(it))) return;
         delete it._existing;
         const chk = it._check; delete it._check;

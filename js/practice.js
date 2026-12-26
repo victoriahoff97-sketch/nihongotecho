@@ -82,7 +82,7 @@
       ${externStrip()}<div class="section-title">In der App</div><div class="practice-home">
         <a class="mode-card sec-practice" href="#/ueben/heute${due ? '?auto=1' : ''}"><span class="k">復</span><h3>Jetzt wiederholen</h3><span class="muted">Alles, was heute fällig ist, gemischt in einer Runde.</span>${due ? `<span class="badge count">${due} fällig</span>` : '<span class="badge">für heute alles wiederholt</span>'}</a>
         <a class="mode-card sec-practice" href="#/ueben/karten"><span class="k">札</span><h3>Karteikarten</h3><span class="muted">Nach Art, Lektion oder Quelle: wiederholen, Neues lernen oder frei üben.</span></a>
-        ${!App.checkOn() ? '' : `<a class="mode-card sec-vocab" href="#/ueben/einstufen"><span class="k">確</span><h3>Einstufen</h3><span class="muted">Kenne ich das schon – oder kommt es in die Lernschlange?</span>${(() => { const n = App.vocabCounts().unchecked + App.vocabCounts(App.itemsOf('phrase')).unchecked + App.vocabCounts(App.itemsOf('kanji').filter((k) => k.char !== '々')).unchecked + W.activeCounts(App.itemsOf('vocab').concat(App.itemsOf('phrase')), S.srs, App.needsCheck).unchecked; return n ? `<span class="badge">${n} ungeprüft</span>` : ''; })()}</a>`}
+        ${!App.checkOn() ? '' : `<a class="mode-card sec-vocab" href="#/ueben/einstufen"><span class="k">確</span><h3>Einstufen</h3><span class="muted">Kenne ich das schon – oder kommt es in die Lernschlange?</span>${(() => { const n = App.vocabCounts().unchecked + App.vocabCounts(App.itemsOf('phrase')).unchecked + App.vocabCounts(App.itemsOf('kanji').filter((k) => k.char !== '々')).unchecked + W.activeCounts(App.itemsOf('vocab').concat(App.twinList(App.itemsOf('phrase'))), S.srs, App.needsCheck).unchecked; return n ? `<span class="badge">${n} ungeprüft</span>` : ''; })()}</a>`}
         <div class="mode-card sec-grammar"><span class="k">文</span><h3><a class="mode-main" href="#/ueben/grammatik">Grammatik üben</a></h3><span class="muted">Aufgaben zu deiner Grammatik: auswählen, umformen, selbst bilden.</span>
           <span class="mode-links"><a href="#/ueben/konjugieren">Konjugieren</a><a href="#/ueben/luecken">Lückensätze</a></span></div>
       </div>
@@ -106,7 +106,7 @@
     if (q.lvl) items = items.filter((i) => App.levelMatch(i, q.lvl));
     if (q.pos && type === 'vocab') items = items.filter((i) => App.posMatch(i, q.pos));
     if (type === 'kanji') items = items.filter((i) => i.char !== '々');
-    return items;
+    return App.twinList(items); // Zwillings-Ausdruck: nur einmal lernen
   };
   // Lernrunde einer Auswahl: fällige Karten (älteste zuerst) oder neue Karten in Lernreihenfolge – nie beides in einer Runde. Auch für die Kacheln der Startseite.
   const newMax = (q) => Math.min(q.fresh.length, App.newLeft());
@@ -290,9 +290,11 @@
     const only = q.only === 'grammar' ? 'gram' : null; // nur Grammatik (Chip auf der Startseite)
     const parts = App.todayParts(only), n = parts.reduce((a, x) => a + x.n, 0), tomorrow = only ? 0 : App.dueTomorrow();
     const lParts = App.learningParts().filter((x) => !only || x.kind === only), ln = lParts.reduce((a, x) => a + x.n, 0);
+    // Kopfzeile „Heute ist … dran“ – am Rundenende neu berechnet, sonst stünde dort noch der Stand von vorher
+    const dueHead = (ps) => { const k = ps.reduce((a, x) => a + x.n, 0); return k ? `Heute ${k === 1 ? 'ist 1 Karte' : `sind ${k} Karten`} dran: ${ps.map((x) => `${x.n} ${x.n === 1 ? x.one : x.label}`).join(' · ')}` : 'Für heute ist alles wiederholt.'; };
     const title = q.lernen && ln ? 'Meine Lernschlange üben' : only ? 'Grammatik wiederholen' : 'Jetzt wiederholen';
     view.innerHTML = `<div class="${sec.cls}"><div class="crumbs">${App.backCrumb()} › ${title}</div>
-      <div class="page-head"><div class="titles"><h1>${title} <span class="jp-title">復習</span></h1><p>${q.lernen && ln ? `Alles, was du gerade lernst, gemischt – ${learningSum(lParts)}. Ändert nichts an Lernstand und Terminen.` : n ? `Heute ${n === 1 ? 'ist 1 Karte' : `sind ${n} Karten`} dran: ${parts.map((x) => `${x.n} ${x.n === 1 ? x.one : x.label}`).join(' · ')}` : 'Für heute ist alles wiederholt.'}</p></div></div>
+      <div class="page-head"><div class="titles"><h1>${title} <span class="jp-title">復習</span></h1><p data-head>${q.lernen && ln ? `Alles, was du gerade lernst, gemischt – ${learningSum(lParts)}. Ändert nichts an Lernstand und Terminen.` : dueHead(parts)}</p></div></div>
       <div class="card" data-setup><div class="row between"><div class="small muted">${n ? 'Alles gemischt in einer Runde.' : 'お疲れ様！'}${tomorrow ? ` Morgen ${tomorrow === 1 ? 'kommt 1 Karte' : `kommen ${tomorrow} Karten`} dazu.` : ''}</div>
         <div class="row">${n ? `<button class="btn btn-primary" data-round="due">${icon('shuffle')} Jetzt wiederholen (${n})</button>` : `<a class="btn" href="#/">Zur Startseite</a><a class="btn" href="#/ueben/karten">${icon('practice')} Karteikarten</a>`}${learningBtn(ln)}${ln ? chunkSelect() : ''}</div></div>
         ${ln ? `<div class="small muted" style="margin-top:8px">Meine Lernschlange üben: alles, was du gerade lernst, gemischt – ${learningSum(lParts)}. Ändert nichts an Lernstand und Terminen.</div>` : ''}</div>
@@ -306,7 +308,7 @@
     // Schnellaktion „Lernschlange üben“ (Startseite): gleich alles gemischt starten
     if (q.lernen && ln) return view.querySelector('[data-learning]').click();
     if (!go) return;
-    go.onclick = () => { view.querySelector('[data-setup]').hidden = true; runCards(view.querySelector('[data-stage]'), App.todayQueue(only), { more: () => ({ due: App.todayQueue(only), fresh: [] }) }); };
+    go.onclick = () => { view.querySelector('[data-setup]').hidden = true; runCards(view.querySelector('[data-stage]'), App.todayQueue(only), { more: () => ({ due: App.todayQueue(only), fresh: [] }), onEnd: () => { const h = view.querySelector('[data-head]'); if (h) h.textContent = dueHead(App.todayParts(only)); } }); };
     if (auto) go.click();
   });
   App.route('/ueben/karten', (view, p, q) => {

@@ -61,6 +61,7 @@
     if (st === 'unchecked') {
       S.srs.delete(id);
       await App.db.del('srs', id);
+      if (App.twinMirror) await App.twinMirror([id]);
       if (App.backup && App.backup.noteChange) App.backup.noteChange();
       return;
     }
@@ -74,6 +75,7 @@
     }
     S.srs.set(id, s);
     await App.db.put('srs', s);
+    if (App.twinMirror) await App.twinMirror([id]); // Zwillings-Ausdruck (W.twins) bekommt denselben Stand
     if (App.backup && App.backup.noteChange) App.backup.noteChange();
   };
   // Rückgängig: Lernstand vorher merken (Kopie – App.grade ändert den Eintrag an Ort und Stelle), später genau so zurückspielen.
@@ -85,6 +87,7 @@
       if (s) { S.srs.set(id, s); puts.push(s); } else if (S.srs.delete(id)) await App.db.del('srs', id);
     }
     if (puts.length) await App.db.putMany('srs', puts);
+    if (App.twinMirror) await App.twinMirror(snap.map(([id]) => id));
     if (App.backup && App.backup.noteChange) App.backup.noteChange();
   };
   // Hinweis mit „Rückgängig“: spielt den gemerkten Stand zurück, danach after() (z. B. neu zeichnen)
@@ -196,7 +199,11 @@
     const act = items.filter((i) => App.writeLogic.direct(i.type) && App.activeOpen(i)).length;
     return { n: read + act, read, act, dir: !read && act ? 'de' : '' };
   };
+  // Liste ohne zweiten Zwillings-Ausdruck (W.twinDedupe); ohne App.twins (Tests ohne core.js) unverändert
+  App.twinList = (list) => (App.twins ? W.twinDedupe(list, App.twins()) : list);
+  // Zwillings-Ausdrücke zählen einmal (W.twinDedupe) – gilt für alle Zählungen über Listen
   App.vocabCounts = (items = App.itemsOf('vocab')) => {
+    items = App.twinList(items);
     const c = { unchecked: 0, learn: 0, known: 0, total: items.length };
     items.forEach((v) => c[App.vocabStatus(v.id)]++);
     return c;
@@ -229,6 +236,7 @@
     open: { label: 'Ungeprüft', color: 'var(--muted)', dot: '○' },
   };
   App.progressCounts = (items = App.itemsOf('vocab')) => {
+    items = App.twinList(items);
     const c = { known: 0, queue: 0, open: 0, total: items.length };
     items.forEach((v) => c[App.wordState(S.items.get(v.id) || v)]++);
     return c;
@@ -310,7 +318,7 @@
     const type = q.type === 'kanji' || q.type === 'phrase' ? q.type : 'vocab';
     const isK = type === 'kanji', isP = type === 'phrase';
     const sec = App.SECTIONS[type];
-    const all = App.itemsOf(type).filter((i) => i.char !== '々');
+    const all = App.twinList(App.itemsOf(type).filter((i) => i.char !== '々')); // Zwillings-Ausdruck nur einmal einstufen
     // Pro Lektion gilt immer für genau eine Quelle – Genki Lektion 1 und Duolingo-Einheit 1 sind verschiedene Lektionen
     if (type === 'vocab' && q.l && !App.oneSrc(q.src)) {
       const first = all.filter((i) => App.srcMatch(i, q.src) && String(i.lesson) === q.l && i.source).sort(order)[0];
@@ -344,6 +352,13 @@
     const pool = type !== 'vocab' ? [] : all.filter((i) => App.srcMatch(i, q.src) && (!q.lvl || App.levelMatch(i, q.lvl)) && App.posMatch(i, q.pos));
     const lessons = Array.from(new Set(pool.map((i) => i.lesson).filter((l) => l !== '' && l != null))).sort((a, b) => (+a) - (+b) || String(a).localeCompare(String(b)));
     const lessonOpen = (l) => pool.some((i) => String(i.lesson) === String(l) && ((dir !== 'de' && readOpen(i)) || (dir !== 'jp' && App.activeOpen(i))));
+    // „Nur aufräumen“ (je Gerät gemerkt): Kann ich oder Noch offen – nichts kommt in die Lernschlange. Was „Noch offen“ ist, bleibt
+    // ungeprüft und kommt beim Aufräumen nicht noch einmal, beim normalen Einstufen schon.
+    const tidy = App.lsGet('checkMode') === 'auf';
+    const openKeys = !tidy ? [] : items.flatMap((v) => (dir !== 'de' && readOpen(v) ? [v.id] : []).concat(dir !== 'jp' && App.activeOpen(v) ? [W.id(v.id)] : []));
+    const seen = S.settings.tidySeen || {};
+    const later = openKeys.filter((k) => k in seen).length;
+    const todo = tidy ? openKeys.length - later : open;
     const nextLesson = perLesson ? lessons.slice(lessons.findIndex((l) => String(l) === q.l) + 1).find(lessonOpen) : undefined;
     const pct = (n) => (c.total ? (n / c.total) * 100 : 0);
     // Aufbau wie bei den Karteikarten: Art · Richtung · Quelle/Lektion/Niveau – Lernstand – Startknopf mit „pro Runde“
@@ -355,8 +370,9 @@
     const locked = mix ? (!c.unchecked ? ac.locked : 0) : active ? c.locked : 0;
     view.innerHTML = `<div class="${sec.cls} ${App.furiClass()}"><div class="crumbs">${App.backCrumb()} › Einstufen</div>
       <div class="page-head"><div class="titles"><h1>Einstufen <span class="jp-title">確認</span></h1>
-        <p>Was kannst du schon? Was du noch lernen musst, kommt gleich in die Lernschlange.</p></div></div>
+        <p>${tidy ? 'Nur aussortieren, was du schon kannst. In die Lernschlange kommt dabei nichts.' : 'Was kannst du schon? Was du noch lernen musst, kommt gleich in die Lernschlange.'}</p></div></div>
       <div class="card" data-setup><div class="stack">
+        <div class="row"><div class="seg">${[['', 'Einstufen', '„Kann ich“ oder „Lernen“ (kommt in die Lernschlange)'], ['auf', 'Nur aufräumen', '„Kann ich“ oder „Noch offen“ – nichts kommt in die Lernschlange']].map(([k, l, t]) => `<button type="button" class="${tidy === !!k ? 'on' : ''}" data-tidy="${k}" title="${t}">${l}</button>`).join('')}</div>${tidy && later ? `<span class="small muted">${todo} noch durchzusehen · ${later} auf „Noch offen“</span>` : ''}</div>
         <div class="row"><div class="seg">${[['vocab', 'Vokabeln'], ['kanji', 'Kanji'], ['phrase', 'Ausdrücke']].map(([k, l]) => `<button class="${type === k ? 'on' : ''}" data-q-type="${k === 'vocab' ? '' : k}">${l}</button>`).join('')}</div>
           ${isK ? '' : `<div class="seg">${[['jp', `JP ${F.jp} → DE ${F.de}`, 'Japanisch → Deutsch (lesen)'], ['de', `DE ${F.de} → JP ${F.jp}`, 'Deutsch → Japanisch (aktiv)'], ['mix', 'Beide', 'Beide Richtungen gemischt']].map(([k, l, t]) => `<button class="${dir === k ? 'on' : ''}" data-q-dir="${k}" title="${t}">${l}</button>`).join('')}</div>`}
           ${App.sourceSelect(all, q.src)}${App.lessonSelect(all.filter((i) => App.srcMatch(i, q.src)), q.l)}${App.levelSelect(q.lvl)}${type === 'vocab' ? App.posSelect(q.pos) : ''}${isP ? `<select class="input" data-q-select="g"><option value="">Alle Gruppen</option>${App.phraseGroups().map((g) => `<option ${q.g === g ? 'selected' : ''}>${esc(g)}</option>`).join('')}</select>` : ''}</div>
@@ -367,10 +383,11 @@
           <span class="small muted">${mix ? `DE → JP: ${ac.unchecked} offen · ${ac.learn} in der Lernschlange · ${ac.known} kann ich` : q.src || q.l || q.lvl || q.pos || (isP && q.g) ? `Insgesamt ${cAll.unchecked} ungeprüft` : ''}</span></div>
         <div class="progress" style="display:flex;height:10px"><i style="width:${pct(c.known)}%;background:var(--matcha);border-radius:0"></i><i style="width:${pct(c.learn)}%;background:var(--ai);border-radius:0"></i></div>
         <div class="row between karten-go"><div class="row">
-          <button class="btn btn-primary" data-go ${open ? '' : 'disabled'}>${icon('play')} Runde starten (${Math.min(batch, open)})</button>
+          <button class="btn btn-primary" data-go ${todo ? '' : 'disabled'}>${icon('play')} Runde starten (${Math.min(batch, todo)})</button>
+          ${tidy && !todo && later ? `<span class="verdict ok">✓ Alles durchgesehen</span><button class="btn" data-tidy-again>${icon('shuffle')} ${later === 1 ? '1 offenen Eintrag' : `${later} offene`} noch einmal durchsehen</button>` : ''}
           ${perLesson && !open && c.total ? `<span class="verdict ok">✓ Lektion ${esc(q.l)}${locked ? ": gerade nichts offen" : " ist eingestuft"}</span>${nextLesson !== undefined ? `<button class="btn btn-sec" data-lmode="${esc(nextLesson)}">${icon('next')} Lektion ${esc(nextLesson)}</button>` : ''}` : !open && c.total ? `<span class="verdict ok">✓ ${active && !(c.learn + c.known) ? 'Noch nichts einzustufen' : locked ? 'Gerade ist nichts offen' : 'Alles in dieser Auswahl ist eingestuft'}</span>` : ''}</div>
           <label class="small muted row" style="gap:6px">pro Runde <input class="input" type="number" min="3" max="100" value="${batch}" data-batch style="width:80px"></label></div>
-        <div class="small muted">${tip} „Kann ich“ wird nicht mehr abgefragt, „Lernen“ kommt in die Lernschlange und ist heute bei „Jetzt wiederholen“ dabei – bis zu ${+S.settings.newPerDay || 15} neue am Tag, der Rest an den nächsten Tagen.${locked ? ` ${locked} ${locked === 1 ? 'Wort kommt' : 'Wörter kommen'} für DE → JP dazu, sobald du ${locked === 1 ? 'es' : 'sie'} beim Lesen (JP → DE) auf „Kann ich“ hast.` : ''}</div>
+        <div class="small muted">${tip} „Kann ich“ wird nicht mehr abgefragt, ${tidy ? '„Noch offen“ bleibt ungeprüft: Beim Aufräumen kommt es nicht noch einmal, beim normalen Einstufen schon.' : `„Lernen“ kommt in die Lernschlange und ist heute bei „Jetzt wiederholen“ dabei – bis zu ${+S.settings.newPerDay || 15} neue am Tag, der Rest an den nächsten Tagen.`}${locked ? ` ${locked} ${locked === 1 ? 'Wort kommt' : 'Wörter kommen'} für DE → JP dazu, sobald du ${locked === 1 ? 'es' : 'sie'} beim Lesen (JP → DE) auf „Kann ich“ hast.` : ''}</div>
       </div></div>
       <div data-stage style="margin-top:18px"></div></div>`;
     const bi = view.querySelector('[data-batch]');
@@ -380,13 +397,17 @@
       const n = App.clamp(+bi.value || 15, 3, 100);
       // Alle Lektionen gemischt: Vokabeln quer durch die Auswahl gewürfelt; pro Lektion, Kanji und Ausdrücke in Buchreihenfolge
       const base = type === 'vocab' && !perLesson ? App.shuffle(items) : items.slice().sort(order);
-      const list = mix ? W.lessonRound(base, S.srs, App.needsCheck, readOpen, n, App.shuffle) : base.filter(active ? App.activeOpen : readOpen).slice(0, n).map((item) => ({ item, de: active }));
+      const skip = (k) => tidy && k in (S.settings.tidySeen || {});
+      const list = mix ? W.lessonRound(base, S.srs, App.needsCheck, readOpen, n, App.shuffle, skip) : base.filter((v) => (active ? App.activeOpen(v) && !skip(W.id(v.id)) : readOpen(v) && !skip(v.id))).slice(0, n).map((item) => ({ item, de: active }));
       if (!list.length) return;
       view.querySelector('[data-setup]').hidden = true;
-      runBatch(stage, list, () => { autoNext = true; App.render(); }, type, mix);
+      runBatch(stage, list, () => { autoNext = true; App.render(); }, type, mix, tidy);
     };
     $$('[data-lmode]', view).forEach((b) => { b.onclick = () => App.setQuery({ l: b.dataset.lmode, dir: '' }); });
     view.querySelector('[data-go]').onclick = go;
+    $$('[data-tidy]', view).forEach((b) => { b.onclick = () => { App.lsSet('checkMode', b.dataset.tidy); App.render(); }; });
+    const redo = view.querySelector('[data-tidy-again]');
+    if (redo) redo.onclick = async () => { await saveSeen(openKeys, false); go(); };
     const again = autoNext;
     autoNext = false;
     if (q.auto || again) go();
@@ -394,7 +415,12 @@
 
   // list: Zeilen { item, de } – de: Vokabel Deutsch → Japanisch (gefragt wird die Bedeutung, eingestuft der Aktiv-Stand).
   // mixed: beide Richtungen in einer Runde; „Lernen“ beim Lesen merkt das Wort für Deutsch → Japanisch vor.
-  function runBatch(stage, list, onDone, type = 'vocab', mixed = false) {
+  // tidy: „Nur aufräumen“ – statt „Lernen“ gibt es „Noch offen“, der Eintrag bleibt ungeprüft.
+  const saveSeen = async (keys, on) => {
+    await App.saveSettings({ tidySeen: App.writeLogic.tidySeen(S.settings.tidySeen, S.srs, keys, on ? Date.now() : 0) }, { silent: true });
+    if (App.backup && App.backup.noteChange) App.backup.noteChange();
+  };
+  function runBatch(stage, list, onDone, type = 'vocab', mixed = false, tidy = false) {
     const W = App.writeLogic;
     const decided = new Map();
     const shown = new Set();
@@ -404,7 +430,9 @@
     const key = (e) => (e.de ? W.id(e.item.id) : e.item.id);
     const setRow = async (e, st) => {
       const id = e.item.id;
+      if (st === 'open') { decided.set(key(e), st); await saveSeen([key(e)], true); return; }
       if (st === 'unchecked') {
+        if (decided.get(key(e)) === 'open') { decided.delete(key(e)); await saveSeen([key(e)], false); return; }
         decided.delete(key(e));
         await App.setCheck(key(e), st);
         if (pre.delete(id)) await App.setCheck(W.id(id), st);
@@ -442,20 +470,20 @@
         ${e.de ? `<div class="check-word" data-reveal style="font-family:var(--font-ui);font-size:20px;font-weight:800">${App.meaningHtml(v, true)}</div>`
         : `<div class="check-word" data-reveal lang="ja" ${isK ? 'style="font-family:var(--font-kanji);font-size:48px"' : ''}>${isK ? esc(v.char) : App.askHtml(v)}</div>`}
         <div class="check-ans" data-reveal>${d || shown.has(key(e)) ? answer(e) : '<span class="muted small">antippen zum Aufdecken</span>'}</div>
-        <div class="check-btns">${d ? `<span class="verdict ${d === 'known' ? 'ok' : ''}" style="${d === 'learn' ? 'background:var(--ai-soft);color:var(--ai)' : ''}">${d === 'known' ? '✓ Kann ich' : '＋ Lernschlange'}</span><button class="btn btn-sm btn-ghost" data-undo>ändern</button>`
-          : `<button class="btn btn-sm check-known" data-set="known">${icon('check')} Kann ich</button><button class="btn btn-sm check-learn" data-set="learn">${icon('plus')} Lernen</button>`}</div></div>`;
+        <div class="check-btns">${d ? `<span class="verdict ${d === 'known' ? 'ok' : ''}" style="${d === 'learn' ? 'background:var(--ai-soft);color:var(--ai)' : ''}">${d === 'known' ? '✓ Kann ich' : d === 'open' ? '○ Noch offen' : '＋ Lernschlange'}</span><button class="btn btn-sm btn-ghost" data-undo>ändern</button>`
+          : `<button class="btn btn-sm check-known" data-set="known">${icon('check')} Kann ich</button>${tidy ? '<button class="btn btn-sm check-open" data-set="open">Noch offen</button>' : `<button class="btn btn-sm check-learn" data-set="learn">${icon('plus')} Lernen</button>`}`}</div></div>`;
     };
     const draw = () => {
       const left = list.filter((e) => !decided.has(key(e))).length;
       const k = Array.from(decided.values()).filter((x) => x === 'known').length;
       // „Rest“-Knöpfe über und unter der Liste, damit man am Ende nicht zurückscrollen muss
-      const rest = left ? `<button class="btn btn-sm" data-all="known">Rest: kann ich</button><button class="btn btn-sm" data-all="learn">Rest: lernen</button>` : '';
-      stage.innerHTML = `<div class="row between" style="margin-bottom:10px"><b>Runde: ${list.length - left} / ${list.length} eingestuft</b>
+      const rest = left ? `<button class="btn btn-sm" data-all="known">Rest: kann ich</button><button class="btn btn-sm" data-all="${tidy ? 'open' : 'learn'}">Rest: ${tidy ? 'noch offen' : 'lernen'}</button>` : '';
+      stage.innerHTML = `<div class="row between" style="margin-bottom:10px"><b>Runde: ${list.length - left} / ${list.length} ${tidy ? 'durchgesehen' : 'eingestuft'}</b>
         <div class="row">${rest}</div></div>
         <div class="check-list">${list.map(row).join('')}</div>
         ${left ? `<div class="row" style="justify-content:flex-end;margin-top:10px">${rest}</div>` : ''}
-        ${!left ? `<div class="card row between" style="margin-top:16px"><div><b>Runde geschafft!</b> ${k} kannst du schon, ${list.length - k === 1 ? '1 ist' : `${list.length - k} sind`} jetzt in der Lernschlange.</div>
-          <div class="row">${App.origin() ? App.backBtn() : ''}<a class="btn" href="#/ueben/heute">${icon('shuffle')} Jetzt wiederholen</a><button class="btn btn-primary" data-next>${icon('next')} Nächste Runde</button></div></div>` : ''}`;
+        ${!left ? `<div class="card row between" style="margin-top:16px"><div><b>Runde geschafft!</b> ${k} kannst du schon, ${tidy ? `${list.length - k} ${list.length - k === 1 ? 'bleibt' : 'bleiben'} offen` : `${list.length - k === 1 ? '1 ist' : `${list.length - k} sind`} jetzt in der Lernschlange`}.</div>
+          <div class="row">${App.origin() ? App.backBtn() : ''}${tidy ? '' : `<a class="btn" href="#/ueben/heute">${icon('shuffle')} Jetzt wiederholen</a>`}<button class="btn btn-primary" data-next>${icon('next')} Nächste Runde</button></div></div>` : ''}`;
     };
     stage.onclick = async (ev) => {
       const r = ev.target.closest('.check-row');
@@ -465,9 +493,10 @@
         const rows = list.filter((e) => !decided.has(key(e)));
         const snap = App.srsSnap(rows.flatMap((e) => [key(e), W.id(e.item.id)]));
         const prePrev = new Set(pre);
-        for (const e of rows) await setRow(e, all.dataset.all);
+        if (all.dataset.all === 'open') { rows.forEach((e) => decided.set(key(e), 'open')); await saveSeen(rows.map(key), true); } else for (const e of rows) await setRow(e, all.dataset.all);
         draw();
-        App.undoToast(`${rows.length} ${all.dataset.all === 'known' ? 'als „kann ich“ eingestuft' : 'in die Lernschlange gelegt'}`, snap, () => {
+        App.undoToast(`${rows.length} ${all.dataset.all === 'known' ? 'als „kann ich“ eingestuft' : all.dataset.all === 'open' ? 'auf „Noch offen“ gesetzt' : 'in die Lernschlange gelegt'}`, snap, async () => {
+          if (all.dataset.all === 'open') await saveSeen(rows.map(key), false);
           rows.forEach((e) => { decided.delete(key(e)); if (!prePrev.has(e.item.id)) pre.delete(e.item.id); });
           if (stage.isConnected) draw();
         });

@@ -350,7 +350,7 @@ if (window.AbortController && window.AbortSignal && !AbortSignal.timeout) {
   ];
   const DEFAULT_SETTINGS = {
     name: '', theme: 'auto', furigana: 'on', course: 'VHS Japanisch A1', level: 12,
-    sources: App.DEFAULT_SOURCES, penOnly: true, ttsRate: 0.9, newPerDay: 15, reviewBrake: 80, checkBatch: 15, sidebarCollapsed: false,
+    sources: App.DEFAULT_SOURCES, penOnly: true, ttsRate: 0.9, newPerDay: 15, reviewBrake: 80, checkBatch: 15, tidySeen: {}, sidebarCollapsed: false,
     tourAsked: false,   // Frage „Rundgang?“ beim ersten Start schon gestellt
     vacation: null, // Urlaubsmodus { since, until, upTo } (js/pause-logic.js)
     srsAnchor: 0, // bis zu diesem Tag sind verpasste Tage schon übersprungen (Rückspul-Symbol, Urlaub)
@@ -368,7 +368,6 @@ if (window.AbortController && window.AbortSignal && !AbortSignal.timeout) {
     counters: null, // Zähler-Tabellen in den Ausdrücken: selbst gesetztes „Kann ich“ je Zähler { <id>: true/false } (js/counter-data.js)
     listenAt: null, // 今日のリスニング: gemerkte Stelle im offenen Stück { pos, t } (Sekunde)
     shunHeard: [], // Seite „Hören“: gehörte Folgen von Japanese with Shun (Folgen-IDs, js/shun-logic.js)
-    durchsagen: null, // Seite „Hören“ › Durchsagen: selbst eingestuft { <id>: { ok, n, at } } (js/durchsagen-logic.js)
     shunAt: null, // Seite „Hören“: gemerkte Stelle in der zuletzt offenen Shun-Folge { id, t } (Sekunde)
     inkPen: null, // Schreibblatt, alt: zuletzt gewählter Stift { tool, wIdx, widths, color, mcolor } – nur noch Vorlage für die ersten eigenen Stifte
     inkPens: null, // Schreibblatt: Meine Stifte { list, def, last } (js/ink-pen.js normPens)
@@ -529,6 +528,36 @@ if (window.AbortController && window.AbortSignal && !AbortSignal.timeout) {
 
   // ---------- SRS (vereinfachtes SM-2) ----------
   App.srsOf = (id) => S.srs.get(id);
+  // Zwillings-Ausdrücke (App.writeLogic.twins): einmal je Stand der Ausdrücke berechnet
+  let twinCache = null, twinSig = '';
+  App.twins = () => {
+    const ph = App.itemsOf('phrase');
+    const sig = ph.length + ':' + ph.reduce((a, p) => a + (p.updated || 0) % 1e6, 0);
+    if (!twinCache || sig !== twinSig) { twinCache = App.writeLogic.twins(ph, (a, b) => App.ord(a) - App.ord(b)); twinSig = sig; }
+    return twinCache;
+  };
+  // Lernstand auf die Zwillinge spiegeln (nach Bewerten, Einstufen, Rückgängig): gleicher Stand, oder gelöscht wie das Original
+  App.twinMirror = async (ids) => {
+    const tw = App.twins();
+    if (!tw.of.size) return;
+    const puts = [], dels = [];
+    for (const id of ids) {
+      const s = S.srs.get(id);
+      for (const t of App.writeLogic.twinsOf(tw, id)) {
+        if (s) { const c = { ...s, id: t }; S.srs.set(t, c); puts.push(c); } else if (S.srs.delete(t)) dels.push(t);
+      }
+    }
+    if (puts.length) await App.db.putMany('srs', puts);
+    if (dels.length) await App.db.delMany('srs', dels);
+  };
+  // Beim Start angleichen; beim ersten Mal (meta twinSrsV1) gewinnt der weiter fortgeschrittene Stand
+  async function syncTwinsOnStart() {
+    const done = !!((await App.db.get('meta', 'twinSrsV1')) || {}).value;
+    const puts = App.writeLogic.twinSync(S.srs, App.twins(), !done);
+    puts.forEach((s) => S.srs.set(s.id, s));
+    if (puts.length) await App.db.putMany('srs', puts);
+    if (!done) await App.db.put('meta', { key: 'twinSrsV1', value: true });
+  }
   App.grade = async (id, g) => {
     const wasNew = App.dayCheckLogic ? App.dayCheckLogic.isNewCard(S.srs.get(id)) : false; // Tagesliste: „Neue Wörter gelernt“
     const now = Date.now();
@@ -558,6 +587,7 @@ if (window.AbortController && window.AbortSignal && !AbortSignal.timeout) {
     s.last = now;
     S.srs.set(id, s);
     await App.db.put('srs', s);
+    await App.twinMirror([id]); // derselbe Ausdruck in einer zweiten Gruppe lernt mit
     if (App.backup && App.backup.noteChange) App.backup.noteChange(); // Üben zählt als Änderung (kein emit: die Runde soll nicht neu zeichnen)
     if (App.dayCheck) App.dayCheck.graded(id, wasNew);
     if (App.manhole) App.manhole.graded(); // Gullideckel: Wiederholungen, Uhrzeit, Comeback (wirft nie)
@@ -759,6 +789,7 @@ if (window.AbortController && window.AbortSignal && !AbortSignal.timeout) {
     if (App.workbook) { try { await App.workbook.init(); } catch (e) { console.error('Workbooks: Laden fehlgeschlagen', e); } }
     if (App.workbook) App.workbook.autoload(); // Web-Version: verschlüsselte Buch-Pakete (Buchaufgaben, Workbooks, Lösungen) im Hintergrund holen (wartet nicht)
     await seed();
+    try { await syncTwinsOnStart(); } catch (e) { console.error('Zwillinge: Angleichen fehlgeschlagen', e); }
     await applyJlptIndexOnce();
     await clearClassLessonsOnce();
     try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) { /* egal */ }

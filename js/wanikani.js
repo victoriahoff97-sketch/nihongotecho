@@ -62,8 +62,10 @@
     if (vsAt) next.vSubjectsAt = vsAt;
     const vaAt = await pages(token, API + 'assignments?subject_types=vocabulary,kana_vocabulary' + since(next.vAssignmentsAt), (p) => K.mergeVocabAssignments(next, p));
     if (vaAt) next.vAssignmentsAt = vaAt;
-    // Eigene Bedeutungen („User Synonyms“) der Vokabeln – gehen vor Paket und Übersetzung
-    const oAt = await pages(token, API + 'study_materials?subject_types=vocabulary,kana_vocabulary' + since(next.ownAt), (p) => K.mergeOwn(next, p));
+    // Eigene Bedeutungen („User Synonyms“) der Kanji und Vokabeln – gehen vor Paket und Übersetzung.
+    // Seit auch Kanji dazugehören, holt ein älterer Stand sie einmal vollständig neu.
+    if (next.ownSchema !== K.OWN_SCHEMA) { delete next.ownAt; next.ownSchema = K.OWN_SCHEMA; }
+    const oAt = await pages(token, API + 'study_materials?subject_types=kanji,vocabulary,kana_vocabulary' + since(next.ownAt), (p) => K.mergeOwn(next, p));
     if (oAt) next.ownAt = oAt;
     next.token = token;
     next.syncedAt = Date.now();
@@ -93,12 +95,20 @@
   const fill = async (level) => {
     const have = new Set(App.itemsOf('kanji').map((k) => k.char));
     const now = Date.now();
-    for (const it of K.missing(wk.state, level, (c) => have.has(c))) {
+    const adds = K.missing(wk.state, level, (c) => have.has(c));
+    if (adds.length) K.applyKanjiGerman(wk.state, adds, await kanjiDe());
+    for (const it of adds) {
       it.created = it.updated = now;
       if (App.levelFor) it.level = App.levelFor(it);
       S.items.set(it.id, it);
       await App.db.put('items', it);
     }
+  };
+  // Deutsch aus dem Kanji-Index (packs/kanji-index.js) je Zeichen; ohne Index bleibt es leer
+  const kanjiDe = async () => {
+    let idx = null;
+    try { idx = App.kanjiIndex ? await App.kanjiIndex() : null; } catch (e) { console.error(e); }
+    return (c) => { const e = idx && App.kanjiLogic.entry(idx, c); return e ? e.de : ''; };
   };
   // Unberührte, automatisch angelegte Einträge wieder entfernen (level null = alle)
   const clear = async (level) => {
@@ -154,10 +164,40 @@
     }
     return ids.length;
   };
+  // Gelernte WaniKani-Vokabeln, die es als Ausdruck gibt, gehen dort auf (K.vIntoPhrase) – gibt die Anzahl zurück
+  const intoPhrases = async () => {
+    const ph = new Map();
+    App.itemsOf('phrase').forEach((p) => App.phraseKeys(p).forEach((k) => { if (!ph.has(k)) ph.set(k, p.id); }));
+    const all = Array.from(S.items.values());
+    const map = K.vIntoPhrase(App.itemsOf('vocab'), (k) => ph.get(k), altsOf);
+    if (!Object.keys(map).length) return 0;
+    const r = App.planSeedCleanup(map, all, S.srs);
+    const byId = new Map(r.putItems.map((it) => [it.id, it]));
+    Object.entries(map).forEach(([from, to]) => {
+      const o = S.items.get(from); if (!o || !r.delItems.includes(from)) return;
+      const c = byId.get(to) || { ...S.items.get(to) };
+      if (o.star) c.star = true;
+      const marks = [...new Set([...(c.marks || []), ...(o.marks || [])])];
+      if (marks.length) c.marks = marks;
+      byId.set(to, c);
+    });
+    const putItems = [...byId.values()];
+    r.putSrs.forEach((x) => S.srs.set(x.id, x));
+    r.delSrs.forEach((id) => S.srs.delete(id));
+    putItems.forEach((it) => S.items.set(it.id, it));
+    r.delItems.forEach((id) => S.items.delete(id));
+    if (r.putSrs.length) await App.db.putMany('srs', r.putSrs);
+    if (putItems.length) await App.db.putMany('items', putItems);
+    if (r.delSrs.length) await App.db.delMany('srs', r.delSrs);
+    if (r.delItems.length) await App.db.delMany('items', r.delItems);
+    await App.twinMirror(r.putSrs.map((x) => x.id));
+    return r.delItems.length;
+  };
   const clearVocab = (level) => dropVocab((items, ctx) => K.vRemovable(level, items, ctx));
   const dropBelow = () => dropVocab((items, ctx) => K.vBelow(wk.state, items, ctx));
 
   // ---------- Aufräumen und Nachholen (wk.enrich), still im Hintergrund ----------
+  // 0. Deutsch der WaniKani-Kanji: eigene Bedeutung bei WaniKani → Kanji-Index (K.applyKanjiGerman)
   // 1. Doppelte entfernen (gibt es schon als Vokabel oder Ausdruck, auch in anderer Schreibweise) – mit Lernstand gehen sie
   //    im anderen Eintrag auf (App.foldWk; bei gleicher Schreibung schon beim Start, js/core.js)
   // 2. Deutsch: eigene Bedeutung bei WaniKani → Paket → übersetzte englische Bedeutung von WaniKani (nur mit Zustimmung zum Google Übersetzer)
@@ -176,6 +216,10 @@
     return K.wkRow(s, furi, de);
   };
   const enrich = async () => {
+    // Kanji zuerst – auch wenn keine WaniKani-Vokabeln eingeschaltet sind
+    const kanji = App.itemsOf('kanji').filter((it) => it._wk);
+    const kDone = kanji.length ? K.applyKanjiGerman(wk.state, kanji, await kanjiDe()) : [];
+    if (kDone.length) { const now = Date.now(); kDone.forEach((it) => { it.updated = now; }); await App.db.putMany('items', kDone); App.emit('items'); }
     const wkItems = () => App.itemsOf('vocab').filter((it) => it._wk);
     if (!wkItems().length) return;
     const idx = await App.exampleIndex();
@@ -184,6 +228,7 @@
     if (await App.foldWk(altsOf)) App.emit('items');
     const has = haveKeys(false);
     if (await dropVocab((items, ctx) => K.vDupes(items, (k) => has.has(k), altsOf, ctx))) App.emit('items');
+    if (await intoPhrases()) App.emit('items');
     await put(K.applyOwn(wk.state, wkItems()));
     await put(K.applyFix(wkItems()));
     await put(packGerman(idx, wkItems()));

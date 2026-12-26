@@ -355,7 +355,7 @@
     const res = [];
     const tag = q.startsWith('#') ? q.slice(1).toLowerCase() : null;
     const lc = q.toLowerCase();
-    const kanaQ = JP.looksRomaji(q) ? JP.romaji(lc) : JP.toHira(q);
+    const kanaQ = JP.looksRomaji(q) ? JP.romajiKana(q) : JP.toHira(q); // „Hund“ sucht nicht nach ふんd
     const words = flat(lc).split(' ').filter(Boolean);
     const variants = queryVariants(words);
     // Mehrere Wörter dürfen auch auseinanderstehen; kurze Romaji wie „te“ zählen nur als Kana (sonst trifft jedes deutsche „te“)

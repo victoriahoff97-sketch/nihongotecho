@@ -5,8 +5,11 @@
   const STAT_KEYS = ['reviews', 'kanjiWritten', 'translations', 'openDays', 'forumPosts', 'dailySentences',
     'nightOwl', 'earlyBird', 'newYear', 'comeback', 'bestRun'];
 
-  // Anzahl Sätze: getrennt an 。！？!? und Zeilenumbruch, leere Teile zählen nicht
-  L.sentences = (text) => String(text || '').split(/[。！？!?\n]+/).filter((s) => s.trim()).length;
+  // Anzahl Sätze: getrennt an 。！？!? und Zeilenumbruch. Es zählen nur japanische Sätze (mind. 2 Kana/Kanji, lateinische
+  // Buchstaben höchstens doppelt so viele) – deutsche Zeilen, Notizen wie „さむい = kalt“, „…“ oder Emoji nicht.
+  const JP_RE = /[぀-ヿ㐀-鿿々〆]/g, LAT_RE = /[A-Za-zÄÖÜäöüß]/g;
+  L.isJpSentence = (s) => { const jp = (s.match(JP_RE) || []).length; return jp >= 2 && jp * 2 >= (s.match(LAT_RE) || []).length; };
+  L.sentences = (text) => String(text || '').split(/[。！？!?\n]+/).filter((s) => L.isJpSentence(s)).length;
 
   // Längste Reihe der Gesamt-Flamme (Tage mit '*'), Joker und Urlaub wie bei den Flammen
   L.longestFlame = (history, off, today) => {
@@ -59,8 +62,9 @@
   L.activeDays = (dates, today) => { const s = new Set((dates || []).filter((d) => /^\d{4}-\d\d-\d\d$/.test(d))); if (today) s.add(today); return s.size; };
 
   // Rev. 3: Wörter ab 100, Grammatik 25/100, NHK 50
-  L.REV = 3;
-  L.REV_METRICS = ['kanji', 'kanjiWritten', 'words', 'grammar', 'nhk'];
+  // Rev. 4: Tagebuch zählt nur noch japanische Sätze (vorher jede Zeile, auch Deutsch)
+  L.REV = 4;
+  L.REV_METRICS = ['kanji', 'kanjiWritten', 'words', 'grammar', 'nhk', 'diary'];
   L.prune = (defs, m, have) => {
     const out = Object.assign({}, have || {});
     defs.forEach((d) => { if (out[d.id] && L.REV_METRICS.includes(d.metric) && (m[d.metric] || 0) < d.n) delete out[d.id]; });

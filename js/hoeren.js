@@ -1,4 +1,4 @@
-/* Nihongo Techō – Seite „Hören“ (#/hoeren): die ganze Hör-Kette (Chienowa → Teppei), Japanese with Shun und Durchsagen (js/durchsagen.js) */
+/* Nihongo Techō – Seite „Hören“ (#/hoeren): die ganze Hör-Kette (Chienowa → Teppei) und Japanese with Shun */
 'use strict';
 (function (App) {
   const { esc, icon } = App;
@@ -91,7 +91,7 @@
       <div class="hr-foot"><span class="muted small">Genki-Lektionen</span>${lessonGrid(heard)}</div></section>`;
   };
   const halves = () => `<div class="hr-halves">${chainHalf()}${shunHalf()}</div>`;
-  const tabs = (tab) => `<div class="tabs hr-tabs">${[['', `${icon('listen')} Hör-Kette`], ['shun', 'Japanese with Shun'], ['durchsagen', `${icon('announce')} Durchsagen <span class="tab-kanji" lang="ja">案内</span>`]].map(([k, l]) => `<button class="tab ${tab === k ? 'on' : ''}" data-q-zu="${k}">${l}</button>`).join('')}</div>`;
+  const tabs = (tab) => `<div class="tabs hr-tabs">${[['', `${icon('listen')} Hör-Kette`], ['shun', 'Japanese with Shun']].map(([k, l]) => `<button class="tab ${tab === k ? 'on' : ''}" data-q-zu="${k}">${l}</button>`).join('')}</div>`;
 
   // ---------- Hör-Kette ----------
   const chainRow = (p, i, pos) => `<div class="shun-row hr-row ${i < pos ? 'heard' : ''} ${i === pos ? 'now' : ''}">
@@ -190,8 +190,8 @@
     fresh = false;
     const anchors = first ? [] : visibleAnchors(view);
     const zu = (q && q.zu) || App.parseHash().query.zu;
-    const tab = zu === 'shun' || zu === 'durchsagen' ? zu : '';
-    view.innerHTML = `<div class="${SEC.cls} hoeren">${App.pageHead(SEC, 'Deine Hör-Kette für jeden Tag, Shuns Podcast zur Genki-Grammatik und echte Durchsagen für die Reise.')}${halves()}${tabs(tab)}${tab === 'shun' ? shun() : tab === 'durchsagen' ? App.durchsagen.section() : chain()}</div>`;
+    const tab = zu === 'shun' ? zu : '';
+    view.innerHTML = `<div class="${SEC.cls} hoeren">${App.pageHead(SEC, 'Deine Hör-Kette für jeden Tag und Shuns Podcast zur Genki-Grammatik.')}${halves()}${tabs(tab)}${tab === 'shun' ? shun() : chain()}</div>`;
     // Handy: Reiter laufen seitlich über – den gewählten ins Bild holen
     const onTab = view.querySelector('.hr-tabs .tab.on');
     if (onTab) onTab.parentElement.scrollLeft = Math.max(0, onTab.offsetLeft - onTab.parentElement.offsetLeft - 8);

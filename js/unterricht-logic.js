@@ -102,6 +102,39 @@
     || (r.images || []).some((im) => im.y + im.h > ratio));
   const knownPaper = (p) => (PAPERS.some(([k]) => k === p) ? p : 'lines');
 
-  const L = { DEFAULT_COURSE, PAPERS, NO_COURSE, jpDate, isAutoTitle, suggestCourse, suggestBook, nextNumber, groupByCourse, courseNeighbors, courseSummary, toggleFolded, hasMaterial, CLASS_SOURCE, clearClassLessons, pagePaper, extraPaper, appendPaper, setPaper, knownPaper, ORIENT, orientOf, sheetRatio, inkBelow };
+  // ---------- Leere Seiten entfernen ----------
+  // Leer = weder Striche noch Bilder/Sticker noch Wort-Markierungen. Nur Notizblätter; Buchaufgaben bleiben, wie sie sind.
+  const pageHasContent = (r) => !!r && !!((r.strokes || []).length || (r.images || []).length || (r.links || []).length);
+  const prunable = (f) => !!f && f.mime === 'application/x-notebook' && !f.exerciseId && !f.wbId && !f.packFile;
+  // Ein ganz leeres Blatt darf weg, wenn es an einer Stunde oder einer Antwort/einem Tagebucheintrag hängt –
+  // Heft-Kapitel und eigene Notizblätter in der Bibliothek behalten eine Seite, ebenso Hausaufgaben (sie zeigen „offen/erledigt“)
+  // und Blätter mit Notiz oder Schlagwort.
+  const sheetDroppable = (f) => !f.bookId && !!(f.sessionId || f.itemId) && f.role !== 'homework' && !f.done && !f.note && !(f.tags || []).length;
+  // rows: ink-Zeilen dieser Datei. Liefert null (nichts zu tun), { drop: true, removed } oder { keep: [alte Seitennummern], removed }
+  const emptyPagePlan = (f, rows) => {
+    if (!prunable(f)) return null;
+    const n = f.pages || 1;
+    const byPage = new Map((rows || []).map((r) => [r.page, r]));
+    // Inhalt jenseits der Seitenzahl (sollte es nicht geben): lieber nichts anfassen
+    if ((rows || []).some((r) => r.page >= n && pageHasContent(r))) return null;
+    let keep = [];
+    for (let i = 0; i < n; i++) if (pageHasContent(byPage.get(i))) keep.push(i);
+    if (!keep.length) {
+      if (sheetDroppable(f)) return { drop: true, removed: n };
+      keep = [0];
+    }
+    if (keep.length === n) return null;
+    return { keep, removed: n - keep.length };
+  };
+  // Plan anwenden: neue Dateiangaben + ink-Zeilen unter den neuen Seitennummern; del = alle alten Schlüssel der Datei
+  const applyPagePlan = (f, rows, plan) => {
+    const byPage = new Map((rows || []).map((r) => [r.page, r]));
+    const file = Object.assign({}, f, { pages: plan.keep.length, pagePapers: plan.keep.map((i) => pagePaper(f, i)) });
+    const put = [];
+    plan.keep.forEach((old, ni) => { const r = byPage.get(old); if (r) put.push(Object.assign({}, r, { key: f.id + ':' + ni, page: ni })); });
+    return { file, put, del: (rows || []).map((r) => r.key) };
+  };
+
+  const L = { DEFAULT_COURSE, PAPERS, NO_COURSE, jpDate, isAutoTitle, suggestCourse, suggestBook, nextNumber, groupByCourse, courseNeighbors, courseSummary, toggleFolded, hasMaterial, CLASS_SOURCE, clearClassLessons, pagePaper, extraPaper, appendPaper, setPaper, knownPaper, ORIENT, orientOf, sheetRatio, inkBelow, pageHasContent, prunable, sheetDroppable, emptyPagePlan, applyPagePlan };
   if (typeof module !== 'undefined' && module.exports) module.exports = L; else root.App.uLogic = L;
 })(this);

@@ -100,6 +100,17 @@
     return !L.includes(cur) || (L.includes(level) && L.indexOf(level) < L.indexOf(cur));
   };
 
+  // Bearbeiteter Paket-Eintrag ohne Deutsch: Ältere Paketfassungen hatten bei manchen Wörtern nur Englisch; wer den
+  // Eintrag dann bearbeitet hat (Verbklasse, Kategorie, Lernstand …), bekam das spätere Deutsch des Pakets nie,
+  // und das Formular speicherte das leere Feld. Leeres Deutsch wird deshalb immer gefüllt – vorhandenes nie überschrieben.
+  const fillsDe = (match, packItem) => match.type === 'vocab' && !String(match.de || '').trim() && !!String(packItem.de || '').trim();
+  // Einmalige Reparatur (js/packs.js): bearbeitete Einträge dieses Pakets mit leerem Deutsch → Kopien mit dem Deutsch des Pakets
+  App.planEmptyDe = (packItems, existing, packId) => {
+    const byId = new Map((packItems || []).map((p) => [p.id, p]));
+    return (existing || []).filter((it) => it._pack === packId && it._edited && byId.has(it.id) && fillsDe(it, byId.get(it.id)))
+      .map((it) => ({ ...it, de: byId.get(it.id).de }));
+  };
+
   // Ermittelt adds/updates/removes fuer ein Level-Paket, ohne existing zu mutieren.
   // removes: eigene, unberührte Paket-Einträge (App.isRemovable, nur mit opts.ctx = { srs, sessionRefs }), deren
   // Wort inzwischen ein anderer Eintrag führt - etwa weil das Paket die Schreibung angeglichen hat (御飯 → ご飯)
@@ -145,7 +156,10 @@
         if (match._pack === packId) {
           // Eigener Paket-Eintrag (per findMatches garantiert: match.id === packItem.id)
           if (foreign && ctx && App.isRemovable(match, ctx)) { removes.push(match.id); return; }
-          if (match._edited) return; // vom Nutzer bearbeitet: nichts tun
+          if (match._edited) { // vom Nutzer bearbeitet: nichts tun – außer ein leeres Deutsch aus dem Paket füllen
+            if (fillsDe(match, packItem)) updates.push({ ...match, de: packItem.de });
+            return;
+          }
           const newHash = hash(packItem);
           if (match._packHash === newHash) return; // Paketinhalt unveraendert
 
@@ -252,9 +266,13 @@
   //   map  – Paket-ID → ID des anderen Eintrags;  star – Ziel-IDs, die den Stern übernehmen
   // Bleiben stehen: bearbeitete oder markierte, solche, die noch ein anderes Paket führt, und Wörter, die es mehr als
   // einmal anderswo gibt.
+  // Ausnahme (force): Das Paket hat die Kennung inzwischen einem ANDEREN Wort gegeben (v-n5-ec7bcd6c: früher 暗い, jetzt
+  // ～ぐらい). Dann kann planMerge den Eintrag nie mehr aktualisieren, und das neue Wort fehlt. So einer geht auch
+  // bearbeitet oder markiert im anderen Eintrag auf (Inhalt wandert mit: App.planSeedCleanup mit force).
   App.planPackDupes = (packItems, existing, packId) => {
-    const out = { map: {}, star: [] };
-    const inPack = new Set(packItems.filter((p) => p.type === 'vocab').map((p) => p.id));
+    const out = { map: {}, star: [], force: [] };
+    const packById = new Map(packItems.filter((p) => p.type === 'vocab').map((p) => [p.id, p]));
+    const inPack = new Set(packById.keys());
     const others = new Map();
     existing.forEach((it) => {
       if (!it || it.type !== 'vocab' || it._pack === packId) return;
@@ -264,12 +282,14 @@
     });
     for (const o of existing) {
       if (!o || o.type !== 'vocab' || o._pack !== packId || !inPack.has(o.id)) continue;
-      if (o._edited || (Array.isArray(o.marks) && o.marks.length)) continue;
+      const moved = App.vocabKey(o) !== App.vocabKey(packById.get(o.id));
+      if (!moved && (o._edited || (Array.isArray(o.marks) && o.marks.length))) continue;
       if ((Array.isArray(o.packs) ? o.packs : []).some((p) => p !== packId)) continue;
       const hits = (others.get(App.vocabKey(o)) || []).filter((h) => hasTilde(h) === hasTilde(o));
       if (hits.length !== 1) continue;
       out.map[o.id] = hits[0].id;
       if (o.star) out.star.push(hits[0].id);
+      if (moved) out.force.push(o.id);
     }
     return out;
   };
@@ -464,13 +484,15 @@
     return map;
   };
 
-  App.planSeedCleanup = (map, items, srs) => {
+  // force (Set alter IDs): geht auch bearbeitet auf – dann wandern Markierungen, eigene Beispielsätze und Notizen mit
+  // (das Deutsch des Ziels bleibt; Stern über planPackDupes.star)
+  App.planSeedCleanup = (map, items, srs, { force } = {}) => {
     const out = { delItems: [], putItems: [], putSrs: [], delSrs: [] };
     const byId = new Map(items.map((it) => [it.id, it]));
     const gone = new Map();
     for (const [old, kept] of Object.entries(map || {})) {
       const o = byId.get(old);
-      if (o && (o._seed || o._pack || o._wk || o.imported) && !o._edited && byId.has(kept)) gone.set(old, kept);
+      if (o && (o._seed || o._pack || o._wk || o.imported) && (!o._edited || (force && force.has(old))) && byId.has(kept)) gone.set(old, kept);
     }
     // Den zweiten Lernstand („w:“) gibt es für Vokabeln und Ausdrücke (aktiv) und Kanji (schreiben).
     // Der eines bleibenden Eintrags wird nie gelöscht: map enthält SEED_MERGED und läuft bei jedem Start.
@@ -511,6 +533,22 @@
         copy[k] = stay;
       }
       if (copy) out.putItems.push(copy);
+    }
+    if (force) {
+      for (const [old, kept] of gone) {
+        if (!force.has(old)) continue;
+        const o = byId.get(old);
+        let c = out.putItems.find((x) => x.id === kept);
+        if (!c) { c = { ...byId.get(kept) }; out.putItems.push(c); }
+        const marks = [...new Set([...(Array.isArray(c.marks) ? c.marks : []), ...(Array.isArray(o.marks) ? o.marks : [])])];
+        if (marks.length) c.marks = marks;
+        const ex = Array.isArray(c.examples) ? c.examples : [];
+        // als „gemerkt“ (wild): so überleben sie spätere Seed- und Paket-Aktualisierungen des Ziels (App.keepWildExamples)
+        const more = (Array.isArray(o.examples) ? o.examples : []).filter((x) => x && x.jp && !ex.some((y) => y && y.jp === x.jp)).map((x) => ({ ...x, wild: true }));
+        if (more.length) c.examples = ex.concat(more);
+        const note = String(o.notes || '').trim();
+        if (note && !String(c.notes || '').includes(note)) c.notes = [String(c.notes || '').trim(), note].filter(Boolean).join('\n');
+      }
     }
     return out;
   };

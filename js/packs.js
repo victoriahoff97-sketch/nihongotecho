@@ -67,15 +67,18 @@
   // Reste aufräumen, die die aktuelle Paketversion nicht mehr führt (App.planPackOrphans): unberührte fliegen raus,
   // sonst geht der Rest im Eintrag desselben Worts auf (Lernstand: der weiter fortgeschrittene gewinnt).
   // Ebenso Paket-Vokabeln, die es genauso schon als anderen Eintrag gibt (App.planPackDupes, ゆっくり neben Genki).
-  // V2: läuft auf jedem Gerät noch einmal, damit die schon vorhandenen Doppelten verschwinden
-  const ORPHANS_DONE = 'packOrphansV2';
+  // V2: läuft auf jedem Gerät noch einmal, damit die schon vorhandenen Doppelten verschwinden.
+  // V3: dazu Einträge, deren Kennung das Paket einem anderen Wort gegeben hat (planPackDupes.force, 暗い → ～ぐらい)
+  const ORPHANS_DONE = 'packOrphansV3';
+  const EMPTY_DE_DONE = 'packEmptyDeV1'; // einmalige Reparatur: leeres Deutsch bearbeiteter Paket-Einträge
   async function tidyOrphans(pack, items) {
     if (!App.planPackOrphans || !App.planSeedCleanup) return 0;
     const all = Array.from(S.items.values());
     const o = App.planPackOrphans(items, all, pack.id, { srs: S.srs, sessionRefs: App.allRefs(all, S.files.values()) });
-    const d = App.planPackDupes ? App.planPackDupes(items, all.filter((it) => !(it.id in o.map) && !o.del.includes(it.id)), pack.id) : { map: {}, star: [] };
+    const d = App.planPackDupes ? App.planPackDupes(items, all.filter((it) => !(it.id in o.map) && !o.del.includes(it.id)), pack.id) : { map: {}, star: [], force: [] };
     const g = App.planGrammarFold(all); // Grammatik, die es schon als Genki-Punkt gibt (auch mit Lernstand)
-    const r = App.planSeedCleanup({ ...o.map, ...d.map, ...g.map }, all, S.srs);
+    const force = new Set(d.force || []);
+    const r = App.planSeedCleanup({ ...o.map, ...d.map, ...g.map }, all, S.srs, { force });
     // der verbleibende Eintrag gehört jetzt auch zum Paket (Stern übernommen, Paket-Kennung in packs)
     const byId = new Map(App.patchPuts(r.putItems, g.patch, (id) => S.items.get(id)).map((it) => [it.id, it]));
     const touch = (id, fn) => { const cur = byId.get(id) || S.items.get(id); if (cur) byId.set(id, fn(Object.assign({}, cur))); };
@@ -92,6 +95,15 @@
     if (putItems.length) await App.db.putMany('items', putItems);
     if (r.delSrs.length) await App.db.delMany('srs', r.delSrs);
     if (delItems.length) await App.db.delMany('items', delItems);
+    // frei gewordene Kennungen: das Wort, das das Paket jetzt darunter führt, wie beim Freischalten anlegen
+    const freed = new Set(r.delItems.filter((id) => force.has(id)));
+    if (freed.size) {
+      const now = Array.from(S.items.values());
+      const adds = App.planMerge(items, now, { packId: pack.id, level: pack.level, deleted: await deletedSet(), ctx: { srs: S.srs, sessionRefs: App.allRefs(now, S.files.values()) } })
+        .adds.filter((it) => freed.has(it.id));
+      adds.forEach((it) => S.items.set(it.id, it));
+      if (adds.length) await App.db.putMany('items', adds);
+    }
     return delItems.length;
   }
   const orphansDone = async () => ((await App.db.get('meta', ORPHANS_DONE)) || {}).value || [];
@@ -201,6 +213,20 @@
       for (const p of (window.PACKS || []).filter((x) => x.kind === 'level' && App.packs.status(x) === 'installed' && !seen.includes(x.id))) {
         if (busy) break;
         try { tidied += await tidyOrphans(p, await loadLevelItems(p)); await markOrphansDone(p.id); } catch (e) { console.error(e); } finally { freeLevel(p); }
+      }
+      // einmal je Paket: bearbeitete Einträge mit leerem Deutsch bekommen das Deutsch des Pakets (App.planEmptyDe)
+      const deSeen = ((await App.db.get('meta', EMPTY_DE_DONE)) || {}).value || [];
+      for (const p of (window.PACKS || []).filter((x) => x.kind === 'level' && App.packs.status(x) === 'installed' && !deSeen.includes(x.id))) {
+        if (busy) break;
+        try {
+          const fix = App.planEmptyDe(await loadLevelItems(p), Array.from(S.items.values()), p.id);
+          const now = Date.now();
+          fix.forEach((it) => { it.updated = now; S.items.set(it.id, it); });
+          if (fix.length) await App.db.putMany('items', fix);
+          tidied += fix.length;
+          deSeen.push(p.id);
+          await App.db.put('meta', { key: EMPTY_DE_DONE, value: deSeen });
+        } catch (e) { console.error(e); } finally { freeLevel(p); }
       }
       if (tidied) App.emit('items');
       return done.map((p) => p.id);
