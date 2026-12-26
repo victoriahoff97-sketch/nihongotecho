@@ -1044,6 +1044,35 @@ body.ink-fit #view { padding-bottom: 16px; }
 .wb-key-narrow .wb-key { top: auto; left: 0; right: 0; width: auto; height: 42%; border: 0; border-top: 1px solid var(--line); }
 .wb-key-on.wb-key-narrow .viewer-scroll { margin: 0 0 42vh 0; }
 .wb-key-narrow .wb-key-body img { max-width: 560px; }
+/* Material neben der Mitschrift (matview.js): im Schreibblatt in derselben Spalte wie die Lösung (.wb-key), bei getippten Notizen neben dem Textfeld */
+.mv-side { display: flex; flex-direction: column; background: var(--card); }
+.mv-side[hidden] { display: none; }
+.mv-side.wb-key { overflow: hidden; }
+.mv-head { display: flex; align-items: center; gap: 4px; padding: 6px 8px; border-bottom: 1px solid var(--line); background: var(--paper-2); }
+.mv-head > .input { flex: 1; min-width: 0; height: 38px; padding: 0 8px 0 12px; font-size: 14px; text-overflow: ellipsis; }
+.mv-body { flex: 1; min-height: 0; overflow: auto; scrollbar-gutter: stable; position: relative; padding: 10px; overscroll-behavior: contain; touch-action: pan-x pan-y; background: var(--paper-2); outline: none; }
+.mv-body:focus-visible { box-shadow: inset 0 0 0 2px var(--sec, var(--shu)); }
+.mv-pages { display: flex; flex-direction: column; gap: 10px; }
+.mv-page { background: #fff; border: 1px solid var(--line); border-radius: 4px; overflow: hidden; }
+.mv-page canvas { display: block; width: 100%; height: 100%; }
+.mv-count { position: absolute; bottom: 10px; left: 50%; transform: translateX(-50%); padding: 3px 12px; border-radius: 999px; background: rgba(31, 36, 48, .72); color: #fff; font-size: 12px; font-weight: 600; pointer-events: none; white-space: nowrap; }
+.mv-hint { padding: 26px 18px; text-align: center; color: var(--muted); }
+.mv-hint b { color: var(--ink); }
+.mv-bar { display: flex; justify-content: flex-end; margin-bottom: 10px; }
+.mv-split.on { display: grid; grid-template-columns: 42% minmax(0, 1fr); gap: 16px; align-items: start; }
+.mv-split.on > [data-mv-main] { grid-column: 2; grid-row: 1; min-width: 0; }
+.mv-split.on > .mv-side { grid-column: 1; grid-row: 1; position: sticky; top: calc(var(--topbar-h) + 12px); height: calc(100vh - var(--topbar-h) - 32px); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.mv-split.on.mv-r { grid-template-columns: minmax(0, 1fr) 42%; }
+.mv-split.on.mv-r > [data-mv-main] { grid-column: 1; }
+.mv-split.on.mv-r > .mv-side { grid-column: 2; }
+html.kb-open .mv-split.on > .mv-side { top: 12px; height: calc(var(--vvh) - var(--topbar-h) - 32px); }
+/* zu schmal für zwei Spalten (hochkant, Handy): das Material bleibt unten stehen, der Text scrollt darüber */
+.mv-split.on.mv-narrow { grid-template-columns: minmax(0, 1fr); }
+.mv-split.on.mv-narrow > [data-mv-main], .mv-split.on.mv-narrow > .mv-side { grid-column: 1; grid-row: auto; }
+.mv-split.on.mv-narrow > .mv-side { top: auto; bottom: 12px; height: 42vh; z-index: 2; }
+/* unten gibt es kein links/rechts zum Tauschen */
+.wb-key-narrow [data-mv=swap], .mv-narrow [data-mv=swap] { display: none; }
+html.kb-open .mv-split.on.mv-narrow > .mv-side { top: auto; height: calc(var(--vvh) * .4); }
 .wb-lessons { display: flex; flex-direction: column; gap: 10px; }
 .wb-lesson { display: grid; grid-template-columns: 72px minmax(0, 1fr) minmax(200px, 250px); gap: 14px; align-items: center; padding: 12px 14px; scroll-margin-top: 70px; }
 .wb-lesson.wb-done { border-color: var(--sec); box-shadow: inset 5px 0 0 var(--sec); }

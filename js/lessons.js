@@ -138,7 +138,7 @@
       });
     }
     if (tab === 'typed') {
-      App.typedArea(body, {
+      App.typedArea(App.besideTyped(body, s.id), {
         html: s.notesHtml, onSave: (html) => save({ notesHtml: html }), newDefaults, onLinked, newPhrase: true,
         markTitle: 'Markieren – landet in der Zusammenfassung',
         contextInfo: () => ({ sessionId: s.id, label: sessionTitle(s) + (s.topic ? ' · ' + s.topic : ''), date: s.date || App.today() }),

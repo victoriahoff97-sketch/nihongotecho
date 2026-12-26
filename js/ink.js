@@ -191,6 +191,71 @@
   // skip: Bilder, die gerade verschoben/skaliert werden (stehen auf der Live-Ebene)
   const drawImages = (ctx, p, W, skip) => p.images.forEach((im) => { if (skip && skip.includes(im)) return; const el = imgEl(im); if (el) drawImg(ctx, el, im, W); });
 
+  // ---------- Datei laden: Seiten einer PDF, eines Bilds oder Notizblatts (ohne Zusatzseiten) ----------
+  // Liefert { defs, img, close } – defs: [{ kind, ratio, … }], img: Bild bei Bilddateien; close gibt PDF und Bild wieder frei
+  const loadDefs = async (f) => {
+    const kind = App.fileKind(f);
+    const pageDefs = [];
+    let pdf = null, img = null, url = '';
+    if (kind === 'pdf') {
+      const lib = await INK.pdfjs();
+      const buf = await (await App.fileBlob(f.id)).arrayBuffer();
+      pdf = await lib.getDocument({
+        data: buf,
+        cMapUrl: 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/cmaps/', cMapPacked: true,
+        standardFontDataUrl: 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/standard_fonts/',
+      }).promise;
+      for (let i = 1; i <= pdf.numPages; i++) {
+        const p = await pdf.getPage(i);
+        const vp = p.getViewport({ scale: 1 });
+        pageDefs.push({ kind: 'pdf', n: i, ratio: vp.height / vp.width, page: p });
+      }
+    } else if (kind === 'image') {
+      // Buchaufgabe: der Hintergrund kommt aus dem Buchaufgaben-Paket, die Datei selbst hat keinen Blob
+      const blob = f.exerciseId ? await App.exercises.blobOf(f.exerciseId) : await App.fileBlob(f.id);
+      if (!blob && f.exerciseId) pageDefs.push({ kind: 'paper', ratio: f.exW && f.exH ? f.exH / f.exW : 0.5, paper: 'blank', missing: 'Buchaufgaben-Paket nicht geladen' });
+      else {
+        url = URL.createObjectURL(blob);
+        img = await new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = url; });
+        pageDefs.push({ kind: 'image', ratio: img.naturalHeight / img.naturalWidth });
+      }
+    } else {
+      for (let i = 0; i < (f.pages || 1); i++) pageDefs.push({ kind: 'paper', ratio: UL.sheetRatio(f), paper: UL.pagePaper(f, i) });
+    }
+    return { defs: pageDefs, img, close: () => { if (pdf) pdf.destroy(); if (url) URL.revokeObjectURL(url); } };
+  };
+  const extraDefs = (f) => Array.from({ length: App.fileKind(f) === 'notebook' ? 0 : (f.extraPages || 0) }, (_, j) => ({ kind: 'paper', ratio: A4, paper: UL.extraPaper(f, j), extra: true }));
+  // Hintergrund einer Seite (ohne Schrift): PDF-Seite, Bild oder Papier; bg: Papierfarbe im Buchlayout
+  const drawBack = async (ctx, W, H, def, img, bg) => {
+    if (def.kind === 'paper') drawPaper(ctx, W, H, def.paper, bg);
+    else {
+      ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H);
+      if (def.kind === 'image') ctx.drawImage(img, 0, 0, W, H);
+      else await def.page.render({ canvasContext: ctx, viewport: def.page.getViewport({ scale: W / def.page.getViewport({ scale: 1 }).width }) }).promise;
+    }
+    if (def.missing) { ctx.fillStyle = '#8a8d96'; ctx.font = `700 ${Math.round(W / 40)}px sans-serif`; ctx.textAlign = 'center'; ctx.fillText(def.missing, W / 2, H / 2); }
+  };
+  // Datei nur zum Anschauen (matview.js): { pages: [{ ratio }], paint(i, w) → Canvas mit Seite und Schrift, close }
+  INK.openDoc = async (f) => {
+    const src = await loadDefs(f);
+    const defs = src.defs.concat(extraDefs(f)), seen = new Set();
+    return {
+      pages: defs.map((d) => ({ ratio: d.ratio })),
+      paint: async (i, w) => {
+        const cv = document.createElement('canvas'), ctx = cv.getContext('2d');
+        cv.width = w; cv.height = Math.round(w * defs[i].ratio);
+        await drawBack(ctx, cv.width, cv.height, defs[i], src.img);
+        const row = await App.db.get('ink', f.id + ':' + i);
+        const images = (row && row.images) || [];
+        for (const im of images) { seen.add(im.id); imgEl(im); try { await imgCache.get(im.id).decode(); } catch (e) { /* kaputtes Bild auslassen */ } }
+        drawImages(ctx, { images }, w);
+        ((row && row.strokes) || []).forEach((s) => drawStroke(ctx, s, w));
+        return cv;
+      },
+      close: () => { src.close(); seen.forEach((id) => imgCache.delete(id)); },
+    };
+  };
+
   // ---------- Vorschau: eine Seite verkleinert, schreibgeschützt ----------
   // opts: { page = 0, maxH = 220, crop = true, bg, always } – zeichnet Papier + Bilder + Striche in Canvas-Breite (canvas.clientWidth).
   // bg: Papierfarbe (Kurs-Notizbuch: cremefarben); always: auch eine leere Seite als Papier zeichnen.
@@ -254,6 +319,8 @@
     // Buchaufgabe: Aufgabe (Seite 1) und Schreibblatt nebeneinander, die Aufgabe bleibt beim Scrollen stehen
     const XL = App.exercisesLogic;
     const splittable = !embedded && !!f.exerciseId;
+    // Unterricht: Material der Stunde (Folien, andere Mitschrift, Hausaufgabe) in einer Spalte neben dem Blatt (matview.js)
+    const matSide = !embedded && !!f.sessionId && !opts.solution;
     // 'ink' = einer der eigenen Stifte (st.penId); alte Werkzeugnamen Stift/Füller/Marker zählen als 'ink'
     const TOOLS = ['hand', 'select', 'lasso', 'ink', 'eraser', 'cut'];
     // Meine Stifte (Einstellung inkPens); beim ersten Start entstehen sie aus der alten Einstellung inkPen
@@ -293,6 +360,7 @@
         ${bookable ? `<button class="btn btn-sm ${st.book ? 'btn-sec' : ''}" data-v="book" title="Buchlayout: zwei Seiten nebeneinander wie in einem Notizbuch">${icon('openBook')} Buch</button>` : ''}
         ${splittable ? `<button class="btn btn-sm ${st.split ? 'btn-sec' : ''}" data-v="split" title="Aufgabe und Schreibblatt nebeneinander (im Querformat)">${icon('columns')} Nebeneinander</button>` : ''}
         ${opts.solution ? `<button class="btn btn-sm" data-v="key" title="Lösung aus dem Lösungsheft neben dem Blatt einblenden">${icon('check')} Lösung</button>` : ''}
+        ${matSide ? `<button class="btn btn-sm" data-v="mat" title="Folien, Mitschrift oder Hausaufgabe dieser Stunde neben dem Blatt zeigen">${icon('columns')} Material</button>` : ''}
         <button class="btn btn-sm" data-v="paper" title="Papier dieser Seite ändern (liniert, kariert, Kanji-Raster …)">Papier</button>
         <button class="icon-btn" data-v="addpage" title="Leere Seite anhängen">${icon('filePlus')}</button>
         ${kind === 'pdf' && !opts.solution ? `<button class="btn btn-sm" data-v="vocab" title="Vokabeln aus dieser PDF importieren">${icon('vocab')} Vokabeln auslesen</button>` : ''}
@@ -318,12 +386,13 @@
       <div class="viewer-scroll">${embedded ? '' : `<div class="viewer-name" data-title>${esc(f.name)}</div>`}<div class="viewer-pages"></div></div>
       ${opts.solution ? `<aside class="wb-key" hidden><div class="wb-key-head"><b>Lösung</b><span lang="ja">${esc(opts.solution.title || '')}</span>
         <button class="icon-btn sm" data-k="swap" title="Lösung auf die andere Seite">${icon('shuffle')}</button><button class="icon-btn sm" data-k="close" title="Lösung ausblenden">${icon('close')}</button></div>
-        <div class="wb-key-body">${opts.solution.url ? `<img src="${esc(opts.solution.url)}" alt="Lösung aus dem Lösungsheft">` : `<p class="muted">${esc(opts.solution.missing || 'Keine Lösung vorhanden')}</p>`}</div></aside>` : ''}`;
+        <div class="wb-key-body">${opts.solution.url ? `<img src="${esc(opts.solution.url)}" alt="Lösung aus dem Lösungsheft">` : `<p class="muted">${esc(opts.solution.missing || 'Keine Lösung vorhanden')}</p>`}</div></aside>` : ''}
+      ${matSide ? '<aside class="wb-key mv-side" hidden></aside>' : ''}`;
     root.style.setProperty('--sec', 'var(--budo)'); // Datei-Betrachter gehört zur Bibliothek
     if (!embedded) document.body.style.overflow = 'hidden';
     const scroller = root.querySelector('.viewer-scroll');
     const pagesEl = root.querySelector('.viewer-pages');
-    // ---------- Lösung neben dem Blatt (Kanji-Workbook): erst auf Knopfdruck, Seite wie bei den Buchaufgaben (exSide) ----------
+    // ---------- Spalte neben dem Blatt: Lösung (Kanji-Workbook) oder Material der Stunde – erst auf Knopfdruck, Seite wie bei den Buchaufgaben (exSide) ----------
     const keyEl = root.querySelector('.wb-key');
     st.key = false;
     const layoutKey = () => {
@@ -331,13 +400,19 @@
       keyEl.hidden = !st.key;
       root.classList.toggle('wb-key-on', st.key);
       if (!st.key) return;
-      const w = App.workbookLogic.keyWidth(root.clientWidth);
+      const w = matSide && !App.matviewLogic.beside(root.clientWidth, root.clientHeight) ? null : App.workbookLogic.keyWidth(root.clientWidth);
       root.classList.toggle('wb-key-narrow', !w);
       root.classList.toggle('wb-key-r', st.side === 'r');
       root.style.setProperty('--wbk', w ? w + 'px' : '');
       root.style.setProperty('--wbtop', scroller.offsetTop + 'px');
     };
-    const setKey = (on) => { st.key = on; const b = root.querySelector('[data-v=key]'); if (b) b.classList.toggle('btn-sec', on); layoutKey(); };
+    let matView = null;
+    const setKey = (on) => {
+      st.key = on; const b = root.querySelector('[data-v=key], [data-v=mat]'); if (b) b.classList.toggle('btn-sec', on);
+      if (matView) { matView.destroy(); matView = null; }
+      layoutKey();
+      if (on && matSide) matView = App.matView(keyEl, { sessionId: f.sessionId, currentId: f.id, currentRole: f.role, onSwap: swapKey, onClose: () => setKey(false) });
+    };
     const swapKey = () => { st.side = st.side === 'r' ? 'l' : 'r'; App.saveSettings({ exSide: st.side }); layoutKey(); };
     if (keyEl) keyEl.addEventListener('click', (e) => { const k = e.target.closest('[data-k]'); if (!k) return; if (k.dataset.k === 'swap') swapKey(); else setKey(false); });
     const note = (t, ms = 2200) => { const n = document.createElement('div'); n.className = 'viewer-note'; n.textContent = t; scroller.appendChild(n); setTimeout(() => n.remove(), ms); };
@@ -445,41 +520,18 @@
     root.addEventListener('pointerdown', (e) => { if (!e.target.closest('.pen-pop, [data-pen], .modal-back')) closePenPop(); }, true);
 
     // ---------- Seiten vorbereiten ----------
-    let pdf = null, img = null;
+    let img = null;
     const pageDefs = [];
     try {
-      if (kind === 'pdf') {
-        note('PDF wird geladen …');
-        const lib = await INK.pdfjs();
-        const buf = await (await App.fileBlob(f.id)).arrayBuffer();
-        pdf = await lib.getDocument({
-          data: buf,
-          cMapUrl: 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/cmaps/', cMapPacked: true,
-          standardFontDataUrl: 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/standard_fonts/',
-        }).promise;
-        for (let i = 1; i <= pdf.numPages; i++) {
-          const p = await pdf.getPage(i);
-          const vp = p.getViewport({ scale: 1 });
-          pageDefs.push({ kind: 'pdf', n: i, ratio: vp.height / vp.width, page: p });
-        }
-      } else if (kind === 'image') {
-        // Buchaufgabe: der Hintergrund kommt aus dem Buchaufgaben-Paket, die Datei selbst hat keinen Blob
-        const blob = f.exerciseId ? await App.exercises.blobOf(f.exerciseId) : await App.fileBlob(f.id);
-        if (!blob && f.exerciseId) pageDefs.push({ kind: 'paper', ratio: f.exW && f.exH ? f.exH / f.exW : 0.5, paper: 'blank', missing: 'Buchaufgaben-Paket nicht geladen' });
-        else {
-          const url = URL.createObjectURL(blob);
-          img = await new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = url; });
-          pageDefs.push({ kind: 'image', ratio: img.naturalHeight / img.naturalWidth });
-        }
-      } else {
-        for (let i = 0; i < (f.pages || 1); i++) pageDefs.push({ kind: 'paper', ratio: UL.sheetRatio(f), paper: UL.pagePaper(f, i) });
-      }
+      if (kind === 'pdf') note('PDF wird geladen …');
+      const src = await loadDefs(f);
+      img = src.img;
+      pageDefs.push(...src.defs);
     } catch (e) {
       console.error(e);
       pagesEl.innerHTML = `<div class="card" style="max-width:520px"><h3>Datei konnte nicht geöffnet werden</h3><p class="muted">${esc(e.message || e)}</p></div>`;
     }
-    const extra = kind === 'notebook' ? 0 : (f.extraPages || 0);
-    for (let j = 0; j < extra; j++) pageDefs.push({ kind: 'paper', ratio: A4, paper: UL.extraPaper(f, j), extra: true });
+    pageDefs.push(...extraDefs(f));
 
     // Tinte laden
     const inkRows = await App.db.all('ink');
@@ -524,7 +576,8 @@
 
     // Buchlayout gibt es nur für Notizblätter – alle Seiten haben dort dasselbe Format (Hochkant oder Quer)
     const bookRatio = () => (kind === 'notebook' ? UL.sheetRatio(f) : A4);
-    const baseWidth = () => (st.book ? BK.fitWidth(scroller.clientWidth, scroller.clientHeight, bookRatio()) : Math.min(scroller.clientWidth - 44, 1100));
+    // 44 px Rand, 1 px Luft: clientWidth ist gerundet, sonst entsteht manchmal ein waagerechter Scrollbalken
+    const baseWidth = () => (st.book ? BK.fitWidth(scroller.clientWidth, scroller.clientHeight, bookRatio()) : Math.min(scroller.clientWidth - 45, 1100));
     const buildPage = (def, i) => {
       const el = document.createElement('div');
       el.className = 'vpage';
@@ -677,13 +730,7 @@
       const off = document.createElement('canvas'); off.width = tw; off.height = th;
       const ctx = off.getContext('2d');
       try {
-        if (p.def.kind === 'pdf') {
-          const vp = p.def.page.getViewport({ scale: tw / p.def.page.getViewport({ scale: 1 }).width });
-          ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, tw, th);
-          await p.def.page.render({ canvasContext: ctx, viewport: vp }).promise;
-        } else if (p.def.kind === 'image') { ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, tw, th); ctx.drawImage(img, 0, 0, tw, th); }
-        else drawPaper(ctx, tw, th, p.def.paper, st.book ? BOOK_PAPER : null);
-        if (p.def.missing) { ctx.fillStyle = '#8a8d96'; ctx.font = `700 ${Math.round(tw / 40)}px sans-serif`; ctx.textAlign = 'center'; ctx.fillText(p.def.missing, tw / 2, th / 2); }
+        await drawBack(ctx, tw, th, p.def, img, st.book ? BOOK_PAPER : null);
         p.bg.width = tw; p.bg.height = th; p.bg.getContext('2d').drawImage(off, 0, 0);
         p.renderedW = tw;
         p.el.querySelector('.loading').hidden = true;
@@ -1396,6 +1443,7 @@
       destroyed = true;
       INK.lastState = { fileId: f.id, defaultTool: st.tool, eraser: st.eraser, penId: st.penId, marksOnly: st.marksOnly };
       flushAll(); if (ty.flush) ty.flush(); io.disconnect(); ro.disconnect();
+      if (matView) matView.destroy();
       // Bild-Cache dieser Datei freigeben (sonst wächst er mit jedem geöffneten Blatt)
       st.pages.forEach((p) => (p.images || []).forEach((im) => imgCache.delete(im.id)));
       document.removeEventListener('keydown', onKey);
@@ -1429,6 +1477,7 @@
       if (e.key === 'Escape' && root.querySelector('.hw-pop')) { closeHw(); return; }
       if ((st.sel || st.ssel) && (e.key === 'Delete' || e.key === 'Backspace')) { e.preventDefault(); deleteSel(); return; }
       if (e.key === 'Escape' && !embedded) close();
+      if (e.target.closest && e.target.closest('.mv-body') && /^(Arrow|Page)/.test(e.key)) return; // Pfeiltasten scrollen dort das Material, statt im Buch zu blättern
       if (st.book && (e.key === 'ArrowRight' || e.key === 'PageDown')) { e.preventDefault(); turn(1); }
       if (st.book && (e.key === 'ArrowLeft' || e.key === 'PageUp')) { e.preventDefault(); turn(-1); }
       if ((e.ctrlKey || e.metaKey) && e.key === 'z') { e.preventDefault(); doUndo(st.undo, st.redo); }
@@ -1502,7 +1551,7 @@
         if (st.split && !st.cols) note('Nebeneinander gibt es im Querformat – hochkant bleibt die Aufgabe über dem Blatt', 3200);
       }
       if (a === 'typed') setTyped(!st.typed);
-      if (a === 'key') setKey(!st.key);
+      if (a === 'key' || a === 'mat') setKey(!st.key);
       if (a === 'keyswap') { if (!st.key) setKey(true); swapKey(); }
       if (a === 'print') printAll();
       if (a === 'help') { morePop.hidden = true; App.tour.start('blatt'); }
@@ -1556,10 +1605,7 @@
         const H = Math.round(W * p.def.ratio);
         const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
         const ctx = cv.getContext('2d');
-        ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H);
-        if (p.def.kind === 'pdf') await p.def.page.render({ canvasContext: ctx, viewport: p.def.page.getViewport({ scale: W / p.def.page.getViewport({ scale: 1 }).width }) }).promise;
-        else if (p.def.kind === 'image') ctx.drawImage(img, 0, 0, W, H);
-        else drawPaper(ctx, W, H, p.def.paper);
+        await drawBack(ctx, W, H, p.def, img);
         for (const im of p.images) { imgEl(im); try { await imgCache.get(im.id).decode(); } catch (e) { /* kaputtes Bild auslassen */ } }
         drawImages(ctx, p, W);
         p.strokes.forEach((s) => drawStroke(ctx, s, W));

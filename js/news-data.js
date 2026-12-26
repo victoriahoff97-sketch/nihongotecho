@@ -7,6 +7,13 @@
 (function (App) {
   App.NEWS = [
     {
+      id: '2026-12-26-daneben', date: '26. Dezember',
+      items: [
+        { t: 'Unterricht: Folien neben der Mitschrift', d: 'Im Schreibblatt einer Stunde zeigt „Material“ oben die Folien, eine Mitschrift oder die Hausaufgabe links oder rechts daneben. Du schreibst dabei weiter.' },
+        { t: 'Auch neben getippten Notizen', d: 'In der Stunde unter „Getippt“ öffnet „Material daneben“ dieselbe Spalte. Welche Folie zuletzt zu sehen war, merkt sich die App.' },
+      ],
+    },
+    {
       id: '2026-12-26-aufraeumen', date: '26. Dezember',
       items: [
         { t: 'Einstufen: nur aufräumen', d: 'Beim Einstufen oben „Nur aufräumen“ wählen: Du sagst „Kann ich“ oder „Noch offen“. Was offen ist, bleibt ungeprüft – in die Lernschlange kommt nichts.' },
