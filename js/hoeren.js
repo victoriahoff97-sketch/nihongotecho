@@ -34,8 +34,8 @@
     }).join('')}</div>`;
   };
   const chainHalf = () => {
-    const pos = App.store.settings.listenPos || 0;
-    const c = L.progress(L.all(), pos);
+    const { pos, at } = L.state(App.store.settings);
+    const c = L.progress(L.all(), pos, L.resume(L.at(pos), pos, at));
     const hours = (o) => L.durOf(o.done, o.total);
     return `<section class="hr-half hr-half-chain">${head('listen', 'Hör-Kette', 'Chienowa → Teppei')}
       <div class="hr-rings">${ring(L.pct(c.chienowa.done, c.chienowa.total), 'Chienowa', hours(c.chienowa), '')}${ring(L.pct(c.teppei.done, c.teppei.total), 'Teppei', hours(c.teppei), '')}</div>
@@ -103,7 +103,7 @@
     </div>`;
 
   const chain = () => {
-    const all = L.all(), pos = App.store.settings.listenPos || 0;
+    const all = L.all(), { pos } = L.state(App.store.settings);
     const groups = L.groups(all);
     const at = L.groupIndexOf(groups, pos);
     const blocks = groups.map((g, gi) => {
@@ -114,7 +114,7 @@
       return block(key, gi === at, `<b>${esc(g.label)}</b> <span class="muted small">${g.to - g.from} ${g.to - g.from === 1 ? 'Stück' : 'Stücke'}${done ? ' · gehört' : ''}</span>`, rows);
     }).join('');
     return `<section class="hr-sec">
-      <p class="muted small">Jeden Tag ein Stück von etwa 5 Minuten: erst Chienowa Japanese, dann Nihongo con Teppei. Die Chienowa-Videos sind gut fürs Shadowing: laut nachsprechen. „Ab hier“ setzt die Kette auf ein anderes Stück.</p>
+      <p class="muted small">Erst Chienowa Japanese, dann Nihongo con Teppei – jede Folge am Stück. Hörst du mittendrin auf, geht es beim nächsten Mal dort weiter. Die Chienowa-Videos sind gut fürs Shadowing: laut nachsprechen. „Ab hier“ setzt die Kette auf eine andere Folge.</p>
       ${blocks}</section>`;
   };
 

@@ -359,7 +359,8 @@ if (window.AbortController && window.AbortSignal && !AbortSignal.timeout) {
     wkLevels: [],       // freigeschaltete WaniKani-Level
     wkVocabLevels: [],  // WaniKani-Vokabeln Deutsch → Japanisch: freigeschaltete Level
     furiKnown: 'hide', // Furigana in der Abfrage über Kanji, die man lesen kann: hide | show
-    listenPos: 0, // 今日のリスニング: Stelle in der Hör-Kette (js/listening-logic.js)
+    listenEp: null, // 今日のリスニング: Stelle in der Hör-Kette, zählt ganze Videos und Folgen (js/listening-logic.js L.state)
+    listenPos: 0, // alt (bis 2026-12-26): zählte Video-Teile – nur noch zum Umrechnen, solange listenEp fehlt
     dayLog: null, // Tagesliste „今日“ auf der Startseite: was heute erledigt ist (js/daycheck-logic.js)
     dayGoals: null, // Tagesliste: eigene Ziele – Ziel / Mag / Aus pro Punkt, Zahlen, eigene Punkte (js/daycheck-logic.js D.goals)
     refresh: null, // Auffrischen der Zahlen-Ausdrücke alle 14 Tage: { last, seen, miss } (js/refresh-logic.js)

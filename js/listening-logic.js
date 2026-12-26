@@ -1,28 +1,43 @@
-/* Nihongo Techō – Hör-Kette „今日のリスニング“: teilt die Quellen in Stücke von etwa 5 Minuten (reine Logik) */
+/* Nihongo Techō – Hör-Kette „今日のリスニング“: jedes Video und jede Teppei-Folge am Stück (reine Logik) */
 'use strict';
 (function (App) {
   const L = App.listening = App.listening || {};
-  L.CHUNK = 300; // Ziel: ca. 5 Minuten pro Stück
-  L.MAX_WHOLE = 450; // Videos bis 7½ Minuten bleiben ganz
 
-  // Teile eines Videos: gleich lange Stücke, Anzahl so, dass jedes nah an 5 Minuten liegt
-  L.splits = (s) => {
-    if (s <= L.MAX_WHOLE) return [[0, s]];
-    const n = Math.max(2, Math.round(s / L.CHUNK));
+  // Alle Stücke der Kette in Reihenfolge: erst die Videos, dann die Teppei-Folgen – jedes ganz (Wunsch 2026-12-26)
+  L.build = (data) => {
     const out = [];
-    for (let i = 0; i < n; i++) out.push([Math.round((s * i) / n), Math.round((s * (i + 1)) / n)]);
+    for (const v of data.videos) out.push({ kind: 'video', id: v.id, title: v.t, s: v.s });
+    for (const [n, t, a, s] of data.teppei) out.push({ kind: 'audio', n, title: `Teppei #${n}`, sub: t, url: data.audioBase + a, s });
     return out;
   };
 
-  // Alle Stücke der Kette in Reihenfolge: erst die Videos (in Teilen), dann die Teppei-Folgen
-  L.build = (data) => {
-    const out = [];
-    for (const v of data.videos) {
-      const parts = L.splits(v.s);
-      parts.forEach(([from, to], i) => out.push({ kind: 'video', id: v.id, title: v.t, from, to, part: i + 1, parts: parts.length }));
+  // Bis 2026-12-26 waren Videos über 7½ Minuten in Teile von etwa 5 Minuten zerlegt und settings.listenPos zählte diese Teile.
+  // Nur noch zum Umrechnen alter Stände: Anfangssekunden der damaligen Teile eines Videos
+  L.oldParts = (s) => {
+    if (s <= 450) return [0];
+    const n = Math.max(2, Math.round(s / 300));
+    return Array.from({ length: n }, (_, i) => Math.round((s * i) / n));
+  };
+  // Alte Position (+ gemerkte Stelle) → { pos, at } in ganzen Videos; mitten in einem Video geht es ab dem damaligen Teil weiter
+  L.fromParts = (data, oldPos, oldAt) => {
+    const saved = oldAt && oldAt.pos === oldPos && oldAt.t > 0 ? oldAt.t : 0;
+    let left = oldPos;
+    for (let i = 0; i < data.videos.length; i++) {
+      const starts = L.oldParts(data.videos[i].s);
+      if (left < starts.length) {
+        const t = saved || starts[left];
+        return { pos: i, at: t ? { pos: i, t } : null };
+      }
+      left -= starts.length;
     }
-    for (const [n, t, a, s] of data.teppei) out.push({ kind: 'audio', n, title: `Teppei #${n}`, sub: t, url: data.audioBase + a, s });
-    return out;
+    const pos = data.videos.length + left;
+    return { pos, at: saved ? { pos, t: saved } : null };
+  };
+  // Aktueller Stand aus den Einstellungen: listenEp zählt ganze Stücke; fehlt es noch (alter Stand, altes Backup), aus listenPos umrechnen
+  L.state = (settings, data = (typeof window !== 'undefined' && window.LISTENING_DATA) || null) => {
+    if (settings.listenEp != null) return { pos: settings.listenEp, at: settings.listenAt || null };
+    const old = settings.listenPos || 0;
+    return data ? L.fromParts(data, old, settings.listenAt) : { pos: old, at: null };
   };
 
   let cache = null;
@@ -33,24 +48,20 @@
   const mmss = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
   L.mmss = mmss;
   // Überschrift und Zusatzzeile für Kachel und Fenster
-  L.head = (p) => (p.kind === 'video' && p.parts > 1 ? `${p.title} · Teil ${p.part}/${p.parts}` : p.title);
+  L.head = (p) => p.title;
   L.source = (p) => (p.kind === 'video' ? 'Chienowa Japanese' : 'Nihongo con Teppei');
   // Teppei-Folgen ohne Längenangabe im Feed: ca. 4 Minuten
-  L.minutes = (p) => (p.kind === 'video' ? Math.max(1, Math.round((p.to - p.from) / 60)) : p.s ? Math.max(1, Math.round(p.s / 60)) : 4);
-  L.detail = (p) => {
-    if (p.kind === 'audio') return p.sub;
-    return p.parts > 1 ? `ab ${mmss(p.from)} bis ${mmss(p.to)}` : `ganzes Video, ${mmss(p.to)}`;
-  };
+  L.minutes = (p) => (p.s ? Math.max(1, Math.round(p.s / 60)) : 4);
+  L.detail = (p) => (p.kind === 'audio' ? p.sub : `ganzes Video, ${mmss(p.s)}`);
   // Gemerkte Stelle ({ pos, t }: Stück und Sekunde im Video bzw. in der Folge) – nur gültig für dasselbe Stück,
   // nicht ganz am Anfang und nicht kurz vor dem Ende (dann lieber von vorn bzw. fertig)
   L.resume = (p, pos, saved) => {
     if (!p || !saved || saved.pos !== pos || !(saved.t > 0)) return 0;
-    const from = p.kind === 'video' ? p.from : 0, to = p.kind === 'video' ? p.to : (p.s || Infinity);
     const t = Math.floor(saved.t);
-    return t > from + 5 && t < to - 5 ? t : 0;
+    return t > 5 && t < (p.s || Infinity) - 5 ? t : 0;
   };
-  L.embedUrl = (p, at = 0) => `https://www.youtube-nocookie.com/embed/${p.id}?start=${at || p.from}&end=${p.to}&rel=0&playsinline=1&enablejsapi=1&cc_load_policy=0`;
-  L.watchUrl = (p) => `https://www.youtube.com/watch?v=${p.id}${p.from ? `&t=${p.from}s` : ''}`;
+  L.embedUrl = (p, at = 0) => `https://www.youtube-nocookie.com/embed/${p.id}?start=${at}&rel=0&playsinline=1&enablejsapi=1&cc_load_policy=0`;
+  L.watchUrl = (p, at = 0) => `https://www.youtube.com/watch?v=${p.id}${at ? `&t=${at}s` : ''}`;
   // Seite „Hören“: Art eines Stücks (die Videos kommen vom Build schon in dieser Reihenfolge) und Gruppen der Kette
   L.groupOf = (p) => {
     if (p.kind === 'audio') return 'teppei';
@@ -95,14 +106,16 @@
     return out;
   };
 
-  // Ringe auf der Seite „Hören“: gehörte Minuten (alles vor der Position) und Gesamtminuten je Quelle
-  L.progress = (all, pos) => {
+  // Ringe auf der Seite „Hören“: gehörte Minuten (alles vor der Position, dazu das Gehörte bis zur
+  // gemerkten Sekunde t im aktuellen Stück) und Gesamtminuten je Quelle
+  L.progress = (all, pos, t = 0) => {
     const out = { chienowa: { done: 0, total: 0 }, teppei: { done: 0, total: 0 } };
     all.forEach((p, i) => {
       const o = out[p.kind === 'video' ? 'chienowa' : 'teppei'];
       const m = L.minutes(p);
       o.total += m;
       if (i < pos) o.done += m;
+      else if (i === pos) o.done += Math.min(m, Math.floor(t / 60));
     });
     return out;
   };

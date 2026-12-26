@@ -7,6 +7,12 @@
 (function (App) {
   App.NEWS = [
     {
+      id: '2026-12-26-hoeren', date: '26. Dezember',
+      items: [
+        { t: 'Hör-Kette: lange Videos am Stück', d: 'Lange Videos sind nicht mehr in Teile zerlegt. Du hörst einfach weiter und tippst erst am Ende „Gehört“. Deine Minuten zählen wie bisher, und deine Stelle bleibt.' },
+      ],
+    },
+    {
       id: '2026-12-26-suche', date: '26. Dezember',
       items: [
         { t: 'Suche mit Stift: richtiger Treffer', d: 'Tippst du bei offenem Schreibfeld auf ein Suchergebnis, öffnet sich jetzt genau dieser Eintrag. Vorher konnte die Liste verrutschen und ein anderer aufgehen.' },

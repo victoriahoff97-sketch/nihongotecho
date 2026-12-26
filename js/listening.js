@@ -1,10 +1,13 @@
-/* Nihongo Techō – Startseiten-Kachel „今日のリスニング“: jeden Tag ein Hörstück von ca. 5 Minuten, abhaken mit „Gehört“ */
+/* Nihongo Techō – Startseiten-Kachel „今日のリスニング“: die nächste Folge der Hör-Kette am Stück, abhaken mit „Gehört“ */
 'use strict';
 (function (App) {
   const { esc, icon } = App;
   const L = App.listening;
-  const pos = () => App.store.settings.listenPos || 0;
-  const resumeAt = (p) => L.resume(p, pos(), App.store.settings.listenAt);
+  const state = () => L.state(App.store.settings); // { pos, at } – rechnet alte Stände mit Video-Teilen um
+  const pos = () => state().pos;
+  const resumeAt = (p) => { const s = state(); return L.resume(p, s.pos, s.at); };
+  // Position und gemerkte Stelle immer zusammen speichern – beide zählen dann ganze Stücke
+  const save = (ep, at) => App.saveSettings({ listenEp: ep, listenAt: at });
   // Chienowa-Videos eignen sich gut fürs Shadowing (Wunsch 2026-10-22): Hinweis an Kachel und Fenster
   const SHADOW_TIP = 'Gut fürs Shadowing: laut nachsprechen – mit derselben Melodie und demselben Tempo.';
   const shadowTag = (p) => (p.kind === 'video' ? ` <span class="listen-shadow" title="${esc(SHADOW_TIP)}">Shadowing</span>` : '');
@@ -55,7 +58,7 @@
   let cur = null;
   const track = (t) => { if (cur) cur.cnt.tick(t); };
   const flush = () => { if (cur) cur.cnt.done(); };
-  const remember = () => { if (cur && !cur.free && cur.t > 0) App.saveSettings({ listenAt: { pos: cur.pos, t: Math.floor(cur.t) } }); };
+  const remember = () => { if (cur && !cur.free && cur.t > 0) save(cur.pos, { pos: cur.pos, t: Math.floor(cur.t) }); };
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') remember(); });
   // Eingebettetes YouTube meldet seine Abspielzeit per postMessage, sobald man sich als Zuhörer anmeldet
   window.addEventListener('message', (e) => {
@@ -71,7 +74,7 @@
     if (cur.state === 1 && was !== 1 && cur.noCaptions) [0, 600, 1500].forEach((ms) => setTimeout(() => cur && cur.noCaptions && cur.noCaptions(), ms));
   });
 
-  // Fenster zum Anhören: Video-Ausschnitt (startet und stoppt an den Grenzen des Stücks) oder Teppei als Audio.
+  // Fenster zum Anhören: das ganze Video oder Teppei als Audio.
   // Ohne Angabe das aktuelle Stück; ein anderes Stück (Seite „Hören“) spielt frei: keine gemerkte Stelle, statt „Gehört“ „Ab hier weitermachen“
   const open = (at0 = pos()) => {
     const p = L.at(at0);
@@ -87,12 +90,12 @@
         <p class="small muted">Nihongo con Teppei for Beginners · Folge ${p.n}${atNote}</p>`;
     } else if (location.protocol === 'file:') {
       // In der Tablet-Version (file://) lässt YouTube kein eingebettetes Video zu – dort öffnet es sich auf YouTube
-      body = `<p>Das Video öffnet sich auf YouTube${p.from ? ` an der richtigen Stelle (ab ${L.mmss(p.from)})` : ''}.</p>
-        <p class="small muted">${p.parts > 1 ? `Hör bis ${L.mmss(p.to)}, dann komm zurück${back}.` : `Wenn du fertig bist, komm zurück${back}.`}</p>
-        <a class="btn btn-primary" href="${esc(L.watchUrl(p))}" target="_blank" rel="noopener">${icon('play')} Auf YouTube öffnen</a>`;
+      body = `<p>Das Video öffnet sich auf YouTube${at ? ` an der richtigen Stelle (ab ${L.mmss(at)})` : ''}.</p>
+        <p class="small muted">Wenn du fertig bist, komm zurück${back}.</p>
+        <a class="btn btn-primary" href="${esc(L.watchUrl(p, at))}" target="_blank" rel="noopener">${icon('play')} Auf YouTube öffnen</a>`;
     } else {
       body = `<div class="listen-video"><iframe src="${esc(L.embedUrl(p, at))}" title="${esc(L.head(p))}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>
-        <p class="small muted">${esc(L.detail(p))} · stoppt am Ende des Stücks${atNote} · <a href="${esc(L.watchUrl(p))}" target="_blank" rel="noopener">Auf YouTube öffnen ${icon('link')}</a></p>`;
+        <p class="small muted">${esc(L.detail(p))}${atNote} · <a href="${esc(L.watchUrl(p))}" target="_blank" rel="noopener">Auf YouTube öffnen ${icon('link')}</a></p>`;
     }
     App.closePlayers(); // läuft schon etwas im Mini-Fenster: das zuerst schließen (Stelle wird gemerkt)
     cur = { pos: at0, t: at, free, cnt: L.playCounter() };
@@ -121,7 +124,7 @@
     }
     // „von vorn“: gemerkte Stelle vergessen und das Stück neu öffnen
     const restart = md.el.querySelector('[data-listen-restart]');
-    if (restart) restart.onclick = async () => { cur = null; md.close(); await App.saveSettings({ listenAt: null }); open(); };
+    if (restart) restart.onclick = async () => { cur = null; md.close(); await save(pos(), null); open(); };
   };
 
   // „Gehört“: ein Stück weiter, gemerkte Stelle vergessen; kurz danach lässt sich das rückgängig machen
@@ -129,19 +132,19 @@
     const old = pos();
     const back = document.querySelector('.listen-modal [data-x]'); // groß oder verkleinert
     if (back) back.click();
-    const oldAt = App.store.settings.listenAt || null;
-    await App.saveSettings({ listenPos: old + 1, listenAt: null });
+    const oldAt = state().at;
+    await save(old + 1, null);
     App.dayCheck.mark('listen'); // Tagesliste: „Listening“
-    App.toast('Gehört – das nächste Stück ist bereit', { label: 'Rückgängig', fn: async () => { await App.saveSettings({ listenPos: old, listenAt: oldAt }); App.dayCheck.mark('listen', false); } });
+    App.toast('Gehört – die nächste Folge ist bereit', { label: 'Rückgängig', fn: async () => { await save(old, oldAt); App.dayCheck.mark('listen', false); } });
   };
 
   // „Ab hier weitermachen“ (Seite „Hören“): Position auf dieses Stück setzen, gemerkte Stelle vergessen; mit Rückgängig
   const jump = async (at) => {
     const back = document.querySelector('.listen-modal [data-x]');
     if (back) back.click();
-    const old = pos(), oldAt = App.store.settings.listenAt || null;
-    await App.saveSettings({ listenPos: at, listenAt: null });
-    App.toast('Ab hier geht es weiter', { label: 'Rückgängig', fn: () => App.saveSettings({ listenPos: old, listenAt: oldAt }) });
+    const { pos: old, at: oldAt } = state();
+    await save(at, null);
+    App.toast('Ab hier geht es weiter', { label: 'Rückgängig', fn: () => save(old, oldAt) });
   };
   L.open = open;
   L.ART = ART; // Kopfhörer-Bild auch für die Kachel der Handy-Startseite (js/views.js)
