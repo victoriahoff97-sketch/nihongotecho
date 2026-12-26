@@ -41,12 +41,13 @@
   // Geparkte Kartenrunde (practice.js): Leiste unter der Kopfzeile führt von jeder anderen Seite zurück zur offenen Karte
   // Ebenso eine angefangene Runde „Grammatik üben“ (grammar-practice.js): „Weiter üben · Aufgabe 8 / 10“
   const renderPark = () => {
-    const c = App.parkedRound(), g = App.parkedGram && App.parkedGram(), bar = $('#park-bar');
-    const p = c && (App.choosing || !App.parkLogic.same(c, location.hash)) ? c : g && !App.parkLogic.same(g, location.hash) ? g : null;
+    const c = App.parkedRound(), g = App.parkedGram && App.parkedGram(), z = App.parkedQuiz && App.parkedQuiz(), bar = $('#park-bar');
+    // Kanji-Quiz zuerst: es ist nur gemerkt, wenn man es gerade eben verlassen hat
+    const p = z && (App.choosing || !App.parkLogic.same(z, location.hash)) ? z : c && (App.choosing || !App.parkLogic.same(c, location.hash)) ? c : g && !App.parkLogic.same(g, location.hash) ? g : null;
     const show = !!p;
     bar.hidden = !show;
-    const label = !p ? '' : p === c ? `Weiter wiederholen · ${App.parkLogic.label(p)}` : `Weiter üben · Aufgabe ${p.i + 1} / ${p.tasks.length}`;
-    bar.innerHTML = show ? `<a class="btn btn-sm btn-primary" href="${esc(p.hash)}">${icon('back')} ${label}</a><button class="icon-btn" data-park-drop="${p === c ? 'card' : 'gram'}" title="Runde nicht fortsetzen" aria-label="Runde nicht fortsetzen">×</button>` : '';
+    const label = !p ? '' : p === z ? (z.i < z.qs.length ? `Weiter im Quiz · Frage ${z.i + 1} / ${z.qs.length}` : 'Zur Auswertung') : p === c ? `Weiter wiederholen · ${App.parkLogic.label(p)}` : `Weiter üben · Aufgabe ${p.i + 1} / ${p.tasks.length}`;
+    bar.innerHTML = show ? `<a class="btn btn-sm btn-primary" href="${esc(p.hash)}">${icon('back')} ${label}</a><button class="icon-btn" data-park-drop="${p === z ? 'quiz' : p === c ? 'card' : 'gram'}" title="Runde nicht fortsetzen" aria-label="Runde nicht fortsetzen">×</button>` : '';
   };
   App.afterRender = () => { drawn = location.hash; renderNav(); renderPark(); App.articleBack.render(); document.body.classList.remove('sidebar-open'); App.emit('route'); };
 
@@ -59,7 +60,7 @@
   };
 
   document.addEventListener('click', (e) => {
-    { const d = e.target.closest('[data-park-drop]'); if (d) { if (d.dataset.parkDrop === 'gram') App.dropParkedGram(); else App.dropParked(); renderPark(); return; } }
+    { const d = e.target.closest('[data-park-drop]'); if (d) { if (d.dataset.parkDrop === 'quiz') App.dropParkedQuiz(); else if (d.dataset.parkDrop === 'gram') App.dropParkedGram(); else App.dropParked(); renderPark(); return; } }
     // Leiste „Weiter wiederholen“ auf der Auswahl derselben Seite: die Adresse ändert sich nicht, also hier fortsetzen
     { const g = e.target.closest('#park-bar a'); if (g && g.getAttribute('href') === location.hash) { e.preventDefault(); App.choosing = false; App.render(); if (running()) App.roundStep(); return; } }
     if (e.target.closest('[data-to-choice]')) { e.preventDefault(); if (running()) App.toChoice(); return; }

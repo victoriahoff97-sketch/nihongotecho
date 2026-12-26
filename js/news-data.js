@@ -7,6 +7,16 @@
 (function (App) {
   App.NEWS = [
     {
+      id: '2026-12-26-quiz-auswertung', date: '26. Dezember',
+      items: [
+        { t: 'Kanji-Quiz startet mit einem Tipp', d: 'Oben stellst du ein, was drankommt: „Frei üben“ oder „Lernschlange“, dazu Quelle und Lektion. Ein Tipp auf eine Quizart darunter startet sofort.' },
+        { t: 'Wort → Lesung: nur deine Wörter', d: 'Dieses Quiz fragt jetzt genau die Wörter, die du lernst oder schon kannst. Neu gelernte kommen von selbst dazu, unbekannte Beispielwörter nicht mehr dran.' },
+        { t: 'Kanji-Quiz: zurück zur vorigen Frage', d: 'Zu schnell weitergetippt? „Vorige Frage“ zeigt die letzte Antwort noch einmal mit Auflösung. Verklickt? „Rückgängig“ lässt dich neu wählen.' },
+        { t: 'Kanji-Quiz: was hast du verwechselt?', d: 'Am Ende der Runde steht jedes falsch beantwortete Kanji neben dem, mit dem du es verwechselt hast, beide mit Bedeutung.' },
+        { t: 'Kanji-Quiz: Eintrag gleich öffnen', d: 'Nach der Auflösung öffnest du das gefragte und das falsch gewählte Kanji mit einem Tipp. Oben bringt dich „Weiter im Quiz“ an dieselbe Stelle zurück.' },
+      ],
+    },
+    {
       id: '2026-12-26-hiku-saa', date: '26. Dezember',
       items: [
         { t: '引く und さあ vollständig', d: '引く heißt auch „ziehen“ und „(im Wörterbuch) nachschlagen“, さあ auch „na los“. Beides steht jetzt mit Beispielsatz dabei, dein Lernstand bleibt.' },

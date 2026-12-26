@@ -83,6 +83,52 @@
     return out;
   };
 
-  const P = { entry, kunParts, kunText, kunRaw, firstKanji, kanjiChars, exampleWords, wordLines, newChars, strokeFixes, lookalikeWrong, lookalikeChars };
+  // Kanji-Quiz zum Antippen: log = je Frage { opts, right, pick } (pick null = offen) – für Punkte, „Vorige Frage“ und Auswertung
+  const quizScore = (log) => log.filter((x) => x && x.pick != null && x.pick === x.right).length;
+  const quizWrong = (log) => log.map((x, i) => (x && x.pick != null && x.pick !== x.right ? i : -1)).filter((i) => i >= 0);
+  // Zu welchem Kanji gehört eine angetippte Bedeutung? Erst die ähnlich aussehenden (daher kommen die falschen Antworten), dann alle anderen.
+  const meaningChar = (text, similar, meaningOf, others) => {
+    const t = String(text || '').trim();
+    if (!t) return '';
+    for (const list of [similar || [], others || []]) for (const c of list) if (String(meaningOf(c) || '').trim() === t) return c;
+    return '';
+  };
+
+  // Schreibungen, unter denen ein Wort als Vokabel stehen kann: 勉強 = 勉強する, 大切な = 大切, ohne ～ und Satzzeichen (ohne Furigana übergeben)
+  const wordBase = (t) => (t.length > 2 && t.endsWith('する') ? t.slice(0, -2) : t.length > 1 && t.endsWith('な') ? t.slice(0, -1) : t);
+  const wordForms = (text) => {
+    const t = String(text || '').replace(/[～〜~…。、！？!?\s]/g, '');
+    if (!t) return [];
+    const base = wordBase(t);
+    return Array.from(new Set([t, base, base + 'する', base + 'な']));
+  };
+
+  // Kanji-Quiz „Wort → Lesung“ → [{ k, w: { jp, de, en, also? } }], jede Schreibung einmal: gelernte Vokabeln mit einem Kanji aus ks,
+  // dazu Beispielwörter dieser Kanji, die als Vokabel oder Ausdruck gelernt sind (お邪魔します). Reine Kana-Wörter kommen nie vor. Nicht gelernte Beispielwörter fehlen –
+  // die App ergänzt sie bei eigenen Kanji von allein. Anhängsel und Zahlen (～日, ２０１１年) fehlen: ihre Lesung wechselt.
+  // also = andere Lesungen derselben Schreibung (一日 いちにち/ついたち): wären ebenso richtig, dürfen also nicht als falsche Antwort dastehen.
+  const WORD_RE = /^[\u3400-\u9fff\uf900-\ufaff々ぁ-ゖァ-ヺー]+$/;
+  const readingWords = (ks, vocab, phrases, jp) => {
+    const byChar = new Map(), out = new Map(), known = new Set();
+    (ks || []).forEach((k) => { if (k.char && !byChar.has(k.char)) byChar.set(k.char, k); });
+    for (const v of vocab || []) {
+      const t = jp.plain(v.kanji || '');
+      if (!t) continue;
+      known.add(wordForms(t)[0]);
+      const c = kanjiChars(t).find((x) => byChar.has(x));
+      if (!c || !v.kana || !WORD_RE.test(t)) continue;
+      const key = wordBase(t), had = out.get(key);
+      if (!had) out.set(key, { k: byChar.get(c), w: { jp: jp.notate(t, v.kana), de: v.de, en: v.en } });
+      else if (jp.plain(had.w.jp) === t && jp.kana(had.w.jp) !== v.kana) had.w.also = (had.w.also || []).concat(v.kana);
+    }
+    (phrases || []).forEach((p) => { const f = wordForms(jp.plain(p.jp || ''))[0]; if (f) known.add(f); });
+    for (const k of ks || []) for (const w of k.words || []) {
+      const forms = wordForms(jp.plain(w.jp)), key = wordBase(forms[0] || '');
+      if (kanjiChars(key).length && !out.has(key) && forms.some((f) => known.has(f))) out.set(key, { k, w });
+    }
+    return Array.from(out.values());
+  };
+
+  const P = { entry, kunParts, kunText, kunRaw, firstKanji, kanjiChars, exampleWords, wordLines, newChars, strokeFixes, lookalikeWrong, lookalikeChars, quizScore, quizWrong, meaningChar, wordForms, readingWords };
   if (typeof module !== 'undefined' && module.exports) module.exports = P; else root.App.kanjiLogic = P;
 })(typeof window !== 'undefined' ? window : globalThis);
