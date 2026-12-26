@@ -7,6 +7,13 @@
 (function (App) {
   App.NEWS = [
     {
+      id: '2026-12-26-themenseiten', date: '26. Dezember',
+      items: [
+        { t: 'Genki: Themenseiten zum Abfragen', d: 'Bahnhof, Supermarkt, Arzt, Bank, Hotel, Friseur: 90 Wörter der „Useful Expressions“-Seiten sind jetzt Vokabeln ihrer Lektion, zu lernen über Einstufen oder „Neue lernen“.' },
+        { t: 'Ausdrücke: ganze Sätze für unterwegs', d: 'Neue Gruppen wie „Am Bahnhof“, „Beim Arzt“ und „Im Hotel“ unter Ausdrücke, dazu Glückwünsche und Neujahrsgrüße für Briefe und Karten.' },
+      ],
+    },
+    {
       id: '2026-12-26-saetze-lesung', date: '26. Dezember',
       items: [
         { t: 'Sätze erkennen: Lesung eintragen', d: 'Tippst du dort ins Feld „Lesung“, geht kein leeres Fenster „schreiben üben“ mehr auf. Du kannst gleich losschreiben.' },
