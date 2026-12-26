@@ -136,18 +136,21 @@
   };
 
   // ---------- Avatare ----------
-  // Pro Mitglied ein Text: „e:<Motiv>:<Farbe>“ (Kawaii-Motiv im Pastellkreis) oder „k:<Kanji>“ (Hanko-Stempel)
+  // Pro Mitglied ein Text: „e:<Motiv>:<Farbe>“ (Kawaii-Motiv im Pastellkreis), „d:<Kennung>:<Farbe>“ (gezeichnetes Motiv,
+  // js/forum-avatars.js; ältere App-Stände zeigen dafür den Anfangsbuchstaben) oder „k:<Kanji>“ (Hanko-Stempel)
   F.AVATAR_MOTIFS = ['🍙', '🦊', '🐱', '🌸', '🍡', '🎏', '🐼', '🍵', '🗻', '🐟', '🍣', '🐸', '🌙', '🎐', '🐰', '⛩️',
     '🏮', '🍜', '🎋', '🏯', '🍱', '👘', '🍥', '🎴'];
+  F.AVATAR_DRAWN = ['suzu', 'omamori', 'temari', 'sensu', 'kranich', 'neko', 'daruma', 'kokeshi',
+    'tsubaki', 'momiji', 'chou', 'kingyo', 'fukurou', 'teruteru', 'schirm', 'shiba'];
   F.AVATAR_COLORS = ['sakura', 'matcha', 'sora', 'yuzu', 'fuji', 'kumo'];
   const KANJI_RE = /^[㐀-鿿豈-﫿]$/u;
   F.parseAvatar = (s) => {
     const [t, v, c] = String(s ?? '').split(':');
-    if (t === 'e' && F.AVATAR_MOTIFS.includes(v)) return { t, v, c: F.AVATAR_COLORS.includes(c) ? c : F.AVATAR_COLORS[0] };
+    if ((t === 'e' && F.AVATAR_MOTIFS.includes(v)) || (t === 'd' && F.AVATAR_DRAWN.includes(v))) return { t, v, c: F.AVATAR_COLORS.includes(c) ? c : F.AVATAR_COLORS[0] };
     if (t === 'k' && KANJI_RE.test(v || '')) return { t, v };
     return null;
   };
-  F.makeAvatar = ({ t, v, c }) => (t === 'k' ? `k:${v}` : `e:${v}:${c}`);
+  F.makeAvatar = ({ t, v, c }) => (t === 'k' ? `k:${v}` : `${t}:${v}:${c}`);
 
   // ---------- Erwähnen und Herzen ----------
   // „@Marie“ im Text erwähnt das Mitglied mit diesem Namen (Groß-/Kleinschreibung egal, danach kein Buchstabe mehr).

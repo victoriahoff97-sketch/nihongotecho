@@ -7,6 +7,12 @@
 (function (App) {
   App.NEWS = [
     {
+      id: '2026-12-26-avatare', date: '26. Dezember',
+      items: [
+        { t: '16 neue Avatare im Forum', d: 'Glöckchen, Glücksbringer, Fächer, Schmetterling, Eule und mehr: im Gruppenforum über „⋯“ › „Mein Avatar“ aussuchen, dazu eine Farbe.' },
+      ],
+    },
+    {
       id: '2026-12-26-formular-stift', date: '26. Dezember',
       items: [
         { t: 'Eintragen mit Stift und Stimme', d: 'Bei Vokabeln, Ausdrücken, Kanji und Grammatik sitzen rechts im Feld jetzt Mikrofon und Stift. Neues kommt hinter das, was schon dasteht.' },

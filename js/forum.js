@@ -631,6 +631,7 @@
   // Avatar aus dem Mitglied-Eintrag; ohne (oder ausgetreten): Anfangsbuchstabe im grauen Kreis
   const avatarHtml = (a, name, cls = '') => {
     if (a && a.t === 'e') return `<span class="forum-av av-${a.c} ${cls}" aria-hidden="true">${a.v}</span>`;
+    if (a && a.t === 'd') return `<span class="forum-av av-drawn av-${a.c} ${cls}" aria-hidden="true">${App.forumAvatars.svg(a.v)}</span>`;
     if (a && a.t === 'k') return `<span class="forum-av av-hanko ${cls}" lang="ja" aria-hidden="true">${esc(a.v)}</span>`;
     return `<span class="forum-av ${cls}" aria-hidden="true">${esc(Array.from(String(name || '?').trim())[0] || '?')}</span>`;
   };
@@ -845,6 +846,9 @@
       body: `<div class="forum-av-preview" data-prev></div>
         <h3 class="forum-h">Motiv</h3>
         <div class="forum-av-grid">${F.AVATAR_MOTIFS.map((m) => `<button type="button" class="forum-av-pick" data-motif="${m}" aria-label="Motiv ${m}">${m}</button>`).join('')}</div>
+        <h3 class="forum-h">Gezeichnet</h3>
+        <div class="forum-av-grid">${App.forumAvatars.LIST.map((m) => `<button type="button" class="forum-av-pick" data-drawn="${m.id}" title="${m.label}" aria-label="Motiv ${m.label}">${App.forumAvatars.svg(m.id)}</button>`).join('')}</div>
+        <h3 class="forum-h">Farbe</h3>
         <div class="forum-av-colors">${F.AVATAR_COLORS.map((c) => `<button type="button" class="forum-av av-${c}" data-color="${c}" title="${COLOR_NAMES[c]}" aria-label="Farbe ${COLOR_NAMES[c]}"></button>`).join('')}</div>
         <h3 class="forum-h">Oder ein Kanji als Stempel</h3>
         <div class="forum-row"><input class="input forum-av-kanji" data-kanji maxlength="2" lang="ja" placeholder="桜" value="${a.t === 'k' ? esc(a.v) : ''}"><span class="muted small">ein Kanji, z. B. aus deinem Namen</span></div>`,
@@ -858,13 +862,16 @@
     const draw = () => {
       root.querySelector('[data-prev]').innerHTML = avatarHtml(a, st.name, 'is-big') + `<b>${esc(st.name)}</b>`;
       root.querySelectorAll('[data-motif]').forEach((b) => b.classList.toggle('on', a.t === 'e' && b.dataset.motif === a.v));
-      root.querySelectorAll('[data-color]').forEach((b) => b.classList.toggle('on', a.t === 'e' && b.dataset.color === a.c));
+      root.querySelectorAll('[data-drawn]').forEach((b) => b.classList.toggle('on', a.t === 'd' && b.dataset.drawn === a.v));
+      root.querySelectorAll('[data-color]').forEach((b) => b.classList.toggle('on', a.t !== 'k' && b.dataset.color === a.c));
     };
     root.onclick = (e) => {
       const m = e.target.closest('[data-motif]');
+      const d = e.target.closest('[data-drawn]');
       const c = e.target.closest('[data-color]');
-      if (m) a = { t: 'e', v: m.dataset.motif, c: lastColor };
-      else if (c) { lastColor = c.dataset.color; a = { t: 'e', v: a.t === 'e' ? a.v : F.AVATAR_MOTIFS[0], c: lastColor }; }
+      if (d) a = { t: 'd', v: d.dataset.drawn, c: lastColor };
+      else if (m) a = { t: 'e', v: m.dataset.motif, c: lastColor };
+      else if (c) { lastColor = c.dataset.color; a = a.t === 'k' ? { t: 'e', v: F.AVATAR_MOTIFS[0], c: lastColor } : { t: a.t, v: a.v, c: lastColor }; }
       else return;
       root.querySelector('[data-kanji]').value = '';
       draw();

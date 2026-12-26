@@ -2513,7 +2513,7 @@ body.is-dragging { user-select: none; -webkit-user-select: none; cursor: grabbin
 /* Suche über der Liste */
 .forum-bar { flex-wrap: wrap; }
 .forum-search { flex: 1; min-width: 160px; width: auto; }
-/* Avatare: Kawaii-Motiv im Pastellkreis oder Hanko-Stempel */
+/* Avatare: Kawaii-Motiv oder Zeichnung im Pastellkreis oder Hanko-Stempel */
 .forum-av { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 26px; height: 26px; border-radius: 50%; background: var(--paper-2); color: var(--ink-2); font-size: 15px; font-weight: 800; line-height: 1; vertical-align: middle; }
 .forum-av.av-sakura { background: #fbe1ea; }
 .forum-av.av-matcha { background: #e1efd3; }
@@ -2522,6 +2522,8 @@ body.is-dragging { user-select: none; -webkit-user-select: none; cursor: grabbin
 .forum-av.av-fuji { background: #e8e1f6; }
 .forum-av.av-kumo { background: #ebeae6; }
 .forum-av.av-hanko { background: var(--card); color: var(--shu); border: 2px solid var(--shu); font-family: var(--font-kanji); font-weight: 400; font-size: 14px; }
+.forum-av.av-drawn svg { width: 76%; height: 76%; }
+.forum-av-pick svg { width: 30px; height: 30px; display: block; margin: auto; }
 .forum-av.is-big { width: 64px; height: 64px; font-size: 36px; }
 .forum-av.av-hanko.is-big { border-width: 3px; font-size: 34px; }
 .forum-av-preview { display: flex; align-items: center; gap: 14px; font-size: 18px; }

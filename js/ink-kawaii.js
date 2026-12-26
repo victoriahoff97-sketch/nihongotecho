@@ -335,6 +335,9 @@
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W * 2}" height="${H * 2}">` + out(d.draw(W, H)) + '</svg>';
   };
 
+  // Zeichnung eines Stickers ohne weißen Rand und ohne Gesicht – für die Avatare im Gruppenforum (js/forum-avatars.js)
+  const motif = (id) => { const s = stickers.get(id); return s ? plain((s.pre || '') + (s.sil ? p(s.sil, s.fill) : '') + (s.body || '') + (s.sx || '')) : ''; };
+
   const SIZE = 0.09; // Kantenlänge eines Stickers beim Einfügen (Anteil der Seitenbreite)
   const KW = STICKERS.map((s) => ({ id: s.id, label: s.label, group: 'sticker', style: 'kawaii', free: false, w: SIZE, h: SIZE }))
     .concat(NOTES.filter((s) => !s.old).map((s) => ({ id: s.id, as: s.as || s.id, label: s.label, group: 'zettel', style: 'kawaii', free: true, w: s.w, h: s.h, ...(s.col ? { col: s.col } : {}) })));
@@ -371,6 +374,6 @@
   const recolor = (k, c) => { const d = real(k); return d && d.fam && notes.has(d.fam + '@' + c) ? d.fam + '@' + c : null; };
   const COLS = COLORS.map(([id, label, swatch]) => ({ id, label, swatch }));
 
-  const P = { SIZE, LIST, COLS, COL0, tab, svg, src, key, free, min, snap, place, colorOf, recolor };
+  const P = { SIZE, LIST, COLS, COL0, tab, svg, motif, src, key, free, min, snap, place, colorOf, recolor };
   if (typeof module !== 'undefined' && module.exports) module.exports = P; else root.App.inkKawaii = P;
 })(this);
