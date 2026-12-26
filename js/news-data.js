@@ -7,6 +7,12 @@
 (function (App) {
   App.NEWS = [
     {
+      id: '2026-12-26-hiku-saa', date: '26. Dezember',
+      items: [
+        { t: '引く und さあ vollständig', d: '引く heißt auch „ziehen“ und „(im Wörterbuch) nachschlagen“, さあ auch „na los“. Beides steht jetzt mit Beispielsatz dabei, dein Lernstand bleibt.' },
+      ],
+    },
+    {
       id: '2026-12-26-zurueck-runde', date: '26. Dezember',
       items: [
         { t: 'Zurück aus der Übung', d: 'Aus einer laufenden Runde führt „←“ jetzt erst zur Auswahl der Übung (z. B. Kanji-Quiz) und nicht mehr gleich zur Üben-Seite. So startest du schnell mit etwas anderem.' },
