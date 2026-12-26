@@ -7,6 +7,12 @@
 (function (App) {
   App.NEWS = [
     {
+      id: '2026-12-26-saetze-lesung', date: '26. Dezember',
+      items: [
+        { t: 'Sätze erkennen: Lesung eintragen', d: 'Tippst du dort ins Feld „Lesung“, geht kein leeres Fenster „schreiben üben“ mehr auf. Du kannst gleich losschreiben.' },
+      ],
+    },
+    {
       id: '2026-12-26-avatare', date: '26. Dezember',
       items: [
         { t: '16 neue Avatare im Forum', d: 'Glöckchen, Glücksbringer, Fächer, Schmetterling, Eule und mehr: im Gruppenforum über „⋯“ › „Mein Avatar“ aussuchen, dazu eine Farbe.' },

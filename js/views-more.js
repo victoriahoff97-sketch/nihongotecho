@@ -34,7 +34,7 @@
     App.stroke.animator(body.querySelector('[data-anim]'), ch);
     App.stroke.pad(body.querySelector('[data-pad]'), ch);
   };
-  document.addEventListener('click', (e) => { const b = e.target.closest('[data-kana]'); if (b) openKana(b.dataset.kana, b.dataset.rom); });
+  document.addEventListener('click', (e) => { const b = e.target.closest('.kanji-tile[data-kana]'); if (b) openKana(b.dataset.kana, b.dataset.rom); });
 
   App.route('/kanji', (view, p, q) => {
     const sec = App.SECTIONS.kanji;
