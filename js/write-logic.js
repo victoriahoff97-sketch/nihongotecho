@@ -37,6 +37,16 @@
   // oder „Kann ich schon“ = als gelernt eingestuft (check: 'known') und beim Schreiben nicht mehr abgefragt
   W.isFirst = (srs, id) => !srs.has(W.id(id));
   W.isMarkedKnown = (srs, id) => { const s = srs.get(W.id(id)); return !!s && s.check === 'known'; };
+  // Freies Üben ändert keinen Termin – hinter „Richtig“ steht dann, wann das Zeichen laut Lernschlange ohnehin wieder dran ist.
+  // Gezählt wird in Kalendertagen; leer, wenn es keinen Termin gibt (noch nie geschrieben oder „kann ich“)
+  W.nextTxt = (srs, id, now) => {
+    const s = srs.get(W.id(id));
+    if (!s || W.isKnown(s) || !Number.isFinite(s.due)) return '';
+    const day = (t) => new Date(t).setHours(0, 0, 0, 0);
+    const d = Math.round((day(s.due) - day(now)) / 864e5);
+    if (d <= 0) return 'heute noch fällig';
+    return d === 1 ? 'wieder morgen' : 'wieder in ' + (d < 30 ? d + ' T' : Math.round(d / 30) + ' Mon');
+  };
   W.markedKnown = (id, now) => ({ id: W.id(id), check: 'known', ivl: 0, ease: 2.5, reps: 0, lapses: 0, due: now, last: now, checked: now });
 
   // Schreib-Runde: fällige (älteste zuerst) + neue = freigeschaltet, aber noch nie geschrieben (Reihenfolge der Liste)

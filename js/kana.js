@@ -109,7 +109,7 @@
         const first = graded && W.isFirst(S.srs, it.id);
         stage.querySelector('[data-btns]').innerHTML = graded
           ? `<button class="btn" style="background:var(--shu-soft)" data-r="0">✗ Falsch · ${kit.againTxt(it.id, 0)}</button><button class="btn" style="background:var(--${first ? 'ai' : 'matcha'}-soft)" data-r="2">✓ Richtig${W.isMarkedKnown(S.srs, it.id) ? '' : ` · ${kit.againTxt(it.id, 2)}`}</button>${first ? `<button class="btn" style="background:var(--matcha-soft)" data-r="known" title="Als gelernt einstufen – wird nicht mehr abgefragt">${icon('check')} Kann ich schon</button>` : ''}`
-          : '<button class="btn" style="background:var(--shu-soft)" data-r="0">✗ Falsch</button><button class="btn" style="background:var(--matcha-soft)" data-r="2">✓ Richtig</button>';
+          : kit.freeBtns(it.id);
       };
       stage.addEventListener('click', pending = async function h(e) {
         const b = e.target.closest('[data-r]'); if (!b) return;

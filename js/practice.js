@@ -441,6 +441,11 @@
   };
   const KANN = 'kann ich ✓';
   const againTxt = (id, g) => { const l = ivlLabel(id, g, true); return l === KANN ? l : 'wieder in ' + l; };
+  // Freies Üben beim Schreiben: Falsches kommt in der Runde noch einmal, bei „Richtig“ steht der Termin, der ohnehin gilt
+  const freeBtns = (id) => {
+    const t = W.nextTxt(S.srs, id, Date.now());
+    return `<button class="btn" style="background:var(--shu-soft)" data-r="0">✗ Falsch · kommt später noch einmal</button><button class="btn" style="background:var(--matcha-soft)" data-r="2"${t ? ' title="Freies Üben ändert diesen Termin nicht"' : ''}>✓ Richtig${t ? ' · ' + t : ''}</button>`;
+  };
   // ---------- Antwort auf Japanisch (Deutsch → Japanisch): aus · mit dem Stift · getippt – pro Gerät gemerkt ----------
   const AL = App.answerLogic;
   // say = Antwort sprechen: die App hört zu und prüft, was die Spracherkennung verstanden hat (nur wo der Browser das kann)
@@ -470,7 +475,7 @@
       qs.style.marginTop = '0';
     }
   };
-  App.writeKit = { padButtons, againTxt }; // auch für Kana schreiben (js/kana.js)
+  App.writeKit = { padButtons, againTxt, freeBtns }; // auch für Kana schreiben (js/kana.js)
   // Lesungen der Kanji aus der Sammlung und dem Kanji-Index (wird beim ersten Antwortfeld geladen), um Mischungen wie 勉きょう zu erkennen
   let kIndex = null;
   let kLoad = null;
@@ -756,7 +761,7 @@
         flipped = true;
         pad.then((p) => p.reveal());
         App.stroke.animator(stage.querySelector('[data-sol]'), cur.char);
-        stage.querySelector('[data-btns]').innerHTML = `<button class="btn" style="background:var(--shu-soft)" data-r="0">✗ Falsch · ${cram ? 'kommt später noch einmal' : againTxt(cur.id, 0)}</button><button class="btn" style="background:var(--matcha-soft)" data-r="2">✓ Richtig${cram ? '' : ' · ' + againTxt(cur.id, 2)}</button>${kana ? '' : `<a class="btn btn-ghost" href="${App.link(cur)}" data-park>Kanji öffnen</a>`}`;
+        stage.querySelector('[data-btns]').innerHTML = `${cram ? freeBtns(cur.id) : `<button class="btn" style="background:var(--shu-soft)" data-r="0">✗ Falsch · ${againTxt(cur.id, 0)}</button><button class="btn" style="background:var(--matcha-soft)" data-r="2">✓ Richtig · ${againTxt(cur.id, 2)}</button>`}${kana ? '' : `<a class="btn btn-ghost" href="${App.link(cur)}" data-park>Kanji öffnen</a>`}`;
       };
     };
     let busy = false;
@@ -1057,7 +1062,7 @@
           open = true;
           pad.then((p) => p.reveal());
           App.stroke.animator(stage.querySelector('[data-sol]'), cur.char);
-          if (!queue) { stage.querySelector('[data-btns]').innerHTML = `<button class="btn" style="background:var(--shu-soft)" data-r="0">✗ Falsch</button><button class="btn" style="background:var(--matcha-soft)" data-r="2">✓ Richtig</button><a class="btn btn-ghost" href="${App.link(cur)}" target="_blank">Kanji öffnen</a>`; return; }
+          if (!queue) { stage.querySelector('[data-btns]').innerHTML = `${freeBtns(cur.id)}<a class="btn btn-ghost" href="${App.link(cur)}" target="_blank">Kanji öffnen</a>`; return; }
           stage.querySelector('[data-btns]').innerHTML = `<button class="btn" style="background:var(--shu-soft)" data-r="0">✗ Falsch · ${againTxt(cur.id, 0)}</button><button class="btn" style="background:var(--${W.isFirst(S.srs, cur.id) ? 'ai' : 'matcha'}-soft)" data-r="2">✓ Richtig${W.isMarkedKnown(S.srs, cur.id) ? '' : ` · ${againTxt(cur.id, 2)}`}</button>${W.isFirst(S.srs, cur.id) ? `<button class="btn" style="background:var(--matcha-soft)" data-r="known" title="Als gelernt einstufen – wird beim Schreiben nicht mehr abgefragt">${icon('check')} Kann ich schon</button>` : ''}<a class="btn btn-ghost" href="${App.link(cur)}" target="_blank">Kanji öffnen</a>`;
         };
       } else {

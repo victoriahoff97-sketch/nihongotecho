@@ -7,6 +7,13 @@
 (function (App) {
   App.NEWS = [
     {
+      id: '2026-12-26-schreiben', date: '26. Dezember',
+      items: [
+        { t: 'Kanji schreiben: wann kommt es wieder?', d: 'Auch bei „Lernschlange üben“ und „Frei üben“ steht hinter „Richtig“ jetzt, wann das Kanji wieder dran ist. Der Termin selbst ändert sich dort nicht.' },
+        { t: 'Grammatik: klarerer Name', d: 'Der Eintrag zu den Adjektiven aus Genki I, Lektion 5 heißt jetzt „Konjugation der Adjektive – Vergangenheit, Verneinung und beides“. Dein Lernstand bleibt.' },
+      ],
+    },
+    {
       id: '2026-12-26-material', date: '26. Dezember',
       items: [
         { t: 'Unterricht: Material auf einen Blick', d: 'In der Liste unter Unterricht steht rechts bei jeder Stunde „Material ✓“ oder „Material fehlt“. So siehst du sofort, ob die Folien der Stunde schon hochgeladen sind.' },
