@@ -634,14 +634,17 @@
         const msg = (t) => { cands.innerHTML = `<span class="muted small">${esc(t)}</span>`; cands.hidden = false; };
         ans.pad = App.hwPad(box.querySelector('[data-hwpad]'), {
           onMsg: msg,
-          onClear: () => { ans.list = []; inp.value = ''; cands.innerHTML = ''; cands.hidden = true; },
+          onClear: () => { ans.list = []; ans.said = false; inp.value = ''; cands.innerHTML = ''; cands.hidden = true; },
           onResult: (ja) => {
-            ans.list = ja; inp.value = ja[0];
+            ans.list = ja; ans.said = false; inp.value = ja[0];
             cands.innerHTML = ja.map((t, i) => `<button class="chip${i ? '' : ' on'}" data-acand="${esc(t)}" lang="ja">${esc(t)}</button>`).join('');
             cands.hidden = false;
           },
         });
       }
+      // said = mit dem Mikrofon diktiert; gilt, bis das Feld geleert oder mit dem Stift geschrieben wird
+      const own = ans;
+      inp.addEventListener('input', () => { if (!inp.value.trim() && !box.querySelector('[data-amic].active')) own.said = false; });
       inp.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); if (!checkAnswer()) flip(); } });
     };
     // true = geprüft (die Karte ist damit aufgedeckt) oder Stift-Erkennung wird noch abgewartet; false = nichts geschrieben
@@ -669,10 +672,24 @@
       if (!readingsOf) readingsOf = kanjiReadings();
       const forms = AL.forms(ent.kind === 'conj' ? faces.check : shownForCheck(shown || cur), readingsOf);
       // Stift: unverändert übernommen = auch die nächsten Vorschläge der Erkennung zählen
-      const r = ans.mode === 'pen' && ans.list.length && val === ans.list[0] ? AL.checkAny(ans.list, forms) : AL.check(val, forms);
+      let r = ans.mode === 'pen' && ans.list.length && val === ans.list[0] ? AL.checkAny(ans.list, forms) : AL.check(val, forms);
       if (!r) return false;
+      // Diktiert und geschrieben falsch: dann zählt die Aussprache wie bei „Antwort sprechen“ (を → 大, 箸 → 橋) – erst die Lesungen nachschlagen
+      if (!r.ok && ans.said) {
+        const a = ans;
+        if (!a.heard || a.heard.val !== val) {
+          a.waiting = true;
+          App.spokenReadings([val]).catch((e) => { console.error(e); return () => []; }).then((rd) => {
+            a.waiting = false; a.heard = { val, rd };
+            if (ans === a && !a.checked && !flipped) checkAnswer();
+          });
+          return true;
+        }
+        const s = AL.checkSpoken([val], forms, a.heard.rd);
+        if (s && s.ok) r = { ok: true, exact: true, missing: [], answer: AL.clean(val), sound: !!s.sound };
+      }
       // Verb-Muster: nur das Wort ohne Partikel = halb richtig
-      const half = !r.ok && shown && shown.pat && (() => { const w = AL.check(val, AL.forms(cur, readingsOf)); return w && w.ok; })();
+      const half = !r.ok && shown && shown.pat && (() => { const fs = AL.forms(cur, readingsOf), w = ans.said && ans.heard ? AL.checkSpoken([val], fs, ans.heard.rd) : AL.check(val, fs); return w && w.ok; })();
       ans.checked = true;
       if (r.ok && r.answer !== AL.clean(val)) ans.inp.value = r.answer;
       ans.inp.readOnly = true; ans.inp.blur();
@@ -895,7 +912,7 @@
       if (e.target.closest('[data-asay]') || e.target.closest('[data-asay-again]')) { sayListen(); return; }
       if (e.target.closest('[data-asay-show]')) { sayReveal(); return; }
       const mic = e.target.closest('[data-amic]');
-      if (mic) { if (ans && !ans.checked && !flipped) App.dictate.toggle(ans.inp, mic, 'ja-JP'); return; }
+      if (mic) { if (ans && !ans.checked && !flipped) { ans.said = true; App.dictate.toggle(ans.inp, mic, 'ja-JP'); } return; }
       const ac = e.target.closest('[data-acand]');
       if (ac && ans && !ans.checked) { ans.cands.querySelectorAll('.chip').forEach((c) => c.classList.toggle('on', c === ac)); ans.inp.value = ac.dataset.acand; return; }
       const mci = e.target.closest('[data-mci]');

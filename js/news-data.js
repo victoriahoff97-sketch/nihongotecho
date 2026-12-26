@@ -7,6 +7,12 @@
 (function (App) {
   App.NEWS = [
     {
+      id: '2026-12-26-mikrofon', date: '26. Dezember',
+      items: [
+        { t: 'Karten: Mikrofon neben dem Antwortfeld', d: 'Diktierst du dort eine Antwort und die Erkennung schreibt ein anderes Kanji, das gleich klingt, zählt sie bei Vokabeln und Ausdrücken jetzt als richtig.' },
+      ],
+    },
+    {
       id: '2026-12-26-gehoert', date: '26. Dezember',
       items: [
         { t: 'Diktieren: を wird besser verstanden', d: 'Schreibt die Spracherkennung statt を ein gleich klingendes Zeichen (部屋大掃除 statt 部屋を掃除), zählt deine diktierte Antwort jetzt als richtig – auch bei Grammatik.' },
