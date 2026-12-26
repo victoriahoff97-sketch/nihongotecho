@@ -5,7 +5,7 @@
 'use strict';
 (function (App) {
   const S = App.store, JP = App.jp, esc = App.esc, icon = App.icon;
-  const L = App.examLogic, E = App.exams, W = App.writeLogic;
+  const L = App.examLogic, E = App.exams;
   const X = App.exam = {};
   const TYPES = ['vocab', 'kanji', 'grammar'];
 
@@ -168,7 +168,7 @@
         <p class="small muted">${sc.passed ? `Bestanden – das Abzeichen steht jetzt bei ${esc(st.label)}.` : 'Diesmal nicht bestanden – du kannst gleich noch einmal.'} Bestanden heißt: gesamt mindestens ${L.PASS} % und jeder Teil mindestens ${L.PART_MIN} %.</p>
         <div class="exam-score">${sc.parts.map((p) => `<div class="${cls(p.part)}${p.pct < L.PART_MIN ? ' low' : ''}"><b lang="ja">${L.PART_INFO[p.part].jp}</b> ${L.PART_INFO[p.part].label}<span>${p.right}/${p.total}</span></div>`).join('')}</div>
         ${wrong.length && !sent ? `<div class="exam-back"><b>${wrong.length} ${wrong.length === 1 ? 'Eintrag' : 'Einträge'} mit Fehlern – zurück in die Lernschlange?</b>
-            <div class="small muted">Wörter und Kanji kommen in die Lernschlange (heute fällig), Grammatik ebenfalls in die Lernschlange (bald wieder dran).</div>
+            <div class="small muted">Wörter (Japanisch → Deutsch) und Kanji beginnen von vorn und sind heute dran, Grammatik kommt bald wieder. Deutsch → Japanisch bleibt, wie es ist.</div>
             <div class="row" style="margin-top:8px"><button class="btn btn-sec" data-back="yes">Ja, zurück</button><button class="btn" data-back="no">Nein</button></div></div>` : ''}
         <div class="row" style="margin-top:12px"><button class="btn" data-review>Fragen ansehen</button><a class="btn" href="#/pruefung">Alle Prüfungen</a><a class="btn" href="${href(key)}?neu=1">Noch einmal</a></div>
       </div><div data-review-list></div>`;
@@ -186,18 +186,15 @@
       ${q.note ? `<div class="small muted">${esc(q.note)}</div>` : ''}${link ? `<a class="small" href="${link}">Eintrag öffnen ›</a>` : ''}</div>`;
   }).join('');
 
-  // Fehler zurück: Vokabeln/Ausdrücke beide Richtungen und Kanji in die Lernschlange, Grammatik in die Grammatik-Lernschlange
+  // Fehler zurück: Vokabeln/Ausdrücke (nur Japanisch → Deutsch) und Kanji in die Lernschlange, Grammatik in die Grammatik-Lernschlange
   // (L.grammarBack, nie setCheck) – rückgängig machbar
   X.sendBack = async (run) => {
     const ids = mistakeIds(run);
-    const keys = [];
-    ids.forEach((id) => { keys.push(id); const it = S.items.get(id); if (W.direct(it.type)) keys.push(W.id(id)); });
-    const snap = App.srsSnap(keys);
+    const snap = App.srsSnap(ids);
     const { words, gram, count } = L.backPlan(ids, (id) => S.items.get(id), (id) => S.srs.get(id), Date.now(),
       (id) => !App.grammarHasTasks || App.grammarHasTasks(id));
     for (const id of words) {
-      const it = S.items.get(id);
-      for (const [which, st, extra] of L.backOps(it, W.direct(it.type))) await App.setCheck(which === 'active' ? W.id(id) : id, st, extra || undefined);
+      for (const [, st, extra] of L.backOps(S.items.get(id))) await App.setCheck(id, st, extra);
     }
     if (gram.length) {
       gram.forEach((n) => S.srs.set(n.id, n));

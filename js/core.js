@@ -355,7 +355,6 @@ if (window.AbortController && window.AbortSignal && !AbortSignal.timeout) {
     vacation: null, // Urlaubsmodus { since, until, upTo } (js/pause-logic.js)
     srsAnchor: 0, // bis zu diesem Tag sind verpasste Tage schon übersprungen (Rückspul-Symbol, Urlaub)
     kanjiFocus: 'both', // Kanji-Schwerpunkt: both | read | write
-    writeSource: 'all', // woher neue Schreib-Kanji kommen: all | genki | n5 | wk
     wkLevels: [],       // freigeschaltete WaniKani-Level
     wkVocabLevels: [],  // WaniKani-Vokabeln Deutsch → Japanisch: freigeschaltete Level
     furiKnown: 'hide', // Furigana in der Abfrage über Kanji, die man lesen kann: hide | show
@@ -581,13 +580,16 @@ if (window.AbortController && window.AbortSignal && !AbortSignal.timeout) {
       const tomorrow = new Date(now); tomorrow.setHours(24, 0, 0, 0);
       s.due = Math.max(now + s.ivl * DAY, tomorrow.getTime());
     }
-    // Vokabeln und Ausdrücke: einmal bewertet heißt in der Lernschlange – auch nach „Nochmal“ fällt nichts zurück (Kanji wie bisher)
+    // Vokabeln, Ausdrücke und Kanji (Lesen): einmal bewertet heißt in der Lernschlange – auch nach „Nochmal“ fällt nichts zurück
     const W = App.writeLogic, it = S.items.get(W.isId(id) ? W.itemId(id) : id);
-    if (it && W.direct(it.type)) s.queued = 1;
+    if (it && W.queueOnLearn(it.type, id)) s.queued = 1;
     s.last = now;
     S.srs.set(id, s);
     await App.db.put('srs', s);
-    await App.twinMirror([id]); // derselbe Ausdruck in einer zweiten Gruppe lernt mit
+    // Lesen hat eine Woche Abstand erreicht: Deutsch → Japanisch kommt von selbst dazu
+    const follow = W.isId(id) ? null : W.activeFollow(it, S.srs, now);
+    if (follow) { S.srs.set(follow.id, follow); await App.db.put('srs', follow); }
+    await App.twinMirror(follow ? [id, follow.id] : [id]); // derselbe Ausdruck in einer zweiten Gruppe lernt mit
     if (App.backup && App.backup.noteChange) App.backup.noteChange(); // Üben zählt als Änderung (kein emit: die Runde soll nicht neu zeichnen)
     if (App.dayCheck) App.dayCheck.graded(id, wasNew);
     if (App.manhole) App.manhole.graded(); // Gullideckel: Wiederholungen, Uhrzeit, Comeback (wirft nie)

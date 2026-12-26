@@ -290,7 +290,7 @@
     await clearVocab(null);
     wk.state = K.empty();
     await App.db.del('meta', 'wanikani');
-    await App.saveSettings({ wkLevels: [], wkVocabLevels: [], writeSource: S.settings.writeSource === 'wk' ? 'all' : S.settings.writeSource });
+    await App.saveSettings({ wkLevels: [], wkVocabLevels: [] });
     App.emit('items');
   };
 

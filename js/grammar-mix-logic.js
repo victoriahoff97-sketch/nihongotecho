@@ -13,7 +13,7 @@
   // Heute fällig (now = Tagesende, wie überall „fällig gilt für den ganzen Tag“)
   M.due = (items, srsGet, tasks, now) => items.filter((it) => M.hasTasks(tasks, it.id) && G().isDue(srsGet(it.id), now));
   // „Lernschlange üben“: alles in der Lernschlange, was schon freigegeben ist
-  M.learning = (items, srsGet, tasks) => items.filter((it) => { const s = srsGet(it.id); return M.hasTasks(tasks, it.id) && G().status(s) === 'learn' && !s.gnew; });
+  M.learning = (items, srsGet, tasks) => items.filter((it) => { const s = srsGet(it.id); return M.hasTasks(tasks, it.id) && G().status(s) === 'learn'; });
 
   // Je Punkt tasksNeeded Einträge { it, kind: 'gram', task, part, of } – gibt es weniger Aufgaben, so viele, wie da sind
   M.entries = (items, srsGet, tasks, seen) => items.flatMap((it) => {

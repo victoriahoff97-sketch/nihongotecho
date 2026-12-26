@@ -44,21 +44,14 @@
   const on = (state, wkLevels, c) => { const k = state.kanji[c]; return !!k && (wkLevels || []).includes(k.level); };
   K.ready = (state, wkLevels, c) => on(state, wkLevels, c) && (state.stage[c] || 0) >= K.MASTER;
 
-  // Quelle der Schreib-Runde: genki · n5 · wk · all. ctx = { state, wkLevels, isN5(it) }
-  K.SOURCES = ['all', 'genki', 'n5', 'wk'];
+  // Schreib-Runde. ctx = { state, wkLevels, isN5(it) }
   const isGenki = (it) => /^Genki/.test(it.source || '');
-  K.inSource = (source, it, ctx) => (source === 'genki' ? isGenki(it) : source === 'n5' ? !!ctx.isN5(it) : source === 'wk' ? on(ctx.state, ctx.wkLevels, it.char) : true);
-  // readUnlocked(it) = die bisherige Regel „kann ich in der App lesen“
-  K.unlocked = (source, it, ctx, readUnlocked) => {
-    const wk = K.ready(ctx.state, ctx.wkLevels, it.char);
-    return source === 'wk' ? wk : source === 'all' ? wk || !!readUnlocked(it) : !!readUnlocked(it);
-  };
-  // Reihenfolge der neuen Kanji; base = bisherige Lernreihenfolge (Lektion, dann Listenplatz)
-  K.compare = (source, ctx, base) => {
+  // Frei zum Schreiben: ab Master in einem eingeschalteten WaniKani-Level oder in der App lesbar (readUnlocked)
+  K.unlocked = (it, ctx, readUnlocked) => K.ready(ctx.state, ctx.wkLevels, it.char) || !!readUnlocked(it);
+  // Reihenfolge der neuen Kanji: Genki → N5 → WaniKani (nach Level) → Rest; base = Lernreihenfolge (Lektion, dann Listenplatz)
+  K.compare = (ctx, base) => {
     const k = (it) => ctx.state.kanji[it.char];
     const wk = (a, b) => k(a).level - k(b).level || k(a).pos - k(b).pos || base(a, b);
-    if (source === 'wk') return wk;
-    if (source !== 'all') return base;
     const group = (it) => (isGenki(it) ? 0 : ctx.isN5(it) ? 1 : on(ctx.state, ctx.wkLevels, it.char) ? 2 : 3);
     return (a, b) => { const ga = group(a), gb = group(b); return ga - gb || (ga === 2 ? wk(a, b) : base(a, b)); };
   };

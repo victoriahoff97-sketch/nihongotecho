@@ -12,12 +12,11 @@
   //
   // Vokabeln und Ausdrücke gehen einen gemeinsamen Weg: ungeprüft → Lernschlange → kann ich.
   // „Ungeprüft“ sind nur Einträge aus Paketen (Genki, JLPT) und importierten Listen; dort liegen sie, bis man sie einstuft
-  // oder mit „neue lernen“ holt – auch wenn Einstufen in den Einstellungen aus ist (das blendet nur den Einstufen-Knopf aus).
+  // oder mit „neue lernen“ holt.
   // Eigene Einträge (selbst angelegt, aus Satzerkennung/Suche übernommen) sind nie „ungeprüft“: sie kommen direkt in die Lernschlange.
   // „learn“ heißt bei ihnen immer: in der Lernschlange (queued).
   //
-  // Kanji laufen wie bisher: eigene liegen in der Lernschlange und warten auf „neue lernen“; ist Einstufen aus (check: 'off'),
-  // liegen auch die aus Paketen dort. Am Speicher ändert das nichts – wieder eingeschaltet, ist Unberührtes wieder „ungeprüft“.
+  // Kanji (Lesen) genauso; nur eigene ohne Lernstand heißen „learn“ und warten auf „neue lernen“.
   //
   // Grammatik hat eine eigene Lernschlange (js/grammar-srs-logic.js): Ungeprüft · Lernschlange · Kann ich – die Knöpfe laufen über App.setGrammarStatus.
   // Aus WaniKani angelegte Vokabeln: lesen lernt man dort – hier gelten sie als lesbar und werden nur aktiv (Deutsch → Japanisch) eingestuft.
@@ -26,12 +25,11 @@
   // Genki- und Paket-Kanji, die schon da waren, bevor ihr WaniKani-Level eingeschaltet wurde, tragen kein _wk: ab Master gelten sie genauso
   const wkReads = (it) => wkLearned(it) || (!!it && it.type === 'kanji' && !App.isOwn(it) && !!App.wk && !!App.wk.mastered && App.wk.mastered(it.char));
   const W = App.writeLogic;
-  App.checkOn = () => S.settings.check !== 'off';
   // selbst angelegt – nicht aus Paket, Genki, Import oder WaniKani
   App.isOwn = (it) => !!it && !it._seed && !it._pack && !it.imported && !wkLearned(it);
-  App.needsCheck = (it) => !!it && (W.direct(it.type) ? !App.isOwn(it) : it.type === 'kanji' ? App.checkOn() && !App.isOwn(it) : true);
-  // Lernstand-Filter der Kanji- und Ausdrücke-Liste: ohne Einstufen gibt es „Ungeprüft“ nicht; Beschriftung wie auf den Karten der Art
-  App.statusFilter = (cur, type) => Object.keys(App.STATUS).filter((k) => k !== 'unchecked' || App.checkOn()).map((k) => { const s = App.statusInfo({ type }, k); return `<option value="${k}" ${cur === k ? 'selected' : ''}>${s.dot} ${s.label}</option>`; }).join('');
+  App.needsCheck = (it) => !!it && (W.direct(it.type) ? !App.isOwn(it) : it.type === 'kanji' ? !App.isOwn(it) : true);
+  // Lernstand-Filter der Kanji- und Ausdrücke-Liste: Beschriftung wie auf den Karten der Art
+  App.statusFilter = (cur, type) => Object.keys(App.STATUS).map((k) => { const s = App.statusInfo({ type }, k); return `<option value="${k}" ${cur === k ? 'selected' : ''}>${s.dot} ${s.label}</option>`; }).join('');
   const ownWord = (id) => { const it = S.items.get(id); return !!it && !App.needsCheck(it); };
   const isGrammar = (id) => { const it = S.items.get(id); return !!it && it.type === 'grammar'; };
   App.vocabStatus = (id) => {
@@ -54,8 +52,24 @@
   App.statusChoices = (it) => Object.keys(App.STATUS)
     .filter((k) => (it && it.type === 'grammar') || k !== 'unchecked' || App.needsCheck(it))
     .map((k) => [k, App.statusInfo(it, k)]);
+  // Steht der Lernstand-Knopf schon so? Dann ändert ein zweiter Tipp nichts – sonst finge eine laufende Karte bei null an.
+  // „Lernschlange“ gilt erst als gesetzt, wenn die Karte wirklich drinsteckt (Vorgemerktes holt ein Tipp sofort herein). active = Deutsch → Japanisch
+  App.statusIs = (it, key, active) => {
+    const id = active ? W.id(it.id) : it.id;
+    if (key === 'unchecked') { const s = S.srs.get(id); return !s || s.check === 'unchecked'; }
+    if (active) return W.activeStatus(S.srs, it, App.needsCheck) === key && (key !== 'learn' || W.activeAsked(S.srs, it));
+    return App.vocabStatus(id) === key && (key !== 'learn' || W.inQueue(S.srs.get(id)));
+  };
+  // Zeile unter dem Aktiv-Lernstand (Vokabel, Ausdruck): Termin – oder wann Deutsch → Japanisch dazukommt
+  App.activeNote = (it) => {
+    const s = S.srs.get(W.id(it.id)), r = S.srs.get(it.id), st = W.activeStatus(S.srs, it, App.needsCheck);
+    if (s && (st === 'known' || W.activeAsked(S.srs, it))) return App.srsNote(s);
+    if (W.inQueue(r) && !W.isKnown(r)) return W.activeReady(S.srs, it) ? 'kommt nach der nächsten Wiederholung beim Lesen von selbst dazu' : 'kommt von selbst dazu, sobald das Lesen eine Woche Abstand hat';
+    if (st === 'locked') return `kommt dazu, sobald du ${it.type === 'phrase' ? 'den Ausdruck' : 'das Wort'} lesen kannst`;
+    return st === 'learn' ? 'kommt mit „neue lernen“ in die Lernschlange' : 'noch ungeprüft – einstufen oder „neue lernen“ holt es in die Lernschlange';
+  };
   const itemOf = (id) => S.items.get(W.isId(id) ? W.itemId(id) : id);
-  // extra: Zusatzfelder für den Lernstand (pre = für Deutsch → Japanisch vorgemerkt, bis das Wort lesbar ist · queued = in der Lernschlange).
+  // extra: Zusatzfelder für den Lernstand (pre = für Deutsch → Japanisch vorgemerkt, bis das Lesen sitzt (W.activeReady) · queued = in der Lernschlange).
   // Vokabeln und Ausdrücke: „learn“ heißt immer Lernschlange, also queued – heute fällig, ohne „neue lernen“.
   App.setCheck = async (id, st, extra) => {
     const now = Date.now();
@@ -98,7 +112,7 @@
     fn: async () => { await App.srsRestore(snap); if (after) await after(); App.toast('Rückgängig gemacht'); },
   });
   // Neu angelegter eigener Eintrag (App.saveItem): direkt in die Lernschlange. Vokabeln auch für Deutsch → Japanisch –
-  // vorgemerkt, die Karte kommt, sobald das Wort lesbar ist. Was schon einen Lernstand hat, bleibt.
+  // vorgemerkt, die Karte kommt, sobald das Lesen eine Woche Abstand hat. Was schon einen Lernstand hat, bleibt.
   App.enqueueOwn = async (it) => {
     if (!it || !W.direct(it.type) || !App.isOwn(it)) return;
     if (!S.srs.has(it.id)) await App.setCheck(it.id, 'learn');
@@ -122,6 +136,22 @@
     await App.saveSettings({ kanjiQueue: 1 });
     if (plan.length && App.backup && App.backup.noteChange) App.backup.noteChange();
     return plan.length;
+  };
+  // Einmalig (2026-12-26): was in der Lernschlange ist, kommt von selbst wieder – fehlende Gegenrichtungen, Kanji-Vermerk (W.queueRulesPlan)
+  // und Grammatik, die noch auf ihre Freigabe wartete (App.grammarSrs.unwaitPlan)
+  App.queueRulesMigrate = async () => {
+    if (S.settings.queueRules === 1) return 0;
+    const all = Array.from(S.items.values()), now = Date.now();
+    const lesson = (it) => (it.lesson === '' || it.lesson == null || isNaN(+it.lesson) ? 99 : +it.lesson);
+    const plan = W.queueRulesPlan(App.twinList(all.filter((it) => it.type === 'phrase')).concat(all.filter((it) => it.type !== 'phrase')), S.srs, now, S.settings.newPerDay);
+    const gram = !App.grammarSrs ? [] : App.grammarSrs.unwaitPlan(all.filter((it) => it.type === 'grammar').sort((a, b) => lesson(a) - lesson(b)).map((it) => S.srs.get(it.id)), now);
+    const puts = plan.concat(gram);
+    puts.forEach((s) => S.srs.set(s.id, s));
+    if (puts.length) await App.db.putMany('srs', puts);
+    if (App.twinMirror) await App.twinMirror(plan.map((s) => s.id));
+    await App.saveSettings({ queueRules: 1 });
+    if (puts.length && App.backup && App.backup.noteChange) App.backup.noteChange();
+    return puts.length;
   };
   // Einmalige Abfrage je Profil: was soll mit Genki-I-Grammatik passieren, die schon „Kann ich“ ist (Grammatik-Lernschlange, js/grammar-srs-logic.js)?
   // Fenster ohne Wahl schließen = beim nächsten Start noch einmal fragen; nichts zu fragen → Merker still setzen.
@@ -316,7 +346,6 @@
   // „Nächste Runde“ nach einer Runde: gleich weiter mit derselben Auswahl und Anzahl, ohne die Auswahlkarte dazwischen
   let autoNext = false;
   App.route('/ueben/einstufen', (view, p, q) => {
-    if (!App.checkOn()) return App.go('#/ueben'); // abgeschaltet: alte Links und Lesezeichen führen zur Übersicht
     const type = q.type === 'kanji' || q.type === 'phrase' ? q.type : 'vocab';
     const isK = type === 'kanji', isP = type === 'phrase';
     const sec = App.SECTIONS[type];
@@ -389,7 +418,7 @@
           ${tidy && !todo && later ? `<span class="verdict ok">✓ Alles durchgesehen</span><button class="btn" data-tidy-again>${icon('shuffle')} ${later === 1 ? '1 offenen Eintrag' : `${later} offene`} noch einmal durchsehen</button>` : ''}
           ${perLesson && !open && c.total ? `<span class="verdict ok">✓ Lektion ${esc(q.l)}${locked ? ": gerade nichts offen" : " ist eingestuft"}</span>${nextLesson !== undefined ? `<button class="btn btn-sec" data-lmode="${esc(nextLesson)}">${icon('next')} Lektion ${esc(nextLesson)}</button>` : ''}` : !open && c.total ? `<span class="verdict ok">✓ ${active && !(c.learn + c.known) ? 'Noch nichts einzustufen' : locked ? 'Gerade ist nichts offen' : 'Alles in dieser Auswahl ist eingestuft'}</span>` : ''}</div>
           <label class="small muted row" style="gap:6px">pro Runde <input class="input" type="number" min="3" max="100" value="${batch}" data-batch style="width:80px"></label></div>
-        <div class="small muted">${tip} „Kann ich“ wird nicht mehr abgefragt, ${tidy ? '„Noch offen“ bleibt ungeprüft: Beim Aufräumen kommt es nicht noch einmal, beim normalen Einstufen schon.' : `„Lernen“ kommt in die Lernschlange und ist heute bei „Jetzt wiederholen“ dabei – bis zu ${+S.settings.newPerDay || 15} neue am Tag, der Rest an den nächsten Tagen.`}${locked ? ` ${locked} ${locked === 1 ? 'Wort kommt' : 'Wörter kommen'} für DE → JP dazu, sobald du ${locked === 1 ? 'es' : 'sie'} beim Lesen (JP → DE) auf „Kann ich“ hast.` : ''}</div>
+        <div class="small muted">${tip} „Kann ich“ wird nicht mehr abgefragt, ${tidy ? '„Noch offen“ bleibt ungeprüft: Beim Aufräumen kommt es nicht noch einmal, beim normalen Einstufen schon.' : `„Lernen“ kommt in die Lernschlange und ist heute bei „Jetzt wiederholen“ dabei – bis zu ${+S.settings.newPerDay || 15} neue am Tag, der Rest an den nächsten Tagen.`}${locked ? ` ${locked} ${locked === 1 ? 'Eintrag kommt' : 'Einträge kommen'} für DE → JP später: Was beim Lesen (JP → DE) „Kann ich“ ist, stufst du hier ein. Was in der Lernschlange ist, kommt von selbst dazu, sobald es beim Lesen eine Woche Abstand hat.` : ''}</div>
       </div></div>
       <div data-stage style="margin-top:18px"></div></div>`;
     const bi = view.querySelector('[data-batch]');
@@ -416,7 +445,7 @@
   });
 
   // list: Zeilen { item, de } – de: Vokabel Deutsch → Japanisch (gefragt wird die Bedeutung, eingestuft der Aktiv-Stand).
-  // mixed: beide Richtungen in einer Runde; „Lernen“ beim Lesen merkt das Wort für Deutsch → Japanisch vor.
+  // mixed: beide Richtungen in einer Runde; „Lernen“ beim Lesen merkt das Wort für Deutsch → Japanisch vor (kommt ab einer Woche Abstand).
   // tidy: „Nur aufräumen“ – statt „Lernen“ gibt es „Noch offen“, der Eintrag bleibt ungeprüft.
   const saveSeen = async (keys, on) => {
     await App.saveSettings({ tidySeen: App.writeLogic.tidySeen(S.settings.tidySeen, S.srs, keys, on ? Date.now() : 0) }, { silent: true });
@@ -488,7 +517,7 @@
         <div class="row">${rest}</div></div>
         <div class="check-list">${list.map(row).join('')}</div>
         ${left ? `<div class="row" style="justify-content:flex-end;margin-top:10px">${rest}</div>` : ''}
-        ${!left ? `<div class="card row between" style="margin-top:16px"><div><b>Runde geschafft!</b> ${k} kannst du schon, ${tidy ? `${list.length - k} ${list.length - k === 1 ? 'bleibt' : 'bleiben'} offen` : `${list.length - k === 1 ? '1 ist' : `${list.length - k} sind`} jetzt in der Lernschlange`}.</div>
+        ${!left ? `<div class="card row between" style="margin-top:16px"><div><b>Runde geschafft!</b> ${k} kannst du schon, ${tidy ? `${list.length - k} ${list.length - k === 1 ? 'bleibt' : 'bleiben'} offen` : `${list.length - k === 1 ? '1 ist' : `${list.length - k} sind`} jetzt in der Lernschlange${W.spreadText(list.filter((e) => decided.get(key(e)) === 'learn').map((e) => S.srs.get(key(e))), Date.now())}`}.</div>
           <div class="row">${App.origin() ? App.backBtn() : ''}${tidy ? '' : `<a class="btn" href="#/ueben/heute">${icon('shuffle')} Jetzt wiederholen</a>`}<button class="btn btn-primary" data-next>${icon('next')} Nächste Runde</button></div></div>${toWrite}` : ''}`;
     };
     stage.onclick = async (ev) => {

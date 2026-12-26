@@ -54,7 +54,7 @@
     const einQs = new URLSearchParams(Object.fromEntries(Object.entries({ type: 'kanji', src: q.src, l: q.l, mark: q.mark, lvl: q.lvl }).filter(([, v]) => v))).toString();
     view.innerHTML = `<div class="${sec.cls}">${App.pageHead(sec, '',
       // Auge = Lesen, Stift = Schreiben (eigener Lernstand)
-      `${App.checkOn() ? `<a class="btn" href="#/ueben/einstufen?${einQs}" title="Welche Kanji kannst du schon lesen?">${icon('eye')} Einstufen${kc.unchecked ? ` <span class="badge">${kc.unchecked}</span>` : ''}</a>` : ''}<a class="btn" href="#/ueben/karten?type=kanji&dir=jp" title="Lesen lernen und wiederholen – zählt für den Lernstand">${icon('eye')} Karteikarten</a><a class="btn" href="#/ueben/quiz" title="Bedeutung, Lesung oder das richtige Kanji erkennen – freies Üben, dein Lernstand bleibt">${icon('eye')} Kanji-Quiz</a>${App.writeLogic.focus(S.settings) === 'read' ? '' : `<a class="btn" href="#/ueben/kanji" title="Mit dem Stift – frei ist, was du lesen kannst">${icon('pen')} Kanji schreiben</a>`}<button class="btn btn-sec" data-new="kanji">${icon('plus')} Kanji</button>`)}
+      `<a class="btn" href="#/ueben/einstufen?${einQs}" title="Welche Kanji kannst du schon lesen?">${icon('eye')} Einstufen${kc.unchecked ? ` <span class="badge">${kc.unchecked}</span>` : ''}</a><a class="btn" href="#/ueben/karten?type=kanji&dir=jp" title="Lesen lernen und wiederholen – zählt für den Lernstand">${icon('eye')} Karteikarten</a><a class="btn" href="#/ueben/quiz" title="Bedeutung, Lesung oder das richtige Kanji erkennen – freies Üben, dein Lernstand bleibt">${icon('eye')} Kanji-Quiz</a>${App.writeLogic.focus(S.settings) === 'read' ? '' : `<a class="btn" href="#/ueben/kanji" title="Mit dem Stift – frei ist, was du lesen kannst">${icon('pen')} Kanji schreiben</a>`}<button class="btn btn-sec" data-new="kanji">${icon('plus')} Kanji</button>`)}
       <div class="tabs">${[['kanji', `Kanji <span class="badge">${items.length}</span>`], ['hira', 'Hiragana'], ['kata', 'Katakana'], ['gleich', '<span class="tab-kanji">同音</span> Gleiche Lesung'], ['files', `${icon('file')} Dateien <span class="badge">${files.length}</span>`]].map(([k, l]) => `<button class="tab ${tab === k ? 'on' : ''}" data-q-tab="${k === 'kanji' ? '' : k}">${l}</button>`).join('')}</div>
       <div data-body></div></div>`;
     const body = view.querySelector('[data-body]');
@@ -100,7 +100,7 @@
       const byL = App.listSort.isLevel(sortK) ? App.levelGroups(items) : new Map();
       if (!App.listSort.isLevel(sortK)) items.forEach((it) => { const k = (it.source || 'Eigene') + (it.lesson !== '' && it.lesson != null ? ' · Lektion ' + it.lesson : ''); if (!byL.has(k)) byL.set(k, []); byL.get(k).push(it); });
       // Legende rechts in der ersten Lektions-Überschrift – so nimmt sie den Markierungen keinen Platz weg
-      const legend = `<span class="small muted kanji-legend">${App.checkOn() ? '○ ungeprüft · ' : ''}<span style="color:var(--ai)">●</span> Lernschlange · <span style="color:var(--matcha)">●</span> kann ich · <span style="color:var(--shu)">授</span> im Unterricht</span>`;
+      const legend = `<span class="small muted kanji-legend">○ ungeprüft · <span style="color:var(--ai)">●</span> Lernschlange · <span style="color:var(--matcha)">●</span> kann ich · <span style="color:var(--shu)">授</span> im Unterricht</span>`;
       let html = '';
       byL.forEach((list, k) => { html += `<div class="group-head"><h2>${esc(k)}</h2><span class="badge">${list.length}</span><span class="line"></span>${html ? '' : legend}</div><div class="kanji-grid">${list.map(App.kanjiTile).join('')}</div>`; });
       body.querySelector('[data-grid]').innerHTML = html || '<div class="empty-state"><div class="big">漢</div><h3>Keine Kanji gefunden</h3></div>';
@@ -176,11 +176,11 @@
     const rnote = () => {
       const el = view.querySelector('[data-rnote]'); if (!el) return;
       const s = S.srs.get(it.id);
-      el.textContent = App.writeLogic.inQueue(s) ? App.srsNote(s) : App.vocabStatus(it.id) === 'learn' ? 'kommt mit „neue lernen“ in die Lernschlange' : '';
+      el.textContent = App.writeLogic.inQueue(s) ? App.srsNote(s) : App.vocabStatus(it.id) === 'known' ? '' : 'einstufen oder „neue lernen“ holt es in die Lernschlange';
     };
     rnote();
     view.querySelector('[data-vst]').onclick = async (e) => {
-      const b = e.target.closest('[data-v]'); if (!b) return;
+      const b = e.target.closest('[data-v]'); if (!b || App.statusIs(it, b.dataset.v)) return;
       const snap = App.srsSnap([it.id]);
       await App.setCheck(it.id, b.dataset.v);
       wst(); rnote();
@@ -491,11 +491,9 @@
   };
 
   // Seite „Pakete“, Abschnitt WaniKani: Verbindung und Kanji-Level einzeln freischalten.
-  // Woher neue Schreib-Kanji kommen (Genki · N5 · WaniKani · alles), wählt man in den Einstellungen (writeSrcField).
   const wkCard = () => {
-    const wk = App.wk, K = App.wkLogic, src = App.writeSource(), con = wk.connected(), on = wk.levels();
+    const wk = App.wk, K = App.wkLogic, con = wk.connected(), on = wk.levels();
     const ids = new Map(App.itemsOf('kanji').map((k) => [k.char, k.id]));
-    const hint = con && on.length && src !== 'wk' && src !== 'all' ? `Neue Kanji zum Schreiben kommen gerade nur aus ${src === 'genki' ? 'Genki' : 'JLPT N5'}. Damit diese Level drankommen, stell in den <a href="#/einstellungen">Einstellungen</a> unter „Lernen“ WaniKani oder „Alles zusammen“ ein.` : '';
     const rows = !con ? '' : Array.from({ length: (wk.state.user || {}).level || 0 }, (_, i) => i + 1).map((l) => {
       const c = K.levelStats(wk.state, l, (ch) => ids.has(ch), (ch) => S.srs.has('w:' + ids.get(ch)));
       const isOn = on.includes(l);
@@ -505,7 +503,6 @@
       ${con ? `<p class="muted small" style="margin:0 0 8px">${esc(wk.state.user.username || '')} · zuletzt abgeglichen: ${new Date(wk.state.syncedAt).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' })}. Zum Schreiben kommen Kanji ab Stufe Master aus den Leveln, die du hier einschaltest.</p>
         <div class="row"><button class="btn btn-sm" data-wk-sync>Abgleichen</button><button class="btn btn-sm btn-ghost" data-wk-off>Verbindung trennen</button></div>
         <p class="small" data-wk-msg style="margin:6px 0 0;color:var(--shu)"></p>
-        ${hint ? `<p class="small" style="margin:6px 0 0;color:var(--shu)">${hint}</p>` : ''}
         <div class="wk-levels">${rows}</div>`
     : `<p class="muted small" style="margin:0 0 8px">Lernst du Kanji bei WaniKani lesen? Dann kannst du sie hier Level für Level schreiben üben. Erstelle bei WaniKani unter <a href="https://www.wanikani.com/settings/personal_access_tokens" target="_blank" rel="noopener">Settings → API Tokens</a> einen Schlüssel (Lesezugriff genügt) und trage ihn hier ein. Er bleibt auf diesem Gerät und kommt in kein Backup.</p>
         <div class="row"><input class="input grow" type="password" autocomplete="off" placeholder="WaniKani-Schlüssel" data-wk-token><button class="btn btn-sm btn-primary" data-wk-connect>Verbinden</button></div>
@@ -567,14 +564,6 @@
   const setSeg = (key, cur, opts) => `<div class="seg seg-sm">${opts.map(([k, l]) => `<button type="button" class="${cur === k ? 'on' : ''}" data-sv="${key}" data-v="${k}">${l}</button>`).join('')}</div>`;
   const setTgl = (key, on, onV, offV, label) => `<label class="tgl" title="${esc(label)}"><input type="checkbox" data-st="${key}" data-on="${onV}" data-off="${offV}" aria-label="${esc(label)}" ${on ? 'checked' : ''}><span></span></label>`;
 
-  const writeSrcField = () => {
-    const wk = App.wk, src = App.writeSource();
-    const hint = src !== 'wk' ? '' : !wk.connected() ? 'Erst WaniKani unter <a href="#/pakete">Pakete</a> verbinden – bis dahin kommen keine neuen Kanji dazu.' : !wk.levels().length ? 'Schalte unter <a href="#/pakete">Pakete</a> mindestens ein WaniKani-Level frei.' : '';
-    return `<div class="set-block"><div class="set-l">Kanji zum Schreiben <small>welche neu drankommen – nur einzelne Kanji, jedes nur einmal; was du schon schreibst, bleibt in der Wiederholung</small></div>
-        <div class="seg seg-sm" style="flex-wrap:wrap">${[['genki', 'Genki'], ['n5', 'JLPT N5'], ['wk', 'WaniKani'], ['all', 'Alles zusammen']].map(([k, l]) => `<button class="${src === k ? 'on' : ''}" data-wsrc="${k}">${l}</button>`).join('')}</div>
-        ${hint ? `<p class="small" style="margin:0;color:var(--shu)">${hint}</p>` : ''}</div>`;
-  };
-
   // Vorlese-Stimme: Auswahl pro Gerät (localStorage), „Automatisch“ nimmt die natürlichste (voice-logic.js)
   const voiceField = () => {
     if (!JP.canSpeak()) return '';
@@ -595,22 +584,23 @@
     const arrow = (label = '') => `<div class="lw-arrow"><span>↓</span>${label ? `<small>${label}</small>` : ''}</div>`;
     const row = (cls, name, text) => `<div class="lw-rule ${cls}"><b>${name}</b><span>${text}</span></div>`;
     view.innerHTML = `<div class="sec-practice"><div class="crumbs">${App.backCrumb()} › So läuft das Lernen</div>
-      <div class="page-head"><div class="titles"><h1>So läuft das Lernen <span class="jp-title">道</span></h1><p>Ein Weg für Vokabeln und Ausdrücke: ungeprüft → Lernschlange → kann ich.</p></div></div>
+      <div class="page-head"><div class="titles"><h1>So läuft das Lernen <span class="jp-title">道</span></h1><p><b>Was in der Lernschlange ist, kommt von selbst wieder, bis du es kannst.</b> Hinein kommt es nur, wenn du es willst: selbst angelegt oder importiert, beim Einstufen, mit „Neue lernen“ oder per Tipp auf „Lernschlange“.</p></div></div>
       <div class="card pad-lg"><div class="lw">
-        <div class="lw-col">${box('lw-src', 'Selbst angelegt', 'das willst du lernen')}${arrow('direkt, heute fällig')}</div>
-        <div class="lw-col">${box('lw-src', 'Aus Paket oder Import', 'Genki, JLPT, Listen')}${arrow()}
+        <div class="lw-col">${box('lw-src', 'Selbst angelegt oder importiert', 'das willst du lernen')}${arrow('direkt, heute dran')}</div>
+        <div class="lw-col">${box('lw-src', 'Aus einem Paket', 'Genki, JLPT')}${arrow()}
           ${box('lw-wait', 'Ungeprüft', 'liegt hier, so lange du willst')}${arrow()}
           <div class="lw-pair">${box('lw-step', 'Einstufen', '„Kann ich“ → fertig<br>„Lernen“ → Lernschlange')}<span class="lw-or">oder</span>${box('lw-step', 'Neue lernen', `bis zu ${+S.settings.newPerDay || 15} am Tag als Karten,<br>beim ersten Mal auch „Kann ich schon“`)}</div>${arrow()}</div>
         <div class="lw-wide">${box('lw-queue', 'Lernschlange', 'kommt von selbst in „Jetzt wiederholen“ – „Nochmal“ lässt es hier')}${arrow('ab 2 Monaten Abstand')}
           ${box('lw-known', 'Kann ich', 'wird nicht mehr abgefragt')}</div></div>
         <div class="lw-legend small muted"><span><i class="lw-wait"></i> wartet auf dich</span><span><i class="lw-queue"></i> läuft von selbst</span><span><i class="lw-known"></i> geschafft</span></div></div>
       <div class="card"><h3>Was für welchen Bereich gilt</h3><div class="lw-rules">
-        ${row('sec-vocab', 'Vokabeln lesen', 'Der Weg oben, Japanisch → Deutsch.')}
-        ${row('sec-vocab', 'Einstufen › Nur aufräumen', 'Sortiert nur aus, was du schon kannst. „Noch offen“ lässt den Eintrag ungeprüft, in die Lernschlange kommt nichts.')}
-        ${row('sec-vocab', 'Vokabeln Deutsch → Japanisch', 'Derselbe Weg noch einmal. Er beginnt, sobald du das Wort lesen kannst; beim Einstufen kommt es erst, wenn das Lesen auf „Kann ich“ steht. Erst wenn beide Richtungen sitzen, zählt die Vokabel als „kann ich“.')}
-        ${row('sec-phrase', 'Ausdrücke', 'Genau wie Vokabeln: beide Richtungen. Deutsch → Japanisch beginnt, sobald du den Ausdruck lesen kannst.')}
-        ${row('sec-kanji', 'Kanji', 'Ungeprüfte holst du mit Einstufen oder „neue lernen“; setzt du ein Kanji selbst auf „Lernschlange“, ist es gleich heute dran. Das gilt fürs Lesen. Schreiben hat einen eigenen Lernstand: Frei wird ein Kanji, sobald du es lesen kannst („Kann ich“ oder einmal auf der Karte gewusst). Unter „Kanji schreiben“ fängst du mit „Neue schreiben“ an, danach kommt es von selbst wieder.')}
-        ${row('sec-grammar', 'Grammatik', 'Neue Punkte kommen höchstens zwei pro Tag aus „Ungeprüft“ in die Lernschlange und tauchen mit ein, zwei Aufgaben in „Jetzt wiederholen“ auf. Nach 60 Tagen heißt es „Kann ich“, danach gibt es alle paar Monate eine kurze Kontrolle – oder du wählst „Nicht mehr abfragen“.')}</div></div>
+        ${row('sec-vocab', 'Vokabeln und Ausdrücke', 'Beide gehen den Weg oben, zuerst Japanisch → Deutsch. Hat das Lesen eine Woche Abstand, kommt Deutsch → Japanisch von selbst dazu. „Kann ich“ heißt es erst, wenn beide Richtungen sitzen.')}
+        ${row('sec-vocab', 'Importierte Listen', 'Kommen normalerweise gleich in die Lernschlange. Beim Importieren kannst du stattdessen „erst zum Einstufen“ wählen, dann warten sie unter „Ungeprüft“.')}
+        ${row('sec-vocab', 'Einstufen', 'Sagst du beim Lesen „Kann ich“, wird das Wort dort nicht mehr abgefragt. Deutsch → Japanisch stufst du dafür eigens ein. Mit „Nur aufräumen“ sortierst du nur aus, was du kannst; in die Lernschlange kommt dabei nichts.')}
+        ${row('sec-kanji', 'Kanji lesen', 'Derselbe Weg: Ungeprüfte holst du mit Einstufen oder „Neue lernen“. Setzt du ein Kanji selbst auf „Lernschlange“, ist es heute dran.')}
+        ${row('sec-kanji', 'Kanji schreiben', 'Hat einen eigenen Lernstand. Frei wird ein Kanji, sobald du es lesen kannst („Kann ich“ oder einmal auf der Karte gewusst). Unter „Kanji schreiben“ fängst du mit „Neue schreiben“ an, danach kommt es von selbst wieder.')}
+        ${row('sec-grammar', 'Grammatik', 'Du legst einen Punkt auf seiner Seite selbst in die Lernschlange, dann ist er heute mit ein, zwei Aufgaben in „Jetzt wiederholen“ dran. Ab 2 Monaten Abstand heißt es „Kann ich“, danach gibt es alle paar Monate eine kurze Kontrolle – oder du wählst „Nicht mehr abfragen“.')}
+        ${row('sec-practice', 'Neue pro Tag', `Bis zu ${+S.settings.newPerDay || 15} neue Karten am Tag aus Einstufen, „Neue lernen“ und „Neue schreiben“ zusammen. Setzt du beim Einstufen mehr auf „Lernen“, verteilen sie sich auf die nächsten Tage. Eigenes, Importiertes und Grammatik zählen nicht mit.`)}</div></div>
       <div class="card"><h3>Frei üben</h3><p class="small" style="margin:0">Geht jederzeit und ändert nichts an Lernstand und Terminen: „Meine Lernschlange üben“ nimmt alles, was du gerade lernst, auch wenn heute nichts fällig ist. „Frei üben“ bei den <a href="#/ueben/karten">Karteikarten</a> geht eine beliebige Auswahl durch – auch Grammatik.</p></div></div>`;
   });
 
@@ -634,15 +624,12 @@
         ${setRow('Beim Aufdecken vorlesen', setTgl('ttsAuto', st.ttsAuto === 'on', 'on', '', 'Beim Aufdecken vorlesen'), 'Karteikarten lesen das Wort beim Umdrehen einmal vor – wie bei WaniKani. Auch in der Runde mit „Auto“ umschaltbar')}
       </div></div>
       <div class="card"><h3 class="row between">Lernen <a class="btn btn-sm btn-ghost" href="#/lernweg" title="Wo neue Einträge landen und wann etwas als „kann ich“ gilt">${icon('map')} So läuft das Lernen</a></h3><div class="set-list">
-        ${setRow('Neue Karten pro Tag', `<input class="input" type="number" min="1" max="100" data-s="newPerDay" value="${st.newPerDay}">`, 'Gilt für „Neue lernen“ und Einstufen → „Lernen“ zusammen. Was darüber hinausgeht, kommt an den nächsten Tagen dran. Eigene Wörter und Importe kommen immer sofort dazu')}
+        ${setRow('Neue Karten pro Tag', `<input class="input" type="number" min="1" max="100" data-s="newPerDay" value="${st.newPerDay}">`, 'Gilt für „Neue lernen“, „Neue schreiben“ und Einstufen → „Lernen“ zusammen. Was du beim Einstufen darüber hinaus auf „Lernen“ setzt, kommt an den nächsten Tagen dran. Eigene Wörter, Importe und Grammatik kommen immer sofort dazu')}
         ${setRow('Keine neuen ab … offenen Wiederholungen', `<input class="input" type="number" min="0" max="999" data-s="reviewBrake" value="${st.reviewBrake == null ? 80 : st.reviewBrake}">`, 'Stauen sich so viele fällige Karten, gibt es erst wieder Neues, wenn du aufgeholt hast. 0 = aus')}
-        ${App.checkOn() ? setRow('Wörter pro Einstufen-Runde', `<input class="input" type="number" min="3" max="100" data-s="checkBatch" value="${st.checkBatch || 15}">`) : ''}
-        ${setRow('Neues erst einstufen', setTgl('check', App.checkOn(), 'on', 'off', 'Neues erst einstufen'), 'Bekanntes aus Paketen aussortieren, bevor du es lernst. Aus: kein Einstufen-Knopf, Kanji liegen direkt in der Lernschlange')}
         ${setRow('Verben mit Partikel abfragen', setTgl('verbPattern', !!st.verbPattern, 'on', '', 'Verben mit Partikel abfragen'), 'Deutsch → Japanisch: „jemanden treffen → 人に会う“ statt „treffen → 会う“. Nur das Wort gilt dann als halb richtig')}
         ${setRow('„Kana üben“ auf der Startseite', setTgl('kanaHero', st.kanaHero === 'on', 'on', '', '„Kana üben“ auf der Startseite'), 'Knopf im Begrüßungsbereich: Hiragana und Katakana mit dem Stift schreiben')}
         <details class="set-more" data-kanji-adv><summary>Kanji: Lesen, Schreiben, Furigana</summary>
           ${setRow('Kanji-Schwerpunkt', `<select class="input" data-s="kanjiFocus">${[['both', 'Lesen und Schreiben'], ['write', 'Nur Schreiben'], ['read', 'Nur Lesen']].map(([k, l]) => `<option value="${k}" ${App.writeLogic.focus(st) === k ? 'selected' : ''}>${l}</option>`).join('')}</select>`, 'was Startseite und „fällig“ zeigen. Nur Schreiben: Lesen lernst du woanders (z. B. WaniKani)')}
-          ${writeSrcField()}
           ${setRow('Furigana auch über bekannten Kanji', setTgl('furiKnown', st.furiKnown === 'show', 'show', 'hide', 'Furigana auch über bekannten Kanji'), 'beim Abfragen. Aus: nur über Kanji, die du noch lernst')}
         </details>
         <details class="set-more" ${vac ? 'open' : ''}><summary>${icon('vacation')} Urlaubsmodus${vac ? ' <span class="set-on">ist an</span>' : ''}</summary>${App.pause.settingsField()}</details>
@@ -673,7 +660,7 @@
       const vo = e.target.closest('[data-voice]');
       if (vo) { JP.setVoice(vo.value); JP.speak('こんにちは、日本語を勉強しています。'); return; }
       const t = e.target.closest('[data-st]');
-      if (t) { const k = t.dataset.st; await App.saveSettings({ [k]: t.checked ? t.dataset.on : t.dataset.off }); if (k === 'check') App.render(true); return; }
+      if (t) { const k = t.dataset.st; await App.saveSettings({ [k]: t.checked ? t.dataset.on : t.dataset.off }); return; }
       const s = e.target.closest('[data-s]');
       if (s) { let v = s.value; if (s.type === 'number' || s.type === 'range') v = +v; await App.saveSettings({ [s.dataset.s]: v }); }
       const sn = e.target.closest('[data-sn]');
@@ -692,7 +679,6 @@
       if (b.matches('[data-sd]')) { const s = st.sources[+b.dataset.sd]; if (await App.confirm(`Quelle „${s.name}“ aus der Liste entfernen? Einträge behalten ihre Quelle.`, { ok: 'Entfernen' })) { st.sources.splice(+b.dataset.sd, 1); srcEdit = -1; await App.saveSettings({}); App.render(true); } }
       if (b.matches('[data-exp]')) App.backup.saveByHand();
       if (b.matches('[data-exp-light]')) App.exportData({ withFiles: false });
-      if (b.matches('[data-wsrc]')) { await App.saveSettings({ writeSource: b.dataset.wsrc }); App.render(true); }
       if (b.matches('[data-reset]')) {
         if (await App.confirm('Wirklich ALLE Daten (Einträge, Dateien, Notizen, Lernstand) löschen? Das kann nicht rückgängig gemacht werden. Mach vorher ein Backup!', { ok: 'Alles löschen' })) {
           await App.backup.detach(); // die Sicherung im Ordner bleibt, wie sie ist

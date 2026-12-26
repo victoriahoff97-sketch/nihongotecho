@@ -1198,6 +1198,9 @@ html.kb-open .mv-split.on.mv-narrow > .mv-side { top: auto; height: calc(var(--v
 .karten-sep { width: 1px; align-self: stretch; background: var(--line); margin: 4px 2px; }
 .karten-go { border-top: 1px solid var(--line); padding-top: 12px; }
 .karten-go .btn { padding-inline: 11px; } /* eine Zeile, auch wenn bei „Alles“ vierstellige Zahlen in den Knöpfen stehen */
+.go-grps { display: flex; flex-wrap: wrap; gap: 14px 26px; }
+.go-grp { display: grid; gap: 6px; align-content: start; min-width: 0; } /* „Zählt für deinen Lernstand“ | „Nur üben, ändert nichts“ */
+.go-lbl { font-size: 13px; font-weight: 700; color: var(--muted); }
 .karten-hint { background: var(--yamabuki-soft); border-radius: 10px; padding: 6px 6px 6px 12px; font-size: 14px; }
 .flash-stage { max-width: 760px; margin: 0 auto; }
 .flash {

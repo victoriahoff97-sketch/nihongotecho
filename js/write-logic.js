@@ -51,8 +51,7 @@
 
   // Schreib-Runde: fällige (älteste zuerst) + neue = freigeschaltet, aber noch nie geschrieben (Reihenfolge der Liste)
   // unlockedFn(item): eigene Freischalt-Regel (z. B. WaniKani ab Master); ohne sie gilt „kann ich lesen“.
-  // dueItems: woraus die fälligen kommen, wenn die Liste der neuen enger ist (Quelle in den Einstellungen) –
-  // Begonnenes bleibt fällig, auch wenn es nicht zur gewählten Quelle gehört
+  // dueItems: woraus die fälligen kommen, wenn die Liste der neuen enger ist (Kana: neue nur aus der gewählten Schrift, js/kana-logic.js)
   W.queue = (items, srs, now, unlockedFn, dueItems) => {
     const rec = (i) => srs.get(W.id(i.id));
     const ok = unlockedFn || ((i) => W.unlocked(srs, i.id));
@@ -74,9 +73,10 @@
   W.readyToWrite = (ids, fresh) => { const f = new Set(fresh.map((i) => i.id)); return ids.filter((id) => f.has(id)).length; };
 
   // Der gemeinsame Lernweg (ungeprüft → Lernschlange → kann ich) gilt für Vokabeln (beide Richtungen) und Ausdrücke:
-  // alles, was dort „lernen“ sagt, setzt queued – Einstufen, eigene Einträge, jede Bewertung. Kanji laufen wie bisher über die Lernschlange.
+  // alles, was dort „lernen“ sagt, setzt queued – Einstufen, eigene Einträge, jede Bewertung. Beim Kanji-Lesen gilt dasselbe (W.queueOnLearn).
   W.direct = (type) => type === 'vocab' || type === 'phrase';
   // Von Hand auf „Lernschlange“ gesetzt (Eintragsseite, Markierung in der Stunde, eigenes neues Kanji …): steckt gleich drin, heute fällig.
+  // Auch jede Bewertung setzt es (App.grade): was einmal in der Lernschlange ist, bleibt drin, auch nach „Nochmal“.
   // Bei Kanji gilt das fürs Lesen; Schreiben kommt weiter erst, wenn das Kanji lesbar ist.
   W.queueOnLearn = (type, id) => W.direct(type) || (type === 'kanji' && !W.isId(id));
   // Einmalig: Kanji, die schon auf „Lernschlange“ standen, aber noch auf „neue lernen“ warteten, kommen hinein –
@@ -129,6 +129,27 @@
       if (W.newUsed(srs, day) < per) return { nd: day, due: day };
     }
     return { nd: today, due: now };
+  };
+
+  // Womit das heutige Budget belegt ist: check = beim Einstufen auf „Lernen“ gesetzt (auch an früheren Tagen für heute vorgemerkt),
+  // open = davon heute noch nicht dran gewesen · next = erster Tag, an dem wieder Platz für Neues ist
+  W.newInfo = (srs, now, perDay) => {
+    const today = W.dayStart(now), end = W.dayEnd(now);
+    let check = 0, open = 0;
+    srs.forEach((s) => { if (!s || s.nd !== today || !s.checked) return; check++; if (!s.last && s.due <= end) open++; });
+    return { check, open, next: W.newSlot(srs, now, perDay, 0).nd };
+  };
+  // Tag für Hinweise: „morgen“ · „Donnerstag“ · „8. Januar“ (ab einer Woche)
+  W.dayName = (t, now) => {
+    const d = Math.round((W.dayStart(t) - W.dayStart(now)) / 864e5);
+    return d <= 0 ? 'heute' : d === 1 ? 'morgen' : new Date(t).toLocaleDateString('de-DE', d < 7 ? { weekday: 'long' } : { day: 'numeric', month: 'long' });
+  };
+  // Ende einer Einstufen-Runde: wie sich die auf „Lernen“ gesetzten Karten (recs) verteilen; leer, wenn alle heute dran sind
+  W.spreadText = (recs, now) => {
+    const today = W.dayStart(now), later = recs.filter((s) => s && s.nd > today).map((s) => s.nd).sort((a, b) => a - b);
+    if (!later.length) return '';
+    const first = W.dayName(later[0], now), last = W.dayName(later[later.length - 1], now), n = recs.length - later.length;
+    return n ? `: ${n} heute, der Rest ${first === last ? '' : 'bis '}${last}` : first === last ? `: dran ab ${first}` : `: verteilt von ${first} bis ${last}`;
   };
 
   // Gemischte Runde („Jetzt wiederholen“): alles Fällige durcheinander. entries: { it, kind: 'read' | 'active' | 'write' }.
@@ -201,6 +222,44 @@
   // needsCheck(it): wird der Eintrag überhaupt eingestuft? Eigene Wörter gehen wie beim Lesen direkt in die Lernschlange.
   // Lesbar ist auch jede aus WaniKani angelegte Vokabel (_wk): sie kommt erst in die App, wenn sie dort ab Master sitzt
   W.readable = (srs, it) => (it.type === 'vocab' && !!it._wk) || W.unlocked(srs, it.id);
+  // Von selbst kommt die Gegenrichtung erst, wenn das Lesen sitzt: Abstand ab einer Woche (Stufe „Wächst“) oder „Kann ich“
+  W.ACTIVE_IVL = 7;
+  W.activeReady = (srs, it) => {
+    const s = srs.get(it.id);
+    return (it.type === 'vocab' && !!it._wk) || W.isKnown(s) || (W.unlocked(srs, it.id) && s.ivl >= W.ACTIVE_IVL);
+  };
+  // Was in der Lernschlange ist, kommt in beide Richtungen: der Aktiv-Stand, der jetzt entstehen (oder aus dem Vormerken heraus) soll, sonst null.
+  // Fällig ab morgen – heute hat man das Wort gerade gesehen. „Kann ich“ beim Einstufen bleibt außen vor: dort wird Deutsch → Japanisch eigens eingestuft.
+  W.activeFollow = (it, srs, now) => {
+    if (!it || !W.direct(it.type)) return null;
+    const r = srs.get(it.id), w = srs.get(W.id(it.id));
+    if (!W.inQueue(r) || W.isKnown(r) || !W.activeReady(srs, it)) return null;
+    const due = W.dayEnd(now) + 1;
+    if (!w) return { id: W.id(it.id), check: 'learn', ivl: 0, ease: 2.5, reps: 0, lapses: 0, due, last: 0, checked: now, queued: 1 };
+    if (!w.pre || w.last) return null;
+    const n = Object.assign({}, w, { queued: 1, due: Math.max(w.due || 0, due) });
+    delete n.pre;
+    return n;
+  };
+  // Einmaliger Umzug auf diese Regel (js/vocabcheck.js queueRulesMigrate): fehlende Gegenrichtungen, höchstens perDay pro Tag ab heute ·
+  // Kanji, die über „Neue lernen“ kamen, bekommen den Vermerk „in der Lernschlange“ – ihre Termine bleiben
+  W.queueRulesPlan = (items, srs, now, perDay) => {
+    const today = W.dayStart(now), per = Math.max(1, +perDay || 15), out = [];
+    let n = 0;
+    items.forEach((it) => {
+      if (it.type === 'kanji') {
+        const s = srs.get(it.id);
+        if (s && !it._wk && !s.queued && s.check !== 'unchecked' && !W.isKnown(s) && (s.reps > 0 || s.lapses > 0)) out.push(Object.assign({}, s, { queued: 1 }));
+        return;
+      }
+      const w = srs.has(W.id(it.id)) ? null : W.activeFollow(it, srs, now);
+      if (!w) return;
+      const day = Math.floor(n++ / per);
+      w.due = day ? W.dayStart(today + day * 864e5 + 3 * 36e5) : now; // +3 h: Sommerzeit-Wechsel
+      out.push(w);
+    });
+    return out;
+  };
   W.activeStatus = (srs, it, needsCheck) => {
     const s = srs.get(W.id(it.id));
     if (s) return W.isKnown(s) ? 'known' : 'learn';
@@ -212,9 +271,9 @@
   W.activeOpen = (srs, it, needsCheck) => W.activeStatus(srs, it, needsCheck) === 'unchecked'
     && ((it.type === 'vocab' && !!it._wk) || W.isKnown(srs.get(it.id)));
   // Aktiv-Runde: fällige (älteste zuerst) + neue = lesbar, aber noch nicht in der Aktiv-Lernschlange – ob eingestuft oder nicht (Reihenfolge der Liste)
-  // Vorgemerkt (pre): schon fürs Lernen vorgesehen, bevor das Wort lesbar ist (Einstufen pro Lektion, eigene Wörter) – Karten kommen erst, wenn es lesbar ist
-  // In der Aktiv-Lernschlange: schon gewusst – oder beim Einstufen auf „Lernen“ gesetzt (queued); Vorgemerktes erst, wenn das Wort lesbar ist
-  W.activeAsked = (srs, it) => { const s = srs.get(W.id(it.id)); return !!s && (s.reps > 0 || (!!s.queued && !(s.pre && !W.readable(srs, it)))); };
+  // Vorgemerkt (pre): schon fürs Lernen vorgesehen, bevor das Wort sitzt (Einstufen „Beide“, eigene Wörter) – die Karte kommt mit W.activeReady
+  // In der Aktiv-Lernschlange: schon gewusst – oder auf „Lernen“ gesetzt (queued); Vorgemerktes erst ab W.activeReady. War die Karte schon dran (last), bleibt sie drin.
+  W.activeAsked = (srs, it) => { const s = srs.get(W.id(it.id)); return !!s && (s.reps > 0 || (!!s.queued && !(s.pre && !s.last && !W.activeReady(srs, it)))); };
   W.activeQueue = (items, srs, now, needsCheck) => {
     const rec = (i) => srs.get(W.id(i.id));
     const due = items.filter((i) => { const s = rec(i); return W.activeAsked(srs, i) && !W.isKnown(s) && s.due <= now; }).sort((a, b) => rec(a).due - rec(b).due);
@@ -239,7 +298,7 @@
   };
   // Einmaliger Umzug auf den gemeinsamen Lernweg: was bei Vokabeln und Ausdrücken bisher im alten Lernstapel wartete, kommt in die Lernschlange.
   // Lesen: eingestuft/angelegt, aber nie gewusst · eigene Einträge ohne Lernstand. Aktiv (nur Vokabeln): dasselbe unter „w:<Id>“;
-  // eigene Wörter ohne Aktiv-Stand werden vorgemerkt (pre) und kommen, sobald sie lesbar sind.
+  // eigene Wörter ohne Aktiv-Stand werden vorgemerkt (pre) und kommen, sobald das Lesen sitzt (W.activeReady).
   // Gestaffelt, damit keine Riesenrunde entsteht: perDay Karten pro Tag – erst das Lesen, dann Deutsch → Japanisch, je in der Reihenfolge der Liste. Liefert die zu speichernden Einträge;
   // was schon passt, fehlt darin – ein zweiter Lauf ändert nichts.
   W.lernwegPlan = (items, srs, isOwn, now, perDay) => {

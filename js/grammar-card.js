@@ -23,18 +23,8 @@
   const points = () => App.itemsOf('grammar').filter((it) => M.hasTasks(tasks(), it.id)).sort((a, b) => lessonNum(a) - lessonNum(b) || levelNum(a) - levelNum(b) || App.ord(a) - App.ord(b));
   const noteChange = () => { if (App.backup && App.backup.noteChange) App.backup.noteChange(); };
 
-  // Wartende Punkte freigeben (höchstens 2 neue pro Tag) und die geänderten Einträge speichern
-  App.grammarRelease = () => {
-    const ids = GS.release(points().map((it) => get(it.id)).filter(Boolean), Date.now());
-    if (!ids.length) return ids;
-    const changed = ids.map(get);
-    changed.forEach((s) => S.srs.set(s.id, s));
-    App.db.putMany('srs', changed).catch((e) => console.error(e));
-    noteChange();
-    return ids;
-  };
-  // Heute fällige Grammatikpunkte (vorher freigeben)
-  App.grammarDue = () => { App.grammarRelease(); return M.due(points(), get, tasks(), W.dayEnd(Date.now())); };
+  // Heute fällige Grammatikpunkte
+  App.grammarDue = () => M.due(points(), get, tasks(), W.dayEnd(Date.now()));
   // „Lernschlange üben“: alles, was gerade gelernt wird (frei, ändert nichts)
   App.grammarLearning = () => M.learning(points(), get, tasks());
   App.grammarEntries = (items) => M.entries(items, get, tasks(), S.settings.gramTaskSeen);
@@ -56,7 +46,7 @@
     await App.db.putMany('srs', list);
     noteChange();
   };
-  // Lernstand-Knöpfe im Grammatikeintrag: Ungeprüft = Eintrag weg · Lernschlange = einreihen (höchstens 2 neue pro Tag werden fällig)
+  // Lernstand-Knöpfe im Grammatikeintrag: Ungeprüft = Eintrag weg · Lernschlange = heute dran
   // · Kann ich = von Hand gesetzt, erste Kontrolle in 120–180 Tagen. Was schon so steht, bleibt unverändert.
   App.setGrammarStatus = async (id, st) => {
     if (GS.status(get(id)) === st) return;
@@ -69,20 +59,14 @@
     const now = Date.now();
     await save([GS.setOff(get(id) || GS.markKnown(id, now), off, now)]);
   };
-  // „Ganze Lektion in Lernschlange“: nur ungeprüfte Punkte mit Aufgaben; gibt die eingereihten Ids zurück
-  App.grammarLessonEnqueue = async (items) => {
-    const list = GS.lessonEnqueue(S.srs, items.filter((it) => App.grammarHasTasks(it.id)).map((it) => it.id), Date.now());
-    await save(list);
-    return list.map((s) => s.id);
-  };
   // Zeile unter dem Lernstand: Stufe und nächster Termin
   const STAGE = { new: 'Neu', keimt: 'Keimt', waechst: 'Wächst', blueht: 'Blüht' };
   App.grammarNote = (id) => {
     const s = get(id), st = GS.status(s);
     if (s && s.off) return 'Nicht mehr abfragen – steht fest auf „Kann ich“';
     if (st === 'known') return s && s.chance ? `zweite Chance am ${App.fmtDate(s.chance)}` : s && s.ctl ? `nächste Kontrolle am ${App.fmtDate(s.ctl)}` : 'Kann ich';
-    if (st === 'learn') return `${STAGE[GS.stage(s)] || 'Neu'} · ${s.gnew ? 'wartet – höchstens 2 neue Punkte pro Tag' : 'nächste Wiederholung ' + App.fmtDate(s.due)}`;
-    return App.grammarHasTasks(id) ? 'noch ungeprüft – „Lernschlange“ holt den Punkt in „Jetzt wiederholen“' : 'Noch keine Aufgaben';
+    if (st === 'learn') return `${STAGE[GS.stage(s)] || 'Neu'} · nächste Wiederholung ${App.fmtDate(s.due)}`;
+    return App.grammarHasTasks(id) ? 'noch ungeprüft – „Lernschlange“ holt den Punkt heute in „Jetzt wiederholen“' : 'Noch keine Aufgaben';
   };
   // Ergebnis eines Punkts eintragen (alle Aufgaben beantwortet)
   App.gradeGrammar = async (id, results) => {

@@ -51,13 +51,10 @@
     if (best && best.passed) return 'passed';
     return L.unlocked(pct) ? 'open' : 'locked';
   };
-  // Fehler zurück: was mit einem Eintrag passiert – [welche Karte, Lernstand, Zusatz] (active = Deutsch → Japanisch)
+  // Fehler zurück: was mit einem Eintrag passiert – [welche Karte, Lernstand, Zusatz]. Nur das Lesen (Japanisch → Deutsch) beginnt von vorn;
+  // Deutsch → Japanisch prüft keine Frage, der Stand bleibt also.
   // Grammatik läuft nicht über setCheck, sondern über L.grammarBack (eigene Grammatik-Lernschlange)
-  L.backOps = (it, direct) => {
-    if (it.type === 'grammar') return [];
-    const q = ['self', 'learn', { queued: 1 }];
-    return direct ? [q, ['active', 'learn', { queued: 1 }]] : [q];
-  };
+  L.backOps = (it) => (it.type === 'grammar' ? [] : [['self', 'learn', { queued: 1 }]]);
   // Fehler zurück für einen Grammatikpunkt: neuer Lernstand-Eintrag oder null (= unverändert lassen).
   // Ungeprüft → in die Lernschlange (nur mit Aufgaben) · Lernschlange → wie ein Fehler, bald fällig
   // · Kann ich → wie eine falsche Kontrolle (zweite Chance) · „Nicht mehr abfragen“ → bleibt

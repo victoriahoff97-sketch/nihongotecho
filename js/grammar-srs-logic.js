@@ -2,7 +2,8 @@
    Grammatikpunkte haben einen eigenen Lernstand: Ungeprüft → Lernschlange → Kann ich.
    Pro Punkt zählt ein Paar Aufgaben; „Kann ich“ wird in 4–6 Monaten kontrolliert (1 Aufgabe),
    bei einem Fehler gibt es nach 7 Tagen eine zweite Chance (2 Aufgaben).
-   Eintrag: { id, check, ivl, ease, reps, lapses, due, last, queued?, gnew?, gnd?, ctl?, chance?, off? } */
+   Eintrag: { id, check, ivl, ease, reps, lapses, due, last, queued?, ctl?, chance?, off? }
+   (gnew/gnd: alt, bis 2026-12-26 warteten neue Punkte auf ihre Freigabe – G.unwaitPlan) */
 'use strict';
 (function (App) {
   const G = App.grammarSrs = {};
@@ -12,7 +13,6 @@
   G.CTL_MIN = 120; // Kontrolle eines gewussten Punktes frühestens nach 120 Tagen …
   G.CTL_MAX = 180; // … spätestens nach 180 Tagen
   G.CHANCE_DAYS = 7; // zweite Chance nach einem Fehler in der Kontrolle
-  G.NEW_PER_DAY = 2; // neue Punkte, die pro Tag aus dem Wartestand freigegeben werden
 
   const dayStart = (t) => { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); };
   const tomorrow = (t) => { const d = new Date(t); d.setHours(24, 0, 0, 0); return d.getTime(); };
@@ -39,19 +39,8 @@
     return q === 'neu' ? 'new' : q;
   };
 
-  G.enqueue = (id, now) => ({ id, check: 'learn', queued: 1, ivl: 0, ease: 2.5, reps: 0, lapses: 0, due: now, gnew: 1, last: now });
-
-  // „Ganze Lektion in Lernschlange“: nur Ungeprüfte einreihen (Lernschlange und Kann ich bleiben, wie sie sind).
-  // srs = Map-artig (get(id)); gibt die neuen Einträge zurück (jede Id höchstens einmal)
-  G.lessonEnqueue = (srs, ids, now) => {
-    const seen = new Set(), out = [];
-    for (const id of ids || []) {
-      if (seen.has(id)) continue;
-      seen.add(id);
-      if (G.status(srs.get(id)) === 'unchecked') out.push(G.enqueue(id, now));
-    }
-    return out;
-  };
+  // Von Hand auf „Lernschlange“ gesetzt: heute dran, wie bei Vokabeln und Kanji
+  G.enqueue = (id, now) => ({ id, check: 'learn', queued: 1, ivl: 0, ease: 2.5, reps: 0, lapses: 0, due: now, last: now });
 
   const toKnown = (s, now, rnd) => {
     const n = Object.assign({}, s, { check: 'known', ctl: ctlAt(now, rnd), last: now });
@@ -66,24 +55,18 @@
       if (s.chance != null) return s.chance <= now; // zweite Chance ersetzt die Kontrolle
       return s.ctl != null && s.ctl <= now;
     }
-    if (G.status(s) !== 'learn' || s.gnew) return false;
+    if (G.status(s) !== 'learn') return false;
     return s.due <= now;
   };
 
-  // Gibt pro Tag höchstens NEW_PER_DAY wartende Punkte frei (Reihenfolge der Liste = Lektion/Seed).
-  // Ändert die Einträge direkt: gnew weg, gnd = Tagesbeginn (Zähler), due = now. Gibt die ids zurück.
-  G.release = (srsList, now) => {
-    const day = dayStart(now);
-    let free = G.NEW_PER_DAY - srsList.filter((s) => s && s.gnd === day).length;
-    const ids = [];
-    for (const s of srsList) {
-      if (free <= 0) break;
-      if (!s || !s.gnew) continue;
-      delete s.gnew; s.gnd = day; s.due = now;
-      ids.push(s.id); free--;
-    }
-    return ids;
-  };
+  // Einmalig: Punkte, die noch auf ihre Freigabe warteten, sind jetzt richtig in der Lernschlange – zwei pro Tag ab heute, damit nicht
+  // alle auf einmal kommen (Reihenfolge der Liste). Gibt die neuen Einträge zurück.
+  G.unwaitPlan = (srsList, now) => srsList.filter((s) => s && s.gnew).map((s, i) => {
+    const n = Object.assign({}, s), day = Math.floor(i / 2);
+    delete n.gnew;
+    n.due = day ? dayStart(dayStart(now) + day * DAY + 3 * 36e5) : now; // +3 h: Sommerzeit-Wechsel
+    return n;
+  });
 
   G.tasksNeeded = (s) => (s && G.status(s) === 'known' && !s.chance && !s.off ? 1 : 2);
 
@@ -136,7 +119,7 @@
     return G.knownIds(srs, gids).length ? 'ask' : 'silent';
   };
   G.shouldAsk = (settings, srs, gids) => G.askState(settings, srs, gids) === 'ask';
-  // choice: 'queue' (Lernschlange, schon bekannt → ohne gnew, gleichmäßig über 14 Tage fällig) · 'keep' (Kann ich, Kontrolle in 4–6 Monaten)
+  // choice: 'queue' (Lernschlange, gleichmäßig über 14 Tage fällig) · 'keep' (Kann ich, Kontrolle in 4–6 Monaten)
   // · 'unchecked' (Einträge löschen – der Aufrufer löscht knownIds). Gibt die neu zu speichernden Einträge zurück.
   G.migratePlan = (srs, gids, choice, now, rnd) => {
     const ids = G.knownIds(srs, gids);
@@ -144,7 +127,6 @@
     if (choice !== 'queue') return [];
     return ids.map((id, i) => {
       const s = G.enqueue(id, now);
-      delete s.gnew;
       s.due = now + Math.floor(i * G.MIGRATE_DAYS / ids.length) * DAY;
       return s;
     });

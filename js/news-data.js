@@ -7,6 +7,16 @@
 (function (App) {
   App.NEWS = [
     {
+      id: '2026-12-26-lernregeln', date: '26. Dezember',
+      items: [
+        { t: 'Beide Richtungen kommen von selbst', d: 'Jedes Wort in der Lernschlange kommt jetzt auch Deutsch → Japanisch dran, sobald es beim Lesen eine Woche Abstand hat. Das gilt auch für importierte Listen.' },
+        { t: 'Kein Fortschritt geht mehr verloren', d: 'Ein zweiter Tipp auf „Lernschlange“ setzt ein Wort nicht mehr zurück. Nach einer Prüfung beginnt nur das Lesen von vorn, Deutsch → Japanisch behält seinen Stand.' },
+        { t: 'Neue Kanji ohne Einstufen', d: 'Karteikarten › Kanji › „Neue lernen“ bringt jetzt auch ungeprüfte Kanji, Lektion für Lektion. Kennst du eins schon, tippst du auf „Kann ich schon“.' },
+        { t: 'Grammatik ist sofort dran', d: 'Setzt du einen Grammatikpunkt auf „Lernschlange“, kommt er noch heute. Die Grenze von zwei pro Tag und der Knopf für ganze Lektionen sind weg.' },
+        { t: 'Weniger Einstellungen, klarere Knöpfe', d: 'Bei den Karteikarten siehst du, was für den Lernstand zählt und was nur Üben ist. Einstufen ist immer an, Kanji zum Schreiben kommen aus allen Quellen.' },
+      ],
+    },
+    {
       id: '2026-12-26-gleich-geschrieben', date: '26. Dezember',
       items: [
         { t: 'Gleich geschrieben, anderes Wort', d: 'そば „neben“ und そば „Nudeln“ bleiben zwei Vokabeln, auch wenn du eine Sicherung auf einem neuen Gerät einspielst. Dein Lernstand bleibt bei beiden.' },

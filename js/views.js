@@ -155,7 +155,7 @@
   // schmale Balken je Bereich (Vokabeln · Kanji · Grammatik) – ohne Zahlen, die stehen im Tooltip
   const miniBars = (p, qs) => `<div class="mini-bars">${p.types.map((t) => { const c = p.pc[t]; return `<a href="${TYPE_INFO[t][1]}?${qs}" title="${c.known} von ${c.total} kann ich · ${c.queue} in der Lernschlange · ${c.open} ungeprüft">${TYPE_INFO[t][0]}</a>${progBar(c, 'thin')}`; }).join('')}</div>`;
   // Die zwei Knöpfe je Karte – alles, was nicht von selbst kommt:
-  // „neue lernen“ holt Neues in die Lernschlange – bei Vokabeln aus dem Ungeprüften, bei Kanji aus der Lernschlange (erst Lesen: Vokabeln, Kanji – dann Deutsch → Japanisch),
+  // „neue lernen“ holt Neues in die Lernschlange – Ungeprüftes, Lektion für Lektion (erst Lesen: Vokabeln, Kanji – dann Deutsch → Japanisch),
   // „einstufen“ geht durch, was noch nicht eingestuft ist (Vokabeln lesen, Kanji, Deutsch → Japanisch). Grammatik hat nur den Haken von Hand.
   const qsObj = (qs) => Object.fromEntries(new URLSearchParams(qs));
   const cardBtns = (sets, qs) => {
@@ -546,7 +546,7 @@
         <a href="#/kanji?st=known" style="text-decoration:none"><b style="font-size:26px;color:var(--matcha)">${c.known}</b> kann ich</a>
         <a href="#/kanji?st=learn" style="text-decoration:none"><b style="font-size:26px;color:var(--ai)">${c.learn}</b> in der Lernschlange</a>
         <a href="#/kanji?mark=${encodeURIComponent(App.MARK_CLASS)}" style="text-decoration:none"><b style="font-size:26px;color:var(--shu)">${inClass}</b> im Unterricht</a>
-        ${App.checkOn() ? `<a class="small muted" href="#/kanji?st=unchecked" style="text-decoration:none"><b style="font-size:16px">${c.unchecked}</b> ungeprüft</a>` : ''}</div>
+        <a class="small muted" href="#/kanji?st=unchecked" style="text-decoration:none"><b style="font-size:16px">${c.unchecked}</b> ungeprüft</a></div>
         <div class="row">${focus === 'write' ? '' : repeatBtn('play', App.cardQueue({ type: 'kanji', dir: 'jp' }).due.length, '#/ueben/karten?type=kanji&dir=jp&round=due')}${c.unchecked ? `<a class="btn" href="#/ueben/einstufen?type=kanji&auto=1">${icon('check')} Nächste ${Math.min(c.unchecked, S.settings.checkBatch || 15)} einstufen</a>` : ''}</div></div>
         <div class="progress" style="display:flex;height:10px;margin-top:12px"><i style="width:${pc(c.known)}%;background:var(--matcha);border-radius:0"></i><i style="width:${pc(c.learn)}%;background:var(--ai);border-radius:0"></i></div>
         ${(() => { if (focus === 'read') return ''; const w = App.writeLogic.counts(wq.items, S.srs, wq.unlocked); const newN = Math.min(wq.fresh.length, App.newLeft()); return `<div class="row between" style="margin-top:14px;padding-top:12px;border-top:1px solid var(--line)"><div class="row" style="gap:22px"><b>Schreiben</b>
@@ -592,7 +592,7 @@
     const cardsQs = new URLSearchParams(Object.fromEntries(Object.entries({ type: 'vocab', src: q.src, l: q.l, lvl: q.lvl, pos: q.pos }).filter(([, v]) => v))).toString();
     const vOpen = App.checkOpen(filterItems(all, { src: q.src, l: q.l, lvl: q.lvl }).filter((i) => App.posMatch(i, q.pos))), unchecked = vOpen.n;
     view.innerHTML = `<div class="${sec.cls} ${App.furiClass()}">${pageHead(sec, 'Alle Wörter mit Lesung, Kanji, Übersetzung und Beispielsätzen – nach Quelle und Lektion sortiert.',
-      `${App.checkOn() ? `<a class="btn" href="#/ueben/einstufen?${cardsQs.replace(/type=vocab&?/, '')}${vOpen.dir ? '&dir=de' : ''}">${icon('check')} Einstufen${unchecked ? ` <span class="badge">${unchecked}</span>` : ''}</a>` : ''}<a class="btn" href="#/ueben/karten?${cardsQs}">${icon('practice')} Karteikarten</a><button class="btn btn-sec" data-new="vocab">${icon('plus')} Vokabel</button>${pageMore(`<button class="btn" data-action="import-vocab">${icon('upload')} Wortliste importieren</button><a class="btn" href="#/saetze">${icon('sparkle')} Sätze zuordnen</a>`)}`)}
+      `<a class="btn" href="#/ueben/einstufen?${cardsQs.replace(/type=vocab&?/, '')}${vOpen.dir ? '&dir=de' : ''}">${icon('check')} Einstufen${unchecked ? ` <span class="badge">${unchecked}</span>` : ''}</a><a class="btn" href="#/ueben/karten?${cardsQs}">${icon('practice')} Karteikarten</a><button class="btn btn-sec" data-new="vocab">${icon('plus')} Vokabel</button>${pageMore(`<button class="btn" data-action="import-vocab">${icon('upload')} Wortliste importieren</button><a class="btn" href="#/saetze">${icon('sparkle')} Sätze zuordnen</a>`)}`)}
       ${tabsHtml(q, items.length, files.length, App.GK_TAB(false) + App.GB_TAB(false))}
       <div class="toolbar">${filterInput(q, 'In Vokabeln suchen …')}
         <div class="filter-row">${App.sourceSelect(all, q.src)}${App.lessonSelect(all.filter((i) => App.srcMatch(i, q.src)), q.l)}
@@ -733,8 +733,8 @@
           ${it.tags && it.tags.length ? `<dt>Schlagwörter</dt><dd>${App.tagsHtml(it.tags)}</dd>` : ''}
           <dt>Lesen <small class="muted" style="font-weight:400">Japanisch → Deutsch</small></dt><dd><div class="seg" data-vst>${App.statusChoices(it).map(([k, s]) => `<button class="${App.vocabStatus(it.id) === k ? 'on' : ''}" data-v="${k}" style="color:${s.color}">${s.dot} ${s.label}</button>`).join('')}</div>
             <div class="small muted" style="margin-top:4px">${App.writeLogic.inQueue(srs) ? App.srsNote(srs) : App.vocabStatus(it.id) === 'learn' ? 'kommt mit „neue lernen“ in die Lernschlange' : it._wk ? `bei WaniKani gelernt${(() => { const w = App.wk.vInfo(it); return w ? ` (Level ${w.level} · ${w.name})` : ''; })()} – wird hier nur Deutsch → Japanisch gefragt` : 'noch ungeprüft – einstufen oder „neue lernen“ holt es in die Lernschlange'}</div></dd>
-          <dt>Aktiv <small class="muted" style="font-weight:400">Deutsch → Japanisch</small></dt><dd>${(() => { const ast = App.activeStatus(it), as = App.srsOf(App.writeLogic.id(it.id)); return `<div class="seg" data-ast>${App.statusChoices(it).map(([k, s]) => `<button class="${ast === k ? 'on' : ''}" data-v="${k}" style="color:${s.color}">${s.dot} ${s.label}</button>`).join('')}</div>
-            <div class="small muted" style="margin-top:4px">${ast === 'locked' ? 'kommt dran, sobald du das Wort lesen kannst' : App.writeLogic.activeAsked(S.srs, it) ? App.srsNote(as) : ast === 'learn' ? 'kommt mit „neue lernen“ in die Lernschlange' : 'noch ungeprüft – einstufen oder „neue lernen“ holt es in die Lernschlange'}</div>`; })()}</dd></dl></div>
+          <dt>Aktiv <small class="muted" style="font-weight:400">Deutsch → Japanisch</small></dt><dd>${(() => { const ast = App.activeStatus(it); return `<div class="seg" data-ast>${App.statusChoices(it).map(([k, s]) => `<button class="${ast === k ? 'on' : ''}" data-v="${k}" style="color:${s.color}">${s.dot} ${s.label}</button>`).join('')}</div>
+            <div class="small muted" style="margin-top:4px">${App.activeNote(it)}</div>`; })()}</dd></dl></div>
         ${(it.contexts || []).length ? `<div class="section-title">Kontext – wo du das Wort gefunden hast</div>${it.contexts.map((c) => { const s = c.sessionId && App.item(c.sessionId); const o = !s && c.itemId && App.item(c.itemId); const x = !s && !o && c.exerciseId; return `<div class="ctx"><div class="small"><b>${s ? `<a href="${App.link(s)}">授業 ${esc(s.number ? 'Stunde ' + s.number : s.title || 'Unterricht')}</a>` : o ? `<a href="${App.link(o)}">${esc(c.label || 'Anwenden')}</a>` : x ? `<a href="#/aufgabe/${encodeURIComponent(x)}">${esc(c.label || 'Buchaufgabe')}</a>` : esc(c.label || 'Notiz')}</b> · ${App.fmtDate(c.date)}</div>${c.text ? `<div class="jp-s" lang="ja">${App.highlightWord(c.text, it)}</div>` : ''}</div>`; }).join('')}` : ''}
         ${App.nuanceBox(it)}
         ${App.useHtml(it)}
@@ -744,8 +744,8 @@
         ${App.attachmentsHtml(it)}
       </div>${App.sideAside(App.relatedHtml(it) || '<div class="card muted small">Noch keine verwandten Einträge. Mit „Verknüpfen“ kannst du selbst Verbindungen herstellen.</div>')}</div></div>`;
     App.hydrateThumbs(view);
-    view.querySelector('[data-vst]').onclick = async (e) => { const b = e.target.closest('[data-v]'); if (b) { const snap = App.srsSnap([it.id]); await App.setCheck(it.id, b.dataset.v); App.undoToast('Lernstand: ' + App.statusInfo(it, b.dataset.v).label, snap, () => App.render(true)); App.render(true); } };
-    view.querySelector('[data-ast]').onclick = async (e) => { const b = e.target.closest('[data-v]'); if (b) { const snap = App.srsSnap([App.writeLogic.id(it.id)]); await App.setCheck(App.writeLogic.id(it.id), b.dataset.v); App.undoToast('Aktiv-Lernstand: ' + App.statusInfo(it, b.dataset.v).label, snap, () => App.render(true)); App.render(true); } };
+    view.querySelector('[data-vst]').onclick = async (e) => { const b = e.target.closest('[data-v]'); if (b && !App.statusIs(it, b.dataset.v)) { const snap = App.srsSnap([it.id]); await App.setCheck(it.id, b.dataset.v); App.undoToast('Lernstand: ' + App.statusInfo(it, b.dataset.v).label, snap, () => App.render(true)); App.render(true); } };
+    view.querySelector('[data-ast]').onclick = async (e) => { const b = e.target.closest('[data-v]'); if (b && !App.statusIs(it, b.dataset.v, true)) { const snap = App.srsSnap([App.writeLogic.id(it.id)]); await App.setCheck(App.writeLogic.id(it.id), b.dataset.v); App.undoToast('Aktiv-Lernstand: ' + App.statusInfo(it, b.dataset.v).label, snap, () => App.render(true)); App.render(true); } };
     const exs = view.querySelector('[data-exs]');
     if (exs) exs.onclick = (e) => { const b = e.target.closest('[data-ex-phrase]'); if (b) App.exampleToPhrase(it.examples[+b.dataset.exPhrase]); };
   });
@@ -774,29 +774,13 @@
     else if (!items.length) body.innerHTML = '<div class="empty-state"><div class="big">文</div><h3>Keine Grammatik gefunden</h3></div>';
     else {
       let html = '';
-      // „Ganze Lektion in Lernschlange“: alle ungeprüften Punkte der Lektion mit Aufgaben – auch die, die der Filter gerade ausblendet
-      const lessonOpen = (key) => all.filter((i) => lessonKey(i) === key && App.vocabStatus(i.id) === 'unchecked' && App.grammarHasTasks(i.id));
-      const lessonBtn = (key, isLesson) => {
-        const jlpt = /^JLPT N\d$/.test(key); // Punkte eines JLPT-Pakets, die es bei Genki nicht gibt
-        const n = isLesson && (jlpt || / · Lektion /.test(key)) ? lessonOpen(key).length : 0;
-        return n ? `<button class="btn btn-sm" data-lesson-queue="${esc(key)}" title="${n} ungeprüfte ${n === 1 ? 'Punkt' : 'Punkte'} ${jlpt ? 'aus ' + esc(key) : 'dieser Lektion'} in die Lernschlange – höchstens 2 neue werden pro Tag fällig">${icon('plus')} ${jlpt ? 'Alle' : 'Ganze Lektion'} in Lernschlange</button>` : '';
-      };
       (App.listSort.isLevel(sortK) ? App.levelGroups(items) : groupBySource(items, q.src)).forEach((list, key) => {
         const isLesson = key === lessonKey(list[0]);
         // Genki-Lektion: passende Folgen von Japanese with Shun (js/shun.js) unter der Überschrift
         const shun = App.shunUi && isLesson ? App.shunUi.lessonBox(list[0].source, +list[0].lesson) : '';
-        html += `<div class="group-head"><h2>${esc(key)}</h2><span class="badge">${list.length}</span><span class="line"></span>${lessonBtn(key, isLesson)}</div>${shun}<div class="grid cols-3">${list.map(App.grammarCard).join('')}</div>`;
+        html += `<div class="group-head"><h2>${esc(key)}</h2><span class="badge">${list.length}</span><span class="line"></span></div>${shun}<div class="grid cols-3">${list.map(App.grammarCard).join('')}</div>`;
       });
       body.innerHTML = html;
-      body.querySelectorAll('[data-lesson-queue]').forEach((b) => {
-        b.onclick = async () => {
-          const ids = lessonOpen(b.dataset.lessonQueue).map((i) => i.id);
-          const snap = App.srsSnap(ids);
-          const done = await App.grammarLessonEnqueue(ids.map((id) => App.item(id)));
-          App.render(true);
-          if (done.length) App.undoToast(`${done.length} ${done.length === 1 ? 'Grammatikpunkt' : 'Grammatikpunkte'} in der Lernschlange – höchstens 2 neue pro Tag`, snap, () => App.render(true));
-        };
-      });
     }
     App.hydrateThumbs(body);
     bindFilter(view);
@@ -816,7 +800,6 @@
     // vor/zurück in der Reihenfolge der Grammatikliste (Quelle, Lektion, Buchreihenfolge)
     const hopNav = App.detailHop(it, App.itemsOf('grammar').slice().sort(byLesson), lessonKey, (x) => esc(x.title), 'Grammatikpunkt');
     // Lernstand: Ungeprüft · Lernschlange · Kann ich (ohne Aufgaben keine Lernschlange) + Schalter „Nicht mehr abfragen“
-    App.grammarRelease(); // wartende Punkte freigeben, damit die Zeile darunter stimmt („wartet“ / „nächste Wiederholung“)
     const gst = App.vocabStatus(it.id), isOff = App.grammarOff(it.id), hasT = App.grammarHasTasks(it.id);
     const gramStatus = `<div class="row" style="margin-top:14px;align-items:center"><span class="small muted">Lernstand</span><div class="seg" data-gst>${App.statusChoices(it).filter(([k]) => k !== 'learn' || hasT || gst === 'learn').map(([k, s]) => `<button class="${gst === k ? 'on' : ''}" data-v="${k}" style="color:${s.color}" ${isOff && k !== 'known' ? 'disabled title="„Nicht mehr abfragen“ ist an"' : ''}>${s.dot} ${s.label}</button>`).join('')}</div>
       ${hasT || isOff ? `<label class="row small" style="gap:8px;cursor:pointer" title="Steht fest auf „Kann ich“ und kommt in keiner Wiederholung und Kontrolle mehr"><span class="tgl"><input type="checkbox" data-goff ${isOff ? 'checked' : ''} aria-label="Nicht mehr abfragen"><span></span></span>Nicht mehr abfragen</label>` : ''}</div>
@@ -931,7 +914,7 @@
     const roundQ = onoG ? 'type=vocab&pos=ono' : 'type=phrase' + (q.g ? '&g=' + encodeURIComponent(q.g) : '');
     const uncheckedN = pOpen.n;
     view.innerHTML = `<div class="${sec.cls} ${App.furiClass()}">${pageHead(sec, 'Floskeln, Zeitangaben, Zahlen, Zähler & Satzbausteine – alles, was man einfach auswendig lernen muss.',
-      `${App.checkOn() ? `<a class="btn" href="#/ueben/einstufen?${roundQ}${pOpen.dir ? '&dir=de' : ''}">${icon('check')} Einstufen${uncheckedN ? ` <span class="badge">${uncheckedN}</span>` : ''}</a>` : ''}<a class="btn" href="#/ueben/karten?${roundQ}">${icon('practice')} Karteikarten</a><button class="btn" data-new-group>${icon('plus')} Neue Gruppe</button><button class="btn btn-sec" data-new="phrase">${icon('plus')} Ausdruck</button>`)}
+      `<a class="btn" href="#/ueben/einstufen?${roundQ}${pOpen.dir ? '&dir=de' : ''}">${icon('check')} Einstufen${uncheckedN ? ` <span class="badge">${uncheckedN}</span>` : ''}</a><a class="btn" href="#/ueben/karten?${roundQ}">${icon('practice')} Karteikarten</a><button class="btn" data-new-group>${icon('plus')} Neue Gruppe</button><button class="btn btn-sec" data-new="phrase">${icon('plus')} Ausdruck</button>`)}
       ${tabsHtml(q, onoG ? onoList.length : items.length, files.length)}
       <div class="toolbar">${filterInput(q, 'Suchen, z. B. Montag, 3 Uhr, ひとつ …')}<select class="input" data-q-select="st"><option value="">Lernstand</option>${App.statusFilter(q.st, 'phrase')}</select></div>
       <div class="chips scroll" data-g-row style="margin-bottom:16px"><button class="chip ${!q.g ? 'on' : ''}" data-q-g="">Alle Gruppen</button>${groupsOrder.map((g) => `<button class="chip ${q.g === g ? 'on' : ''}" data-q-g="${esc(g)}">${esc(g)}</button>`).join('')}<button class="chip ${onoG ? 'on' : ''}" data-q-g="${esc(ONO)}" title="${esc(App.ono.LABEL)}: Lautwörter wie ドキドキ, わくわく – aus deinen Vokabeln">${esc(ONO)}</button><button class="chip" data-new-group>${icon('plus')} Gruppe</button></div>
@@ -991,13 +974,13 @@
         ${it.tags && it.tags.length ? `<dt>Schlagwörter</dt><dd>${App.tagsHtml(it.tags)}</dd>` : ''}
           <dt>Lesen <small class="muted" style="font-weight:400">Japanisch → Deutsch</small></dt><dd><div class="seg" data-vst>${App.statusChoices(it).map(([k, s]) => `<button class="${App.vocabStatus(it.id) === k ? 'on' : ''}" data-v="${k}" style="color:${s.color}">${s.dot} ${s.label}</button>`).join('')}</div>
             <div class="small muted" style="margin-top:4px">${App.writeLogic.inQueue(srs) ? App.srsNote(srs) : App.vocabStatus(it.id) === 'learn' ? 'kommt mit „neue lernen“ in die Lernschlange' : 'noch ungeprüft – einstufen oder „neue lernen“ holt es in die Lernschlange'}</div></dd>
-          <dt>Aktiv <small class="muted" style="font-weight:400">Deutsch → Japanisch</small></dt><dd>${(() => { const ast = App.activeStatus(it), as = App.srsOf(App.writeLogic.id(it.id)); return `<div class="seg" data-ast>${App.statusChoices(it).map(([k, s]) => `<button class="${ast === k ? 'on' : ''}" data-v="${k}" style="color:${s.color}">${s.dot} ${s.label}</button>`).join('')}</div>
-            <div class="small muted" style="margin-top:4px">${ast === 'locked' ? 'kommt dran, sobald du den Ausdruck lesen kannst' : App.writeLogic.activeAsked(S.srs, it) ? App.srsNote(as) : ast === 'learn' ? 'kommt mit „neue lernen“ in die Lernschlange' : 'noch ungeprüft – einstufen oder „neue lernen“ holt es in die Lernschlange'}</div>`; })()}</dd></dl></div>
+          <dt>Aktiv <small class="muted" style="font-weight:400">Deutsch → Japanisch</small></dt><dd>${(() => { const ast = App.activeStatus(it); return `<div class="seg" data-ast>${App.statusChoices(it).map(([k, s]) => `<button class="${ast === k ? 'on' : ''}" data-v="${k}" style="color:${s.color}">${s.dot} ${s.label}</button>`).join('')}</div>
+            <div class="small muted" style="margin-top:4px">${App.activeNote(it)}</div>`; })()}</dd></dl></div>
         ${App.nuanceBox(it)}
         ${App.attachmentsHtml(it)}</div>${App.sideAside(App.relatedHtml(it))}</div></div>`;
     App.hydrateThumbs(view);
-    view.querySelector('[data-vst]').onclick = async (e) => { const b = e.target.closest('[data-v]'); if (b) { const snap = App.srsSnap([it.id]); await App.setCheck(it.id, b.dataset.v); App.undoToast('Lernstand: ' + App.statusInfo(it, b.dataset.v).label, snap, () => App.render(true)); App.render(true); } };
-    view.querySelector('[data-ast]').onclick = async (e) => { const b = e.target.closest('[data-v]'); if (b) { const snap = App.srsSnap([App.writeLogic.id(it.id)]); await App.setCheck(App.writeLogic.id(it.id), b.dataset.v); App.undoToast('Aktiv-Lernstand: ' + App.statusInfo(it, b.dataset.v).label, snap, () => App.render(true)); App.render(true); } };
+    view.querySelector('[data-vst]').onclick = async (e) => { const b = e.target.closest('[data-v]'); if (b && !App.statusIs(it, b.dataset.v)) { const snap = App.srsSnap([it.id]); await App.setCheck(it.id, b.dataset.v); App.undoToast('Lernstand: ' + App.statusInfo(it, b.dataset.v).label, snap, () => App.render(true)); App.render(true); } };
+    view.querySelector('[data-ast]').onclick = async (e) => { const b = e.target.closest('[data-v]'); if (b && !App.statusIs(it, b.dataset.v, true)) { const snap = App.srsSnap([App.writeLogic.id(it.id)]); await App.setCheck(App.writeLogic.id(it.id), b.dataset.v); App.undoToast('Aktiv-Lernstand: ' + App.statusInfo(it, b.dataset.v).label, snap, () => App.render(true)); App.render(true); } };
   });
 
   // =========================================================
