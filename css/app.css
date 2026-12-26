@@ -211,6 +211,8 @@ h1, h2, h3, h4 { margin: 0; line-height: 1.25; }
 /* Brotkrumen + Vor/Zurück über einer Detailseite: etwas Luft zum Inhalt darunter */
 .detail-nav { margin-bottom: 16px; }
 .detail-nav .crumbs { margin-bottom: 0; }
+/* Name der Übung in der Zeile oben: nur während einer Runde ein Link (zurück zur Auswahl) */
+#view:not(:has([data-setup][hidden])) .crumbs a[data-to-choice] { color: inherit; font-weight: inherit; pointer-events: none; }
 .detail-nav { flex-wrap: wrap; row-gap: 8px; }
 .detail-hop { display: flex; align-items: center; gap: 6px; margin-left: auto; min-width: 0; }
 .hop-btn { min-width: 0; }
@@ -475,6 +477,41 @@ details.adv[open] summary { margin-bottom: 12px; }
 .page-head > .row:has(> [data-new="kanji"]) { gap: 7px; }
 .page-head > .row:has(> [data-new="kanji"]) .btn { padding-inline: 9px; }
 
+/* Kanji-Quiz, Auswahl: drei Karten mit Mini-Ausschnitt der Aufgabe */
+.kq-modes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-top: 20px; }
+.kq-mode { position: relative; display: flex; flex-direction: column; gap: 12px; padding: 12px 12px 16px; text-align: left; font: inherit; color: var(--ink); background: var(--card); border: 2px solid var(--line); border-radius: 18px; box-shadow: var(--shadow); cursor: pointer; transition: transform .15s; }
+.kq-mode:hover { transform: translateY(-2px); }
+.kq-mode.on { border-color: var(--sec); }
+.kq-check { position: absolute; top: -11px; right: -9px; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: var(--sec); color: var(--card); }
+.kq-check svg { width: 17px; height: 17px; }
+.kq-mini { display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 8px; height: 214px; padding: 12px; border-radius: 12px; background: var(--sec-soft); overflow: hidden; }
+.kq-ask-k { font-family: var(--font-kanji); font-size: 80px; line-height: 1.15; }
+.kq-ask-de { font-size: 25px; font-weight: 800; padding-top: 4px; }
+.kq-ask-w { font-family: var(--font-jp); font-size: 52px; line-height: 1.2; padding-top: 10px; }
+.kq-mini-opts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; width: 100%; }
+.kq-mini-opts > span { padding: 7px 4px; text-align: center; font-size: 14px; line-height: 1.35; font-weight: 600; background: var(--card); border: 1px solid var(--line); border-radius: 9px; white-space: nowrap; }
+.kq-mini.kanji .kq-mini-opts > span { font-family: var(--font-kanji); font-size: 36px; font-weight: 400; line-height: 1.25; padding: 6px 4px; }
+.kq-mini-opts > .ok { background: var(--matcha-soft); border-color: var(--matcha); }
+.kq-mode-t { display: flex; flex-direction: column; gap: 2px; padding: 0 4px; }
+.kq-mode-t b { font-size: 17px; }
+.kq-now { color: var(--sec); }
+/* zwei Blöcke: Auswahl · Lernstand – zu eng heißt, der ganze zweite Block rutscht in die nächste Zeile */
+.kq-filter { column-gap: 20px; }
+/* Niedriger Bildschirm: Name über dem Beispiel, damit er ohne Scrollen zu sehen ist */
+@media (min-width: 641px) and (max-height: 740px) { .kq-mode-t { order: -1; } .kq-mini { height: 196px; } }
+/* Handy: Ausschnitt links, Name rechts – so passen alle drei untereinander */
+@media (max-width: 640px) {
+  .kq-modes { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .kq-mode { flex-direction: row; align-items: center; padding: 8px; }
+  .kq-mini { flex: 0 0 150px; height: 124px; padding: 7px; gap: 4px; }
+  .kq-ask-k { font-size: 42px; }
+  .kq-ask-de { font-size: 17px; padding-top: 0; }
+  .kq-ask-w { font-size: 29px; padding-top: 4px; }
+  .kq-mini-opts { gap: 4px; }
+  .kq-mini-opts > span { font-size: 11px; padding: 3px 1px; border-radius: 6px; }
+  .kq-mini.kanji .kq-mini-opts > span { font-size: 22px; padding: 2px 1px; }
+  .kq-mode.on .kq-check { right: -5px; }
+}
 /* Kanji-Quiz „Bedeutung → Kanji“: vier große Zeichen, nach der Antwort mit Bedeutung darunter */
 .kq-pick { max-width: 720px; margin: 0 auto; text-align: center; }
 .kq-opts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 14px 0 12px; }

@@ -126,7 +126,7 @@
   // Auf der Seite der geparkten Runde: Herkunft wiederherstellen und den Stand zum Fortsetzen liefern
   const unseen = (list) => list.filter((e) => !e.rep).length; // noch nicht dran gewesene Karten (für die Zählung beim Fortsetzen)
   const takeParked = () => {
-    if (!P.same(parked, location.hash)) return null;
+    if (App.choosing || !P.same(parked, location.hash)) return null;
     const p = parked, r = P.revive(p, (id) => App.item(id) || App.kanaLogic.item(id), cardKnown); // Kana stehen nicht in der Sammlung
     parked = null;
     nextRound = null;
@@ -254,7 +254,7 @@
   const runLearning = (view, entries, opts) => {
     const stage = view.querySelector('[data-stage]');
     const go = () => {
-      view.querySelector('[data-setup]').hidden = true;
+      App.startRound(view);
       runCards(stage, entries.splice(0, chunkSize() || entries.length), Object.assign({}, opts, { cram: true, left: () => entries.length, nextChunk: go }));
     };
     go();
@@ -291,7 +291,7 @@
     // Kopfzeile „Heute ist … dran“ – am Rundenende neu berechnet, sonst stünde dort noch der Stand von vorher
     const dueHead = (ps) => { const k = ps.reduce((a, x) => a + x.n, 0); return k ? `Heute ${k === 1 ? 'ist 1 Karte' : `sind ${k} Karten`} dran: ${ps.map((x) => `${x.n} ${x.n === 1 ? x.one : x.label}`).join(' · ')}` : 'Für heute ist alles wiederholt.'; };
     const title = q.lernen && ln ? 'Meine Lernschlange üben' : only ? 'Grammatik wiederholen' : 'Jetzt wiederholen';
-    view.innerHTML = `<div class="${sec.cls}"><div class="crumbs">${App.backCrumb()} › ${title}</div>
+    view.innerHTML = `<div class="${sec.cls}"><div class="crumbs">${App.backCrumb()} › ${App.selfCrumb(title)}</div>
       <div class="page-head"><div class="titles"><h1>${title} <span class="jp-title">復習</span></h1><p data-head>${q.lernen && ln ? `Alles, was du gerade lernst, gemischt – ${learningSum(lParts)}. Ändert nichts an Lernstand und Terminen.` : dueHead(parts)}</p></div></div>
       <div class="card" data-setup><div class="row between"><div class="small muted">${n ? 'Alles gemischt in einer Runde.' : 'お疲れ様！'}${tomorrow ? ` Morgen ${tomorrow === 1 ? 'kommt 1 Karte' : `kommen ${tomorrow} Karten`} dazu.` : ''}</div>
         <div class="row">${n ? `<button class="btn btn-primary" data-round="due">${icon('shuffle')} Jetzt wiederholen (${n})</button>` : `<a class="btn" href="#/">Zur Startseite</a><a class="btn" href="#/ueben/karten">${icon('practice')} Karteikarten</a>`}${learningBtn(ln)}${ln ? chunkSelect() : ''}</div></div>
@@ -306,7 +306,7 @@
     // Schnellaktion „Lernschlange üben“ (Startseite): gleich alles gemischt starten
     if (q.lernen && ln) return view.querySelector('[data-learning]').click();
     if (!go) return;
-    go.onclick = () => { view.querySelector('[data-setup]').hidden = true; runCards(view.querySelector('[data-stage]'), App.todayQueue(only), { more: () => ({ due: App.todayQueue(only), fresh: [] }), onEnd: () => { const h = view.querySelector('[data-head]'); if (h) h.textContent = dueHead(App.todayParts(only)); } }); };
+    go.onclick = () => { App.startRound(view); runCards(view.querySelector('[data-stage]'), App.todayQueue(only), { more: () => ({ due: App.todayQueue(only), fresh: [] }), onEnd: () => { const h = view.querySelector('[data-head]'); if (h) h.textContent = dueHead(App.todayParts(only)); } }); };
     if (auto) go.click();
   });
   App.route('/ueben/karten', (view, p, q) => {
@@ -354,7 +354,7 @@
       const act = x.type !== 'kanji' && dir === 'de';
       return { type: x.type, act, n: x.items.filter(({ it }) => (act ? App.activeOpen(it) : App.vocabStatus(it.id) === 'unchecked')).length };
     }).filter((x) => x.n) : [];
-    view.innerHTML = `<div class="${sec.cls}"><div class="crumbs">${App.backCrumb()} › Karteikarten</div>
+    view.innerHTML = `<div class="${sec.cls}"><div class="crumbs">${App.backCrumb()} › ${App.selfCrumb('Karteikarten')}</div>
       <div class="page-head"><div class="titles"><h1>Karteikarten <span class="jp-title">札</span></h1><p>${isG ? 'Grammatik frei üben – abgefragt wird sie in „Jetzt wiederholen“.' : `${due.length} fällig · ${fresh.length} neu in dieser Auswahl`}</p></div></div>
       <div class="card" data-setup><div class="stack">
         <div class="row"><div class="seg">${[['all', 'Alles'], ['vocab', 'Vokabeln'], ['kanji', 'Kanji'], ['grammar', 'Grammatik'], ['phrase', 'Ausdrücke']].map(([k, l]) => `<button class="${type === k ? 'on' : ''}" ${k === 'kanji' && dir === 'de' ? 'data-to-kanji' : `data-q-type="${k === 'vocab' ? '' : k}"`}>${l}</button>`).join('')}</div>
@@ -374,7 +374,7 @@
       <div data-stage></div></div>`;
     if (resume) return resumeCards(view, resume);
     const stage = view.querySelector('[data-stage]');
-    const start = (queue, cram) => { view.querySelector('[data-setup]').hidden = true; runCards(stage, queue, { type, dir, cram, active, more: queueOf }); };
+    const start = (queue, cram) => { App.startRound(view); runCards(stage, queue, { type, dir, cram, active, more: queueOf }); };
     // Frei üben: die ganze Auswahl in Runden, so groß wie „pro Runde“, bis alles einmal dran war
     view.querySelector('[data-cram]').onclick = () => runLearning(view, isAll ? allEntries(free) : App.shuffle(free), { type, dir, active });
     const toWrite = view.querySelector('[data-to-write]'), toKanji = view.querySelector('[data-to-kanji]');
@@ -594,7 +594,7 @@
         stage.innerHTML = `<div class="flash-stage"><div class="flash" style="cursor:default"><div class="score-ring">お疲れ様！</div>${sumHtml()}<p class="muted">${cram ? `Frei geübt – an deinem Lernstand hat sich nichts geändert.${left && !rest ? ' Damit war alles einmal dran.' : ''}` : App.dueCount() ? App.dueCount() + ' Karten sind insgesamt noch fällig.' : 'Für heute ist alles wiederholt.'}</p>${opts.endHtml ? opts.endHtml() : ''}
           <div class="row" style="justify-content:center">${undoBtn()}${App.backBtn('Zur Übersicht')}${cram ? (rest ? `<button class="btn" data-again>Zur Auswahl</button><button class="btn btn-primary" data-next-chunk>${icon('play')} Nächste Runde (noch ${rest})</button>` : opts.noAgain ? '' : '<button class="btn btn-primary" data-again>Weitere Runde</button>') : roundEnd(more())}</div></div></div>`;
         const again = stage.querySelector('[data-again]');
-        if (cram && again) again.onclick = () => App.render();
+        if (cram && again) again.onclick = () => App.toChoice(App.render);
         if (rest) stage.querySelector('[data-next-chunk]').onclick = () => nextChunk();
         bindRoundEnd(stage);
         App.backup.nudge();
@@ -985,6 +985,16 @@
     kanjiPage(view, q, 'write');
   });
   App.route('/ueben/quiz', (view, p, q) => kanjiPage(view, q, ['reading', 'pick'].includes(q.mode) ? q.mode : 'read'));
+  // Die drei Quizarten als Karten mit einem Mini-Ausschnitt der Aufgabe (feste Beispiele, die richtige Antwort ist grün)
+  const QUIZ = [
+    { k: 'read', name: 'Kanji → Bedeutung', d: 'Was heißt dieses Kanji?', ask: '<span class="kq-ask-k" lang="ja">休</span>', opts: ['Körper', 'ausruhen', 'Baum', 'Buch'], ok: 1 },
+    { k: 'pick', name: 'Bedeutung → Kanji', d: 'Finde es unter ähnlichen.', ask: '<span class="kq-ask-de">kaufen</span>', opts: ['貝', '員', '買', '質'], ok: 2, cls: 'kanji', jp: true },
+    { k: 'reading', name: 'Wort → Lesung', d: 'Wie liest man das Wort?', ask: '<span class="kq-ask-w" lang="ja">先生</span>', opts: ['せんせい', 'がくせい', 'せんしゅう', 'せんげつ'], ok: 0, jp: true },
+  ];
+  const quizName = (mode) => QUIZ.find((x) => x.k === mode).name;
+  const quizCards = (mode) => `<div class="kq-modes" role="group" aria-label="Quizart">${QUIZ.map((x) => `<button type="button" class="kq-mode ${x.k === mode ? 'on' : ''}" data-q-mode="${x.k === 'read' ? '' : x.k}" aria-pressed="${x.k === mode}">
+      <span class="kq-mini ${x.cls || ''}" aria-hidden="true">${x.ask}<span class="kq-mini-opts"${x.jp ? ' lang="ja"' : ''}>${x.opts.map((o, i) => `<span${i === x.ok ? ' class="ok"' : ''}>${o}</span>`).join('')}</span></span>
+      <span class="kq-mode-t"><b>${x.name}</b><span class="small muted">${x.d}</span></span>${x.k === mode ? `<span class="kq-check" aria-hidden="true">${icon('check')}</span>` : ''}</button>`).join('')}</div>`;
   function kanjiPage(view, q, mode) {
     const sec = App.SECTIONS.kanji;
     // Aufbau wie bei den Karteikarten: Abfrageart + Quelle/Lektion/Niveau · Lernstand + Nur gemerkte · Startknöpfe mit „pro Runde“
@@ -1010,26 +1020,28 @@
     // Wort → Lesung fragt Beispielwörter ab: aus einer Kanji-Liste werden ihre Wörter
     const asQs = (list) => (mode === 'reading' ? list.flatMap((k) => (k.words || []).map((w) => ({ k, w }))) : list);
     const learningBtn = `<button class="btn" data-learning ${asQs(learning).length ? '' : 'disabled'} title="Alles aus der Auswahl, was du gerade lernst – auch was heute nicht fällig ist. Dein Lernstand bleibt, wie er ist">${icon('practice')} Lernschlange üben (${learning.length})</button>`;
+    const selects = App.sourceSelect(allOfType, q.src) + App.lessonSelect(allOfType.filter((i) => App.srcMatch(i, q.src)), q.l) + App.levelSelect(q.lvl);
     const enough = mode === 'reading' ? asQs(pool).length >= 4 : pool.length >= 4; // vier Antworten zur Auswahl
-    view.innerHTML = `<div class="${sec.cls}"><div class="crumbs">${App.backCrumb()} › ${write ? 'Kanji schreiben' : 'Kanji-Quiz'}</div>
+    const freeBtn = `<button class="btn ${write ? '' : 'btn-primary'}" data-go ${enough && asQs(free).length ? '' : 'disabled'} title="Zählt nicht zur Lernschlange – dein Lernstand bleibt, wie er ist">${icon('shuffle')} Frei üben (${free.length})</button>`;
+    view.innerHTML = `<div class="${sec.cls}"><div class="crumbs">${App.backCrumb()} › ${App.selfCrumb(write ? 'Kanji schreiben' : 'Kanji-Quiz')}</div>
       <div class="page-head"><div class="titles"><h1>${write ? 'Kanji schreiben <span class="jp-title">書</span>' : 'Kanji-Quiz <span class="jp-title">問</span>'}</h1><p>${write ? `${wq.due.length} fällig · ${wq.fresh.length} neu in dieser Auswahl` : `${pool.length} Kanji in der Auswahl`}</p></div></div>
-      <div class="card" data-setup><div class="stack">
-        <div class="row">${write ? '' : `<div class="seg">${[['read', 'Kanji → Bedeutung', 'Kanji sehen, Bedeutung wählen'], ['pick', 'Bedeutung → Kanji', 'Bedeutung sehen, das richtige von ähnlichen Kanji wählen'], ['reading', 'Wort → Lesung', 'Wort sehen, Lesung wählen']].map(([k, l, t]) => `<button class="${mode === k ? 'on' : ''}" data-q-mode="${k === 'read' ? '' : k}" title="${t}">${l}</button>`).join('')}</div>`}
-          ${App.sourceSelect(allOfType, q.src)}${App.lessonSelect(allOfType.filter((i) => App.srcMatch(i, q.src)), q.l)}${App.levelSelect(q.lvl)}</div>
+      <div data-setup><div class="card"><div class="stack">
+        ${write ? `<div class="row">${selects}</div>
         <div class="row">${stKeys.map(stChip).join('')}<span class="karten-sep"></span>
-          <button class="chip ${q.star ? 'on' : ''}" data-q-star="${q.star ? '' : '1'}">${icon('star')} Nur gemerkte</button></div>
-        ${((go) => (write ? `<div class="karten-go">${goGroups(roundStart(wq, 'Wiederholen', true), learningBtn + go + chunkSelect())}</div>` : `<div class="row between karten-go"><div class="row">${learningBtn}${go}</div>${chunkSelect()}</div>`))(`
-          <button class="btn ${write ? '' : 'btn-primary'}" data-go ${enough && asQs(free).length ? '' : 'disabled'} title="Zählt nicht zur Lernschlange – dein Lernstand bleibt, wie er ist">${icon('shuffle')} Frei üben (${free.length})</button>`)}
-        <div class="small muted">${write ? 'Beim ersten Schreiben stufst du ein: Falsch, Richtig oder Kann ich schon.' : 'Nichts hier ändert deinen Lernstand. Mit dem Stift übst du unter <a href="#/ueben/kanji">Kanji schreiben</a>.'}</div>
-        ${locked ? lockedHint(locked) : ''}</div></div>
+          <button class="chip ${q.star ? 'on' : ''}" data-q-star="${q.star ? '' : '1'}">${icon('star')} Nur gemerkte</button></div>`
+    : `<div class="row kq-filter"><div class="row">${selects}</div><div class="row">${stKeys.map(stChip).join('')}${App.starChip(q)}</div></div>`}
+        ${write ? `<div class="karten-go">${goGroups(roundStart(wq, 'Wiederholen', true), learningBtn + freeBtn + chunkSelect())}</div>`
+    : `<div class="row between karten-go"><div class="row">${freeBtn}${learningBtn}</div>${chunkSelect()}</div>`}
+        <div class="small muted">${write ? 'Beim ersten Schreiben stufst du ein: Falsch, Richtig oder Kann ich schon.' : `Gewählt: <b class="kq-now">${quizName(mode)}</b>. Nichts hier ändert deinen Lernstand. Mit dem Stift übst du unter <a href="#/ueben/kanji">Kanji schreiben</a>.`}</div>
+        ${locked ? lockedHint(locked) : ''}</div></div>${write ? '' : quizCards(mode)}</div>
       <div data-stage style="margin-top:16px"></div></div>`;
     // Feste Liste in Runden („pro Runde“), bis alles einmal dran war – wie „Frei üben“ bei den Karteikarten
     const chunks = (list) => {
       const rest = App.shuffle(asQs(list));
-      const go = () => { view.querySelector('[data-setup]').hidden = true; runKanjiQuiz(view.querySelector('[data-stage]'), pool, mode, null, null, rest.splice(0, chunkSize() || rest.length), rest.length ? go : null); };
+      const go = () => { App.startRound(view); runKanjiQuiz(view.querySelector('[data-stage]'), pool, mode, null, null, rest.splice(0, chunkSize() || rest.length), rest.length ? go : null); };
       go();
     };
-    const run = (queue) => { view.querySelector('[data-setup]').hidden = true; runKanjiQuiz(view.querySelector('[data-stage]'), pool, mode, queue, () => App.writeQueue(q)); };
+    const run = (queue) => { App.startRound(view); runKanjiQuiz(view.querySelector('[data-stage]'), pool, mode, queue, () => App.writeQueue(q)); };
     view.querySelector('[data-go]').onclick = () => chunks(free);
     view.querySelector('[data-learning]').onclick = () => chunks(learning);
     bindChunk(view);
@@ -1071,8 +1083,9 @@
     App.onLeave(() => { App.screenItem = null; App.screenOpen = null; });
     const next = () => {
       if (i >= qs.length) {
-        stage.innerHTML = `<div class="card pad-lg" style="text-align:center;max-width:640px;margin:0 auto"><div class="score-ring">${score} / ${qs.length}</div><h2>${score >= qs.length * 0.8 ? 'すごい！' : 'がんばって！'}</h2>${mode === 'write' && (queue || free) ? `<p class="muted">${qs.length > (queue || free).length ? 'Falsch Geschriebenes kam in dieser Runde später noch einmal dran.' : 'Alles auf Anhieb richtig geschrieben.'}</p>` : ''}<div class="row" style="justify-content:center">${undoBtn()}${App.backBtn('Zur Übersicht')}${queue ? roundEnd(more(), true) : nextChunk ? '<button class="btn btn-primary" data-again>Nächste Runde</button>' : '<button class="btn btn-primary" data-again>Nochmal</button>'}</div></div>`;
-        if (!queue) stage.querySelector('[data-again]').onclick = () => (nextChunk ? nextChunk() : App.render());
+        stage.innerHTML = `<div class="card pad-lg" style="text-align:center;max-width:640px;margin:0 auto"><div class="score-ring">${score} / ${qs.length}</div><h2>${score >= qs.length * 0.8 ? 'すごい！' : 'がんばって！'}</h2>${mode === 'write' && (queue || free) ? `<p class="muted">${qs.length > (queue || free).length ? 'Falsch Geschriebenes kam in dieser Runde später noch einmal dran.' : 'Alles auf Anhieb richtig geschrieben.'}</p>` : ''}<div class="row" style="justify-content:center">${undoBtn()}${App.backBtn('Zur Übersicht')}${queue ? roundEnd(more(), true) : nextChunk ? '<button class="btn" data-choice>Zur Auswahl</button><button class="btn btn-primary" data-again>Nächste Runde</button>' : '<button class="btn btn-primary" data-choice>Zur Auswahl</button>'}</div></div>`;
+        if (!queue) stage.querySelector('[data-choice]').onclick = () => App.toChoice();
+        if (!queue && nextChunk) stage.querySelector('[data-again]').onclick = () => nextChunk();
         bindRoundEnd(stage);
         return;
       }

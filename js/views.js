@@ -50,7 +50,7 @@
   App.levelGroups = (items) => { const m = new Map(); App.listSort.groupByLevel(items).forEach((list, g) => m.set(g === App.listSort.NONE ? g : 'JLPT ' + g, list)); return m; };
   const filterInput = (q, ph) => `<div class="search-wrap" style="max-width:340px">${icon('search')}<input class="input" style="padding-left:44px;width:100%" data-filter placeholder="${esc(ph)}" value="${esc(q.f || '')}"></div>`;
   // „Gemerkt“-Filter als Stern ohne Text: spart Platz, damit Suche und Filter in eine Zeile passen
-  const starChip = (q) => `<button class="chip chip-icon ${q.star ? 'on' : ''}" data-q-star="${q.star ? '' : '1'}" title="${q.star ? 'Wieder alle zeigen' : 'Nur gemerkte zeigen'}" aria-label="Nur gemerkte" aria-pressed="${q.star ? 'true' : 'false'}">${icon(q.star ? 'starFill' : 'star')}</button>`;
+  const starChip = App.starChip = (q) => `<button class="chip chip-icon ${q.star ? 'on' : ''}" data-q-star="${q.star ? '' : '1'}" title="${q.star ? 'Wieder alle zeigen' : 'Nur gemerkte zeigen'}" aria-label="Nur gemerkte" aria-pressed="${q.star ? 'true' : 'false'}">${icon(q.star ? 'starFill' : 'star')}</button>`;
   const bindFilter = (view) => {
     const f = view.querySelector('[data-filter]');
     if (!f) return;

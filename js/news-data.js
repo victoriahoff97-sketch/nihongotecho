@@ -7,6 +7,13 @@
 (function (App) {
   App.NEWS = [
     {
+      id: '2026-12-26-zurueck-runde', date: '26. Dezember',
+      items: [
+        { t: 'Zurück aus der Übung', d: 'Aus einer laufenden Runde führt „←“ jetzt erst zur Auswahl der Übung (z. B. Kanji-Quiz) und nicht mehr gleich zur Üben-Seite. So startest du schnell mit etwas anderem.' },
+        { t: 'Kanji-Quiz mit Vorschau', d: 'Üben › Kanji-Quiz zeigt die drei Quizarten jetzt als Karten mit einem kleinen Beispiel. Karte antippen, oben auf „Frei üben“ – los geht’s.' },
+      ],
+    },
+    {
       id: '2026-12-26-lernregeln', date: '26. Dezember',
       items: [
         { t: 'Beide Richtungen kommen von selbst', d: 'Jedes Wort in der Lernschlange kommt jetzt auch Deutsch → Japanisch dran, sobald es beim Lesen eine Woche Abstand hat. Das gilt auch für importierte Listen.' },

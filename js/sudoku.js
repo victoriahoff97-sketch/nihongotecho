@@ -131,7 +131,7 @@
       return `<button type="button" class="sdk-k ${statusCls(e.it)}" data-k="${i}" title="Strichfolge ansehen und nachschreiben"><span class="c" lang="ja">${esc(e.char)}</span>
         <span class="t"><b>${esc(e.de)}</b><span class="small" lang="ja">${esc(readText(e))}</span>${parts ? `<span class="small muted">${parts}</span>` : ''}${e.lesson ? `<span class="small sdk-g">${K.genkiLabel(e.lesson)}</span>` : ''}</span></button>`;
     };
-    view.innerHTML = `<div class="${sec.cls}"><div class="crumbs">${App.backCrumb()} › <a href="${BASE}">Kanji-Sudoku</a> › ${esc(set.title)}</div>
+    view.innerHTML = `<div class="${sec.cls}"><div class="crumbs">${App.backCrumb()} › <a href="${BASE}">Kanji-Sudoku</a> › ${App.selfCrumb(esc(set.title))}</div>
       <div data-setup><div class="page-head"><div class="titles"><h1>${esc(set.title)} <span class="jp-title" lang="ja">${esc(set.part)}</span></h1><p>${set.level} · ${esc(App.SUDOKU_THEMES[set.theme])}${rec.wins ? ` · ${rec.wins}× gelöst` : ''}</p></div></div>
         <div class="card sdk-tip"><b>So hältst du sie auseinander</b><p>${App.etymText(set.tip)}</p></div>
         <div class="sdk-nine">${es.map(tile).join('')}</div>
@@ -163,7 +163,7 @@
       const e = es[i];
       await strokesFor([e.char]);
       if (!stage.isConnected) return;
-      view.querySelector('[data-setup]').hidden = true;
+      App.startRound(view);
       const parts = partsHtml(e.char), last = i === 8;
       stage.innerHTML = `<div class="card pad-lg"><div class="small muted">${esc(set.title)} ${i + 1} / 9</div><div class="ex-prompt">${esc(e.de)}</div><div class="muted" lang="ja">${esc(readText(e))}</div>${parts ? `<div class="small muted">${parts}</div>` : ''}
         <div class="kanji-stage quiz-stage" style="margin-top:14px"><div data-anim></div><div data-pad></div></div>
@@ -172,14 +172,14 @@
       App.stroke.pad(stage.querySelector('[data-pad]'), e.char, { template: true });
       App.writeKit.padButtons(stage);
       window.scrollTo(0, 0);
-      stage.querySelector('[data-over]').onclick = () => App.render();
+      stage.querySelector('[data-over]').onclick = () => App.toChoice();
       const nx = stage.querySelector('[data-next]');
       if (nx) nx.onclick = async () => {
         if (!last) return step(i + 1, true);
         const r = K.of(state, set.id);
         await setRec(set.id, Object.assign({}, r, { wrote: (r.wrote || 0) + 1 }));
         App.toast('Alle neun geschrieben – jetzt ins Sudoku!');
-        App.render();
+        App.toChoice();
       };
     };
     view.querySelector('[data-write]').onclick = () => step(0, true);

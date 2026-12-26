@@ -70,7 +70,7 @@
     const groupHtml = (g) => `<div class="conj-group" style="--c:${g.color}">
         <label class="picker-row conj-group-head"><input type="checkbox" data-line-check><b>${esc(g.label)}</b><span class="small muted" data-count></span></label>
         <div class="conj-forms" ${g.forms.length > 1 ? '' : 'hidden'}>${g.forms.map((f) => `<label class="picker-row"><input type="checkbox" data-form value="${f.id}" ${custom.forms.includes(f.id) ? 'checked' : ''}><span>${esc(f.label)}</span><span class="jp muted" lang="ja">${esc(JP.plain(F.example(f, F.sampleWord(f)).to))}</span></label>`).join('')}</div></div>`;
-    view.innerHTML = `<div class="sec-grammar"><div class="crumbs">${App.backCrumb()} › Konjugieren</div>
+    view.innerHTML = `<div class="sec-grammar"><div class="crumbs">${App.backCrumb()} › ${App.selfCrumb('Konjugieren')}</div>
       <div class="page-head"><div class="titles"><h1>Konjugieren <span class="jp-title">活用</span></h1><p>Du siehst ein Wort und bildest die gesuchte Form – im Kopf, geschrieben oder aus vier Antworten. An deinem Lernstand ändert das nichts.</p></div></div>
       <div class="card" data-setup><div class="stack">
         <h3>Was möchtest du üben?</h3>
@@ -165,7 +165,7 @@
       };
       opts.nextChunk = () => {
         stats = {};
-        view.querySelector('[data-setup]').hidden = true;
+        App.startRound(view);
         App.cards.run(view.querySelector('[data-stage]'), entries.splice(0, n || entries.length), opts);
       };
       opts.nextChunk();

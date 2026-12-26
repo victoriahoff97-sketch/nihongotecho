@@ -42,13 +42,13 @@
   // Ebenso eine angefangene Runde „Grammatik üben“ (grammar-practice.js): „Weiter üben · Aufgabe 8 / 10“
   const renderPark = () => {
     const c = App.parkedRound(), g = App.parkedGram && App.parkedGram(), bar = $('#park-bar');
-    const p = c && !App.parkLogic.same(c, location.hash) ? c : g && !App.parkLogic.same(g, location.hash) ? g : null;
+    const p = c && (App.choosing || !App.parkLogic.same(c, location.hash)) ? c : g && !App.parkLogic.same(g, location.hash) ? g : null;
     const show = !!p;
     bar.hidden = !show;
     const label = !p ? '' : p === c ? `Weiter wiederholen · ${App.parkLogic.label(p)}` : `Weiter üben · Aufgabe ${p.i + 1} / ${p.tasks.length}`;
     bar.innerHTML = show ? `<a class="btn btn-sm btn-primary" href="${esc(p.hash)}">${icon('back')} ${label}</a><button class="icon-btn" data-park-drop="${p === c ? 'card' : 'gram'}" title="Runde nicht fortsetzen" aria-label="Runde nicht fortsetzen">×</button>` : '';
   };
-  App.afterRender = () => { renderNav(); renderPark(); App.articleBack.render(); document.body.classList.remove('sidebar-open'); App.emit('route'); };
+  App.afterRender = () => { drawn = location.hash; renderNav(); renderPark(); App.articleBack.render(); document.body.classList.remove('sidebar-open'); App.emit('route'); };
 
   App.applyTheme = () => {
     const t = App.store.settings.theme;
@@ -60,6 +60,9 @@
 
   document.addEventListener('click', (e) => {
     { const d = e.target.closest('[data-park-drop]'); if (d) { if (d.dataset.parkDrop === 'gram') App.dropParkedGram(); else App.dropParked(); renderPark(); return; } }
+    // Leiste „Weiter wiederholen“ auf der Auswahl derselben Seite: die Adresse ändert sich nicht, also hier fortsetzen
+    { const g = e.target.closest('#park-bar a'); if (g && g.getAttribute('href') === location.hash) { e.preventDefault(); App.choosing = false; App.render(); if (running()) App.roundStep(); return; } }
+    if (e.target.closest('[data-to-choice]')) { e.preventDefault(); if (running()) App.toChoice(); return; }
     const a = e.target.closest('[data-action]');
     if (!a) return;
     const act = a.dataset.action;
@@ -107,7 +110,37 @@
     if (b) b.disabled = !App.navLogic.canBack(navIdx);
   };
   markNav();
-  window.addEventListener('hashchange', () => { navIdx = App.navLogic.step(history.state, navIdx); markNav(); });
+  // Runde aus einer Auswahl gestartet (Kanji-Quiz, Karteikarten …): eigener Schritt im Verlauf, damit „Zurück“ zuerst zur
+  // Auswahl führt und nicht gleich aus der Übung hinaus. Startet die Runde beim Zeichnen von selbst, gab es keine Auswahl.
+  const running = () => !!$('#view [data-stage]:not(:empty)');
+  let entry = history.state, drawn = location.hash;
+  App.roundStep = () => {
+    if (App.drawing) return;
+    App.choosing = false;
+    drawn = location.hash;
+    if (App.navLogic.roundOf(history.state, location.hash)) return; // nächste Runde aus derselben Auswahl
+    navIdx++;
+    history.pushState(App.navLogic.roundState(navIdx, location.hash), '');
+    entry = history.state;
+    markNav();
+  };
+  // Auswahl einer Übungsseite ausblenden, die Runde beginnt
+  App.startRound = (view) => { view.querySelector('[data-setup]').hidden = true; App.roundStep(); Promise.resolve().then(renderPark); }; // Leiste danach neu: eine frische Runde ersetzt die geparkte
+  const showChoice = () => { App.choosing = true; App.render(); };
+  // Knöpfe „Zur Auswahl“: wie die Zurück-Taste, damit im Verlauf nichts doppelt liegt.
+  // other: was sonst passiert, wenn die Runde ohne Auswahl gestartet ist (Direktstart von der Startseite)
+  App.toChoice = (other = showChoice) => { if (App.navLogic.roundOf(history.state, location.hash)) history.back(); else other(); };
+  window.addEventListener('popstate', () => {
+    const from = entry;
+    entry = history.state;
+    if (location.hash !== drawn) return; // andere Seite: das macht hashchange
+    const what = App.navLogic.samePage({ from, to: entry, cur: navIdx, running: running() });
+    if (!what) return;
+    navIdx = App.navLogic.read(entry);
+    markNav();
+    if (what === 'skip') history.back(); else showChoice();
+  });
+  window.addEventListener('hashchange', () => { App.choosing = false; navIdx = App.navLogic.step(history.state, navIdx); markNav(); entry = history.state; });
   // Einladungslink in eine schon offene Seite eingefügt: erst verarbeiten (Code aus der Adresse nehmen), dann zeichnen
   window.addEventListener('hashchange', async (ev) => {
     // Herkunft einer Lernrunde merken (vor dem Zeichnen: die Scroll-Position der alten Seite steht noch)

@@ -41,7 +41,7 @@
     const g = q.g ? App.item(q.g) : null;
     const kind = KINDS[g && D.field(g, 'drill')];
     const k = kind || KINDS.ndesu;
-    const head = `<div class="crumbs">${App.backCrumb()} › ${esc(k.crumb)}</div>
+    const head = `<div class="crumbs">${App.backCrumb()} › ${App.selfCrumb(esc(k.crumb))}</div>
       <div class="page-head"><div class="titles"><h1>${esc(k.title)} <span class="jp-title">練習</span></h1><p>${g ? `<a href="${App.link(g)}">${esc(g.title)}</a> · ` : ''}${esc(k.sub)}</p></div></div>`;
     const page = (body) => { view.innerHTML = `<div class="sec-grammar ${App.furiClass()}">${head}${body}</div>`; };
     if (!kind) return page(`<div class="card muted">${g ? 'Für diesen Grammatikpunkt gibt es noch keine Umform-Aufgaben.' : 'Kein Grammatikpunkt gewählt – öffne Umformen über „Üben“ bei einem Grammatikeintrag.'}</div><div class="row" style="margin-top:12px">${App.backBtn()}</div>`);
@@ -53,7 +53,7 @@
     page(`<div class="card" data-setup><div class="stack"><div>${esc(kind.how)} ${esc(kind.intro)} – ${N} Aufgaben, die App prüft selbst.</div>
       <div class="row"><button class="btn btn-primary" data-go>${icon('sparkle')} Runde starten</button></div></div></div><div data-stage></div>`);
     const stage = view.querySelector('[data-stage]');
-    const start = () => { view.querySelector('[data-setup]').hidden = true; run(stage, kind.make(), kind, start); };
+    const start = () => { App.startRound(view); run(stage, kind.make(), kind, start); };
     view.querySelector('[data-go]').onclick = start;
   });
 

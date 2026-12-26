@@ -399,7 +399,7 @@
       : active ? 'Antippen zeigt das japanische Wort.'
         : `Antippen zeigt ${isK ? 'Bedeutung und Lesungen' : 'Lesung und Übersetzung'}.${isK ? ' Das zählt nur fürs Lesen. Was du lesen kannst, ist danach zum Schreiben frei.' : ''}`;
     const locked = mix ? (!c.unchecked ? ac.locked : 0) : active ? c.locked : 0;
-    view.innerHTML = `<div class="${sec.cls} ${App.furiClass()}"><div class="crumbs">${App.backCrumb()} › Einstufen</div>
+    view.innerHTML = `<div class="${sec.cls} ${App.furiClass()}"><div class="crumbs">${App.backCrumb()} › ${App.selfCrumb('Einstufen')}</div>
       <div class="page-head"><div class="titles"><h1>${isK ? 'Kanji lesen: ' : ''}Einstufen <span class="jp-title">確認</span></h1>
         <p>${tidy ? 'Nur aussortieren, was du schon kannst. In die Lernschlange kommt dabei nichts.' : isK ? 'Welche Kanji kannst du lesen? Was du noch lernen musst, kommt gleich in die Lernschlange.' : 'Was kannst du schon? Was du noch lernen musst, kommt gleich in die Lernschlange.'}</p></div></div>
       <div class="card" data-setup><div class="stack">
@@ -431,7 +431,7 @@
       const skip = (k) => tidy && k in (S.settings.tidySeen || {});
       const list = mix ? W.lessonRound(base, S.srs, App.needsCheck, readOpen, n, App.shuffle, skip) : base.filter((v) => (active ? App.activeOpen(v) && !skip(W.id(v.id)) : readOpen(v) && !skip(v.id))).slice(0, n).map((item) => ({ item, de: active }));
       if (!list.length) return;
-      view.querySelector('[data-setup]').hidden = true;
+      App.startRound(view);
       runBatch(stage, list, () => { autoNext = true; App.render(); }, type, mix, tidy);
     };
     $$('[data-lmode]', view).forEach((b) => { b.onclick = () => App.setQuery({ l: b.dataset.lmode, dir: '' }); });

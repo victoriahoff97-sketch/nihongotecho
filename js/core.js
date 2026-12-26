@@ -860,6 +860,8 @@ if (window.AbortController && window.AbortSignal && !AbortSignal.timeout) {
   // Zeile oben und Abschluss-Knopf der Lernseiten: zurück zur Herkunft, sonst zur Üben-Übersicht
   App.backCrumb = () => { const o = App.origin(); return o ? `<a href="${esc(o.hash)}">${esc(App.originLogic.label(o.hash).name)}</a>` : '<a href="#/ueben">Üben</a>'; };
   App.backBtn = (fallback = 'Zur Übersicht') => { const o = App.origin(); return o ? `<a class="btn" href="${esc(o.hash)}">${App.icon('back')} Zurück ${esc(App.originLogic.label(o.hash).to)}</a>` : `<a class="btn" href="#/ueben">${fallback}</a>`; };
+  // Name der Übung in der Zeile oben: läuft eine Runde, führt er zur Auswahl zurück (sonst nur Text, css .crumbs)
+  App.selfCrumb = (html) => `<a href="${esc(location.hash)}" data-to-choice>${html}</a>`;
   let cleanup = [];
   App.onLeave = (fn) => cleanup.push(fn);
   const findRoute = (path) => {
@@ -873,15 +875,22 @@ if (window.AbortController && window.AbortSignal && !AbortSignal.timeout) {
     }
     return null;
   };
+  // choosing: aus einer Runde zurück zur Auswahl (main.js) – dann startet hier nichts von selbst und die geparkte Runde bleibt liegen
+  // drawing: die Seite wird gerade gezeichnet; eine Runde, die dabei startet (Direktstart, Fortsetzen), hatte keine Auswahl davor
+  App.choosing = false;
+  App.drawing = false;
   App.render = (keepScroll) => {
     const { path, query } = App.parseHash();
+    if (App.choosing) ['auto', 'round', 'lernen'].forEach((k) => delete query[k]);
     cleanup.forEach((fn) => { try { fn(); } catch (e) { console.error(e); } });
     cleanup = [];
     const view = $('#view');
     const scroll = window.scrollY;
     const hit = findRoute(path);
     if (hit) {
+      App.drawing = true;
       try { hit.r.handler(view, hit.params, query); } catch (e) { console.error(e); view.innerHTML = `<div class="card"><h3>Upps – Fehler beim Anzeigen</h3><pre class="small">${esc(e.stack || e)}</pre></div>`; }
+      App.drawing = false;
       App.afterRender && App.afterRender(path);
       if (keepScroll) window.scrollTo(0, scroll); else window.scrollTo(0, 0);
       return;

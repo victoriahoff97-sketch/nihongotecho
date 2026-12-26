@@ -27,7 +27,7 @@
     const rowHtml = (r) => `<button type="button" class="kana-row ${sel.has(r.label) ? 'on' : ''} ${r.daku ? 'daku' : ''}" data-row="${esc(r.label)}" aria-pressed="${sel.has(r.label)}">
       ${r.items.map((it) => `<span class="kana-cell ${DOT[K.status(S.srs, it)]}" lang="ja" title="${esc(it.romaji)}">${esc(it.char)}<small>${esc(it.romaji.split(' ')[0])}</small></span>`).join('')}</button>`;
     const rows = K.rows(script);
-    view.innerHTML = `<div class="${sec.cls}"><div class="crumbs">${App.backCrumb()} › Kana schreiben</div>
+    view.innerHTML = `<div class="${sec.cls}"><div class="crumbs">${App.backCrumb()} › ${App.selfCrumb('Kana schreiben')}</div>
       <div class="page-head"><div class="titles"><h1>Kana schreiben <span class="jp-title">${script === 'k' ? 'ア' : 'あ'}</span></h1><p>${kq.due.length} fällig · ${c.known} kann ich · ${c.learn} in der Lernschlange · ${c.new} noch nie geschrieben</p></div></div>
       <div class="card" data-setup><div class="stack">
         <div class="row between"><div class="seg">${Object.entries(K.SCRIPTS).map(([k, l]) => `<button type="button" class="${k === script ? 'on' : ''}" data-script="${k}">${l}</button>`).join('')}</div>
@@ -44,7 +44,7 @@
     view.querySelectorAll('[data-script]').forEach((b) => (b.onclick = () => { location.hash = '#/ueben/kana' + (b.dataset.script === 'k' ? '?s=k' : ''); }));
     view.querySelectorAll('[data-row]').forEach((b) => (b.onclick = () => { const l = b.dataset.row; if (sel.has(l)) sel.delete(l); else sel.add(l); App.render(true); }));
     const stage = view.querySelector('[data-stage]');
-    const start = (list, mode) => { view.querySelector('[data-setup]').hidden = true; runKana(stage, list, mode, script); };
+    const start = (list, mode) => { App.startRound(view); runKana(stage, list, mode, script); };
     view.querySelector('[data-round="due"]').onclick = () => start(kq.due, 'due');
     view.querySelector('[data-round="new"]').onclick = () => start(fresh, 'new');
     view.querySelector('[data-free]').onclick = () => start(App.shuffle(selItems), 'free');
@@ -130,7 +130,7 @@
         <div class="row" style="justify-content:center">${undoBtn()}<button class="btn" data-home>Zur Übersicht</button>
         ${q.due.length ? `<button class="btn btn-primary" data-again="due">${icon('play')} Weiter wiederholen (${q.due.length})</button>` : ''}
         ${fresh.length ? `<button class="btn ${q.due.length ? '' : 'btn-primary'}" data-again="new">${icon('plus')} Nächste lernen <span lang="ja">${fresh.map((x) => esc(x.char)).join('')}</span></button>` : ''}</div></div>`;
-      stage.querySelector('[data-home]').onclick = () => App.render();
+      stage.querySelector('[data-home]').onclick = () => App.toChoice();
       stage.querySelectorAll('[data-again]').forEach((b) => (b.onclick = () => { nextRound = b.dataset.again; App.render(); }));
       if (App.backup && App.backup.nudge) App.backup.nudge();
     };

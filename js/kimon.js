@@ -39,7 +39,7 @@
     let type = '', tier = '';
     const tierChip = (t, n) => `<button class="chip kimon-chip ${t.k}" data-tier="${t.k}"><b lang="ja">${t.jp}</b> ${esc(t.label)}${t.min ? ` · ${t.min}+` : ''} <span class="small">${n}</span></button>`;
     const nOf = (k) => all.filter((r) => (k === 'beaten' ? r.beaten : !r.beaten && r.tier.k === k)).length;
-    view.innerHTML = `<div class="${sec.cls} kimon"><div class="crumbs">${App.backCrumb()} › Kimon</div>
+    view.innerHTML = `<div class="${sec.cls} kimon"><div class="crumbs">${App.backCrumb()} › ${App.selfCrumb('Kimon')}</div>
       <div class="page-head"><div class="titles"><h1>Kimon <span class="jp-title">鬼門</span></h1>
         <p>Das Dämonentor: Wörter, an denen du immer wieder scheiterst – ab ${K.MIN} Fehlern. Fehler beider Richtungen zählen zusammen. Kannst du ein Wort inzwischen, bleibt es als besiegt (退治) unten stehen.</p></div></div>
       <div class="card" data-setup><div class="stack">
@@ -74,7 +74,7 @@
     go.onclick = () => {
       const entries = App.shuffle(K.entries(shown())), stage = view.querySelector('[data-stage]');
       const next = () => {
-        view.querySelector('[data-setup]').hidden = true;
+        App.startRound(view);
         App.cards.run(stage, entries.splice(0, App.cards.chunkSize() || entries.length), { cram: true, left: () => entries.length, nextChunk: next });
       };
       next();

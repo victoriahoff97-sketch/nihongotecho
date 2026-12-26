@@ -11,4 +11,16 @@
   N.canBack = (idx) => idx > 0;
   // Nummer im Eintrag ablegen, ohne anderes darin zu verlieren
   N.stamp = (state, idx) => Object.assign({}, state && typeof state === 'object' ? state : null, { ntIdx: idx });
+  // Eine Übungsrunde läuft auf derselben Adresse wie ihre Auswahl, liegt im Verlauf aber einen Schritt dahinter.
+  // ntRound = Adresse der Auswahl, zu der der Schritt gehört
+  N.roundState = (idx, hash) => ({ ntIdx: idx, ntRound: hash });
+  N.isRound = (state) => !!(state && typeof state.ntRound === 'string');
+  N.roundOf = (state, hash) => N.isRound(state) && state.ntRound === hash;
+  // Schritt im Verlauf auf derselben Adresse. running = auf der Seite läuft gerade eine Runde (oder ihr Abschlussbild steht da)
+  // '' = geht uns nichts an · 'choice' = Auswahl zeigen · 'skip' = die Auswahl steht schon da, also noch eins zurück
+  N.samePage = ({ from, to, cur, running }) => {
+    const idx = N.read(to);
+    if (idx == null || !(N.isRound(from) || N.isRound(to))) return '';
+    return idx < cur && !running ? 'skip' : 'choice';
+  };
 })(window.App);
