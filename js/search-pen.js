@@ -46,7 +46,11 @@
     panel.style.top = (r.bottom + 6) + 'px';
     // Hauptsuche oben: die Trefferliste rutscht unter das Schreibfeld
     const wrap = target.id === 'global-search' && target.closest('.search-wrap');
-    if (wrap) { wrap.classList.add('sp-open'); wrap.style.setProperty('--sp-h', (panel.offsetHeight + 8) + 'px'); }
+    if (wrap) {
+      wrap.classList.add('sp-open');
+      wrap.style.setProperty('--sp-h', (panel.offsetHeight + 8) + 'px');
+      wrap.style.setProperty('--sp-top', wrap.getBoundingClientRect().top + 'px'); // Liste endet am Bildschirmrand
+    }
   };
 
   const close = () => {
@@ -95,12 +99,17 @@
     if (!isField(inp)) return;
     if (target === inp) close(); else open(inp);
   }, true);
-  // Tippen daneben schließt; das Feld selbst, sein Stift und das Schreibfeld nicht
+  // Trefferliste der Hauptsuche: hängt unter dem Schreibfeld und rutscht beim Schließen nach oben
+  const inHits = (el) => { const pop = el.closest('.search-pop'); return !!pop && pop.closest('.search-wrap') === target.closest('.search-wrap'); };
+  // Tippen daneben schließt; das Feld selbst, sein Stift, das Schreibfeld und die Trefferliste nicht –
+  // sonst verrutscht die Liste unter dem Finger und der Tipp landet auf einem anderen Eintrag
   document.addEventListener('pointerdown', (e) => {
     if (!panel) return;
-    if (panel.contains(e.target) || e.target === target || e.target.closest('.sp-btn')) return;
+    if (panel.contains(e.target) || e.target === target || e.target.closest('.sp-btn') || inHits(e.target)) return;
     close();
   }, true);
+  // Treffer gewählt: erst jetzt, nach dem fertigen Klick, schließen
+  document.addEventListener('click', (e) => { if (panel && inHits(e.target) && e.target.closest('a, button')) close(); }, true);
   document.addEventListener('keydown', (e) => {
     if (panel && e.target === target && (e.key === 'Enter' || e.key === 'Escape')) close();
   }, true);

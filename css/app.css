@@ -2807,7 +2807,7 @@ input.sp-has { padding-right: 40px; }
 /* Forum-Leiste hat gap 10px: Stift sonst halb auf dem Rahmen */
 .forum-bar .sp-btn.icon-btn.sm { margin-left: -46px; }
 #topbar .search-wrap input.sp-has { padding-right: 104px; }
-.search-wrap.sp-open > .search-pop { top: calc(52px + var(--sp-h, 0px)); }
+.search-wrap.sp-open > .search-pop { top: calc(52px + var(--sp-h, 0px)); max-height: max(140px, min(70vh, calc(100dvh - var(--sp-top, 0px) - var(--sp-h, 0px) - 60px))); }
 .sp-panel { position: fixed; z-index: 300; background: var(--card); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow-lg); padding: 8px; }
 .sp-panel .sp-cands { margin-top: 8px; }
 @media (max-width: 860px) {

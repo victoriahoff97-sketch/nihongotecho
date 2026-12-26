@@ -7,6 +7,12 @@
 (function (App) {
   App.NEWS = [
     {
+      id: '2026-12-26-suche', date: '26. Dezember',
+      items: [
+        { t: 'Suche mit Stift: richtiger Treffer', d: 'Tippst du bei offenem Schreibfeld auf ein Suchergebnis, öffnet sich jetzt genau dieser Eintrag. Vorher konnte die Liste verrutschen und ein anderer aufgehen.' },
+      ],
+    },
+    {
       id: '2026-12-26-mikrofon', date: '26. Dezember',
       items: [
         { t: 'Karten: Mikrofon neben dem Antwortfeld', d: 'Diktierst du dort eine Antwort und die Erkennung schreibt ein anderes Kanji, das gleich klingt, zählt sie bei Vokabeln und Ausdrücken jetzt als richtig.' },
