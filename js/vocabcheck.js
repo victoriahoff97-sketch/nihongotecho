@@ -366,11 +366,11 @@
     const F = App.FLAG;
     const tip = mix ? 'Steht ein japanisches Wort da, geht es ums Lesen, steht die deutsche Bedeutung da, ums Wort aus dem Deutschen. Antippen deckt auf.'
       : active ? 'Antippen zeigt das japanische Wort.'
-        : `Antippen zeigt ${isK ? 'Bedeutung und Lesungen' : 'Lesung und Übersetzung'}.${isK ? ' „Kann ich“ heißt hier: kann ich lesen – Schreiben kommt danach im Kanji-Quiz.' : ''}`;
+        : `Antippen zeigt ${isK ? 'Bedeutung und Lesungen' : 'Lesung und Übersetzung'}.${isK ? ' Das zählt nur fürs Lesen. Was du lesen kannst, ist danach zum Schreiben frei.' : ''}`;
     const locked = mix ? (!c.unchecked ? ac.locked : 0) : active ? c.locked : 0;
     view.innerHTML = `<div class="${sec.cls} ${App.furiClass()}"><div class="crumbs">${App.backCrumb()} › Einstufen</div>
-      <div class="page-head"><div class="titles"><h1>Einstufen <span class="jp-title">確認</span></h1>
-        <p>${tidy ? 'Nur aussortieren, was du schon kannst. In die Lernschlange kommt dabei nichts.' : 'Was kannst du schon? Was du noch lernen musst, kommt gleich in die Lernschlange.'}</p></div></div>
+      <div class="page-head"><div class="titles"><h1>${isK ? 'Kanji lesen: ' : ''}Einstufen <span class="jp-title">確認</span></h1>
+        <p>${tidy ? 'Nur aussortieren, was du schon kannst. In die Lernschlange kommt dabei nichts.' : isK ? 'Welche Kanji kannst du lesen? Was du noch lernen musst, kommt gleich in die Lernschlange.' : 'Was kannst du schon? Was du noch lernen musst, kommt gleich in die Lernschlange.'}</p></div></div>
       <div class="card" data-setup><div class="stack">
         <div class="row"><div class="seg">${[['', 'Einstufen', '„Kann ich“ oder „Lernen“ (kommt in die Lernschlange)'], ['auf', 'Nur aufräumen', '„Kann ich“ oder „Noch offen“ – nichts kommt in die Lernschlange']].map(([k, l, t]) => `<button type="button" class="${tidy === !!k ? 'on' : ''}" data-tidy="${k}" title="${t}">${l}</button>`).join('')}</div>${tidy && later ? `<span class="small muted">${todo} noch durchzusehen · ${later} auf „Noch offen“</span>` : ''}</div>
         <div class="row"><div class="seg">${[['vocab', 'Vokabeln'], ['kanji', 'Kanji'], ['phrase', 'Ausdrücke']].map(([k, l]) => `<button class="${type === k ? 'on' : ''}" data-q-type="${k === 'vocab' ? '' : k}">${l}</button>`).join('')}</div>
@@ -478,12 +478,16 @@
       const k = Array.from(decided.values()).filter((x) => x === 'known').length;
       // „Rest“-Knöpfe über und unter der Liste, damit man am Ende nicht zurückscrollen muss
       const rest = left ? `<button class="btn btn-sm" data-all="known">Rest: kann ich</button><button class="btn btn-sm" data-all="${tidy ? 'open' : 'learn'}">Rest: ${tidy ? 'noch offen' : 'lernen'}</button>` : '';
+      // Kanji: was eben „Kann ich“ (lesen) wurde, ist jetzt zum Schreiben frei – gleich anbieten (nicht beim Schwerpunkt „Nur Lesen“)
+      const w = !left && isK && k && W.focus(S.settings) !== 'read' ? W.readyToWrite(list.filter((e) => decided.get(key(e)) === 'known').map((e) => e.item.id), App.writeQueue().fresh) : 0;
+      const toWrite = !w ? '' : `<div class="card row between" style="margin-top:12px" data-to-write><div><b>${w} Kanji kannst du lesen – jetzt schreiben?</b>${App.newLeft() ? '' : `<div class="small muted">${App.newHint(w)}</div>`}</div>
+          ${App.newLeft() ? `<a class="btn" href="#/ueben/kanji?round=new">${icon('pen')} Neue schreiben</a>` : ''}</div>`;
       stage.innerHTML = `<div class="row between" style="margin-bottom:10px"><b>Runde: ${list.length - left} / ${list.length} ${tidy ? 'durchgesehen' : 'eingestuft'}</b>
         <div class="row">${rest}</div></div>
         <div class="check-list">${list.map(row).join('')}</div>
         ${left ? `<div class="row" style="justify-content:flex-end;margin-top:10px">${rest}</div>` : ''}
         ${!left ? `<div class="card row between" style="margin-top:16px"><div><b>Runde geschafft!</b> ${k} kannst du schon, ${tidy ? `${list.length - k} ${list.length - k === 1 ? 'bleibt' : 'bleiben'} offen` : `${list.length - k === 1 ? '1 ist' : `${list.length - k} sind`} jetzt in der Lernschlange`}.</div>
-          <div class="row">${App.origin() ? App.backBtn() : ''}${tidy ? '' : `<a class="btn" href="#/ueben/heute">${icon('shuffle')} Jetzt wiederholen</a>`}<button class="btn btn-primary" data-next>${icon('next')} Nächste Runde</button></div></div>` : ''}`;
+          <div class="row">${App.origin() ? App.backBtn() : ''}${tidy ? '' : `<a class="btn" href="#/ueben/heute">${icon('shuffle')} Jetzt wiederholen</a>`}<button class="btn btn-primary" data-next>${icon('next')} Nächste Runde</button></div></div>${toWrite}` : ''}`;
     };
     stage.onclick = async (ev) => {
       const r = ev.target.closest('.check-row');

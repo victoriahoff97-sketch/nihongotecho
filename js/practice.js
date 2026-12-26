@@ -1,4 +1,4 @@
-/* Nihongo Techō – Üben: Karteikarten (SRS), Kanji-Quiz (Grammatik üben: js/grammar-practice.js) */
+/* Nihongo Techō – Üben: Karteikarten (SRS), Kanji schreiben, Kanji-Quiz (Grammatik üben: js/grammar-practice.js) */
 'use strict';
 (function (App) {
   const { $, $$, esc, icon } = App;
@@ -66,7 +66,8 @@
     const exams = App.examLogic.STAGES.filter((s) => App.exam.status(s.key).state === 'open').length;
     const rows = [
       { key: 'kanji', cls: 'sec-kanji', k: '書', title: 'Kanji und Schreiben', badge: countBadge(wDue + kanaDue, 'zu schreiben'), list: [
-        { name: 'Kanji-Quiz', cls: 'sec-kanji', href: '#/ueben/kanji', k: '書', d: 'Bedeutung sehen → mit dem Stift schreiben, oder Lesungen erkennen.', badge: countBadge(wDue, 'zu schreiben') },
+        { name: 'Kanji schreiben', cls: 'sec-kanji', href: '#/ueben/kanji', k: '書', d: 'Bedeutung sehen, Kanji mit dem Stift schreiben. Hier holst du dir auch neue dazu.', badge: countBadge(wDue, 'zu schreiben') },
+        { name: 'Kanji-Quiz', cls: 'sec-kanji', href: '#/ueben/quiz', k: '問', d: 'Bedeutung oder Lesung erkennen und antippen. Freies Üben, dein Lernstand bleibt.' },
         { name: 'Kanji-Sudoku', cls: 'sec-kanji', href: '#/ueben/sudoku', k: '数', d: 'Neun Kanji, die sich ähnlich sehen: erst lernen, dann damit ein Sudoku lösen.' },
         { name: 'Kana schreiben', cls: 'sec-kanji', href: '#/ueben/kana', k: 'あ', d: 'Hiragana und Katakana: Strichfolge ansehen, nachspuren, aus dem Kopf schreiben.', badge: countBadge(kanaDue, 'fällig') },
       ] },
@@ -131,9 +132,10 @@
   };
   const resumeCards = (view, r) => { view.querySelector('[data-setup]').hidden = true; runCards(view.querySelector('[data-stage]'), r.entries, r.opts, r); };
   // mid: weiterer Knopf zwischen „Wiederholen“ und „Neue lernen“ (Karteikarten: „Lernschlange üben“)
-  const roundStart = (q, dueLabel, mid = '') => `<button class="btn ${q.due.length || !newMax(q) ? 'btn-primary' : ''}" data-round="due" ${q.due.length ? '' : 'disabled'}>${icon('play')} ${dueLabel} (${q.due.length} fällig)</button>${mid}
-          <button class="btn ${q.due.length || !newMax(q) ? '' : 'btn-primary'}" data-round="new" ${newMax(q) ? '' : 'disabled'}>${icon('plus')} Neue lernen (${newMax(q)} neu)</button>${App.newHint(q.fresh.length) ? `<div class="small muted" data-new-hint style="flex-basis:100%">${App.newHint(q.fresh.length)}</div>` : ''}`;
-  const roundEnd = (q) => `${q.due.length ? `<button class="btn btn-primary" data-round="due">${icon('play')} Weiter wiederholen (${q.due.length})</button>` : ''}${newMax(q) ? `<button class="btn ${q.due.length ? '' : 'btn-primary'}" data-round="new">${icon('plus')} Jetzt ${newMax(q)} neue lernen</button>` : App.newHint(q.fresh.length) ? `<div class="small muted" data-new-hint>${App.newHint(q.fresh.length)}</div>` : ''}`;
+  // write = Kanji schreiben: dort heißt es überall „Neue schreiben“
+  const roundStart = (q, dueLabel, mid = '', write = false) => `<button class="btn ${q.due.length || !newMax(q) ? 'btn-primary' : ''}" data-round="due" ${q.due.length ? '' : 'disabled'}>${icon('play')} ${dueLabel} (${q.due.length} fällig)</button>${mid}
+          <button class="btn ${q.due.length || !newMax(q) ? '' : 'btn-primary'}" data-round="new" ${newMax(q) ? '' : 'disabled'}>${icon('plus')} ${write ? 'Neue schreiben' : 'Neue lernen'} (${newMax(q)} neu)</button>${App.newHint(q.fresh.length) ? `<div class="small muted" data-new-hint style="flex-basis:100%">${App.newHint(q.fresh.length)}</div>` : ''}`;
+  const roundEnd = (q, write = false) => `${q.due.length ? `<button class="btn btn-primary" data-round="due">${icon('play')} Weiter wiederholen (${q.due.length})</button>` : ''}${newMax(q) ? `<button class="btn ${q.due.length ? '' : 'btn-primary'}" data-round="new">${icon('plus')} Jetzt ${newMax(q)} neue ${write ? 'schreiben' : 'lernen'}</button>` : App.newHint(q.fresh.length) ? `<div class="small muted" data-new-hint>${App.newHint(q.fresh.length)}</div>` : ''}`;
   const bindRoundEnd = (stage) => stage.querySelectorAll('[data-round]').forEach((b) => (b.onclick = () => { nextRound = b.dataset.round; App.render(); }));
   // Knöpfe der Auswahl verdrahten; Direktstart (Startseite) oder Wunsch vom Abschlussbildschirm löst gleich aus
   // auto: 'due' | 'new' = genau diese Runde (ist dafür nichts da, startet nichts) · sonst wahr = Fälliges, ohne Fälliges Neues
@@ -144,6 +146,8 @@
     const b = kind && view.querySelector(`[data-setup] [data-round="${kind}"]`);
     if (b && !b.disabled) b.click();
   };
+  // Karteikarten (Schreiben) und Kanji schreiben: so viele Kanji sind noch nicht frei – Knopf zum Einstufen (Lesen)
+  const lockedHint = (n) => `<div class="row between karten-hint"><span>${n} Kanji ${n === 1 ? 'kommt' : 'kommen'} erst dran, wenn du ${n === 1 ? 'es' : 'sie'} lesen kannst: „Kann ich“ oder einmal auf der Karte gewusst.</span>${App.checkOn() ? `<a class="btn btn-sm" href="#/ueben/einstufen?type=kanji">${icon('check')} Lesen einstufen</a>` : ''}</div>`;
   const learnOrder = (a, b) => (lessonNum(a) ?? 99) - (lessonNum(b) ?? 99) || App.ord(a) - App.ord(b);
   // Kanji schreiben hat einen eigenen Lernstand: fällig nach dem Schreib-Plan, neu = freigeschaltet, geschrieben noch nie.
   // Woher die neuen kommen, steht in den Einstellungen (Genki · JLPT N5 · WaniKani · alles zusammen); ein ausdrücklicher
@@ -322,7 +326,8 @@
     const write = type === 'kanji' && dir === 'de';
     const active = W.direct(type) && dir === 'de';
     const isG = type === 'grammar'; // Grammatik: nur frei üben
-    const unchecked = isG || isAll ? 0 : active ? items.filter(App.activeOpen).length : items.filter((i) => i.char !== '々' && App.vocabStatus(i.id) === 'unchecked').length;
+    const locked = write ? W.counts(items, S.srs, cq.unlocked).locked : 0; // schreiben geht erst, was man lesen kann
+    const unchecked = isG || isAll || write ? 0 : active ? items.filter(App.activeOpen).length : items.filter((i) => i.char !== '々' && App.vocabStatus(i.id) === 'unchecked').length;
     const allOfType = isAll ? ALL_TYPES.flatMap(App.itemsOf) : App.itemsOf(type);
     const groups = type === 'phrase' ? Array.from(new Set(allOfType.map((x) => x.group))) : [];
     // Lernstand fürs freie Üben (q.st = 'unchecked|learn|known', leer = alle). Schreiben und Deutsch → Japanisch haben einen eigenen Lernstand.
@@ -339,7 +344,7 @@
     // Abkürzung „Lernschlange üben“: was du aus der Auswahl oben gerade lernst, auch wenn heute nichts fällig ist (Kanji schreiben: die Schreib-Lernschlange)
     const learning = isAll ? cq.learning : isG ? [] : W.learning(write ? cardFilter(Object.assign({}, q, { type: 'kanji' })) : items, S.srs, write ? 'write' : active ? 'active' : 'read');
     const learningBtn = `<button class="btn" data-learning ${learning.length ? '' : 'disabled'} title="Alles aus der Auswahl, was du gerade lernst – auch was heute nicht fällig ist. Dein Lernstand bleibt, wie er ist">${icon('practice')} Lernschlange üben (${learning.length})</button>`;
-    const stLabel = (k) => App.statusInfo({ type }, k).label;
+    const stLabel = (k) => (write && k === 'unchecked' ? W.STATUS.new : App.statusInfo({ type }, k)).label;
     const stChip = (k) => {
       const cur = stOn.length ? stOn : stKeys, on = cur.includes(k);
       const next = on ? cur.filter((x) => x !== k) : cur.concat(k);
@@ -363,10 +368,11 @@
           ${groups.length ? `<select class="input" data-q-select="g"><option value="">Alle Gruppen</option>${groups.map((g) => `<option ${q.g === g ? 'selected' : ''}>${esc(g)}</option>`).join('')}</select>` : ''}</div>
         <div class="row">${stKeys.map(stChip).join('')}<span class="karten-sep"></span>
           <button class="chip ${q.star ? 'on' : ''}" data-q-star="${q.star ? '' : '1'}">${icon('star')} Nur gemerkte</button></div>
-        <div class="row between karten-go"><div class="row">${isG ? '' : roundStart(cq, 'Wiederholen', learningBtn)}
+        <div class="row between karten-go"><div class="row">${isG ? '' : roundStart(cq, 'Wiederholen', learningBtn, write)}
           <button class="btn ${isG ? 'btn-primary' : ''}" data-cram ${free.length ? '' : 'disabled'} title="Zählt nicht zur Lernschlange – dein Lernstand bleibt, wie er ist">${icon('shuffle')} Frei üben (${free.length})</button></div>
           ${chunkSelect()}</div>
-        <div class="small muted">${isG ? 'Hier übst du Grammatik frei. In die Lernschlange kommt ein Punkt auf seiner Seite oder mit „Ganze Lektion in Lernschlange“ in der Grammatik-Liste.' : `${dueLine}Wiederholen und Neue lernen zählen für deinen Lernstand, Frei üben nicht.`}${write ? ' Hier schreibst du auf Papier – <a href="#/ueben/kanji">mit dem Stift in der App schreiben</a>.' : ''}</div>
+        <div class="small muted">${isG ? 'Hier übst du Grammatik frei. In die Lernschlange kommt ein Punkt auf seiner Seite oder mit „Ganze Lektion in Lernschlange“ in der Grammatik-Liste.' : `${dueLine}Wiederholen und ${write ? 'Neue schreiben' : 'Neue lernen'} zählen für deinen Lernstand, Frei üben nicht.`}${write ? ' Hier schreibst du auf Papier – <a href="#/ueben/kanji">mit dem Stift in der App schreiben</a>.' : ''}</div>
+        ${locked ? lockedHint(locked) : ''}
         ${unchecked ? `<div class="row between karten-hint"><span>${unchecked} ${type === 'kanji' ? 'Kanji' : type === 'phrase' ? 'Ausdrücke' : 'Vokabeln'} sind ${active ? 'aktiv noch nicht eingestuft' : 'noch ungeprüft'}.</span>
           ${!App.checkOn() ? '' : `<a class="btn btn-sm" href="${einLink(type, active)}">${icon('check')} Einstufen</a>`}</div>` : ''}
         ${allOpen.length ? `<div class="row between karten-hint"><span>${dir === 'de' ? 'Noch nicht eingestuft' : 'Noch ungeprüft'} – hier einstufen:</span>
@@ -589,7 +595,7 @@
         if (App.manhole) App.manhole.hold(false);
         const rest = left ? left() : 0; // Lernschlange in Häppchen: so viel ist noch nicht dran gewesen
         stage.innerHTML = `<div class="flash-stage"><div class="flash" style="cursor:default"><div class="score-ring">お疲れ様！</div>${sumHtml()}<p class="muted">${cram ? `Frei geübt – an deinem Lernstand hat sich nichts geändert.${left && !rest ? ' Damit war alles einmal dran.' : ''}` : App.dueCount() ? App.dueCount() + ' Karten sind insgesamt noch fällig.' : 'Für heute ist alles wiederholt.'}</p>${opts.endHtml ? opts.endHtml() : ''}
-          <div class="row" style="justify-content:center">${undoBtn()}${App.backBtn('Zur Übersicht')}${cram ? (rest ? `<button class="btn" data-again>Zur Auswahl</button><button class="btn btn-primary" data-next-chunk>${icon('play')} Nächste Runde (noch ${rest})</button>` : opts.noAgain ? '' : '<button class="btn btn-primary" data-again>Weitere Runde</button>') : roundEnd(more())}</div></div></div>`;
+          <div class="row" style="justify-content:center">${undoBtn()}${App.backBtn('Zur Übersicht')}${cram ? (rest ? `<button class="btn" data-again>Zur Auswahl</button><button class="btn btn-primary" data-next-chunk>${icon('play')} Nächste Runde (noch ${rest})</button>` : opts.noAgain ? '' : '<button class="btn btn-primary" data-again>Weitere Runde</button>') : roundEnd(more(), write)}</div></div></div>`;
         const again = stage.querySelector('[data-again]');
         if (cram && again) again.onclick = () => App.render();
         if (rest) stage.querySelector('[data-next-chunk]').onclick = () => nextChunk();
@@ -768,7 +774,7 @@
       flip();
       saySuggest(0);
     };
-    // Kanji schreiben in der gemischten Runde: mit dem Stift schreiben, auflösen, selbst bewerten – wie im Kanji-Quiz
+    // Kanji schreiben in der gemischten Runde: mit dem Stift schreiben, auflösen, selbst bewerten – wie bei „Kanji schreiben“
     const padCard = () => {
       const kana = cur.type === 'kana'; // Kana schreiben (js/kana.js): Lesung statt Bedeutung, kein Eintrag zum Öffnen
       stage.innerHTML = `<div class="sec-kanji">${head()}<div class="card pad-lg"><div class="small muted">Schreibe ${kana ? 'das Kana' : 'das Kanji'}:${W.isFirst(S.srs, cur.id) ? ' <span class="badge">erster Versuch</span>' : ''}</div>${kana ? App.kanaPromptHtml(cur) : `<div class="ex-prompt">${App.meaningHtml(cur, true)}</div>
@@ -973,15 +979,20 @@
   }
 
   // =========================================================
-  // Kanji-Quiz
+  // Kanji schreiben (#/ueben/kanji: mit dem Stift, eigener Lernstand) und Kanji-Quiz (#/ueben/quiz: Bedeutung oder Lesung erkennen,
+  // immer freies Üben) – zwei Seiten mit demselben Aufbau
   // =========================================================
   App.route('/ueben/kanji', (view, p, q) => {
+    if (q.mode === 'read' || q.mode === 'reading') return App.go('#/ueben/quiz' + (q.mode === 'reading' ? '?mode=reading' : '')); // alte Adresse des Quiz
+    kanjiPage(view, q, 'write');
+  });
+  App.route('/ueben/quiz', (view, p, q) => kanjiPage(view, q, q.mode === 'reading' ? 'reading' : 'read'));
+  function kanjiPage(view, q, mode) {
     const sec = App.SECTIONS.kanji;
     // Aufbau wie bei den Karteikarten: Abfrageart + Quelle/Lektion/Niveau · Lernstand + Nur gemerkte · Startknöpfe mit „pro Runde“
     const pool = cardFilter(Object.assign({}, q, { type: 'kanji' }));
     const allOfType = App.itemsOf('kanji');
-    const defMode = kanjiFocus() === 'read' ? 'read' : 'write';
-    const mode = q.mode || defMode, write = mode === 'write';
+    const write = mode === 'write';
     const wq = App.writeQueue(q), locked = write ? W.counts(wq.items, S.srs, wq.unlocked).locked : 0;
     // Lernstand: beim Schreiben der eigene Schreib-Lernstand, sonst der Lese-Lernstand (q.st filtert nur „Frei üben“)
     const stOf = (k) => { const s = write ? W.status(S.srs, k.id) : App.vocabStatus(k.id); return s === 'new' ? 'unchecked' : s; };
@@ -990,7 +1001,7 @@
     const stN = {};
     pool.forEach((k) => { const s = stOf(k); stN[s] = (stN[s] || 0) + 1; });
     const free = stOn.length ? pool.filter((k) => stOn.includes(stOf(k))) : pool;
-    const stLabel = (k) => App.statusInfo({ type: 'kanji' }, k).label;
+    const stLabel = (k) => (write && k === 'unchecked' ? W.STATUS.new : App.statusInfo({ type: 'kanji' }, k)).label;
     const stChip = (k) => {
       const cur = stOn.length ? stOn : stKeys, on = cur.includes(k);
       const next = on ? cur.filter((x) => x !== k) : cur.concat(k);
@@ -1002,18 +1013,18 @@
     const asQs = (list) => (mode === 'reading' ? list.flatMap((k) => (k.words || []).map((w) => ({ k, w }))) : list);
     const learningBtn = `<button class="btn" data-learning ${asQs(learning).length ? '' : 'disabled'} title="Alles aus der Auswahl, was du gerade lernst – auch was heute nicht fällig ist. Dein Lernstand bleibt, wie er ist">${icon('practice')} Lernschlange üben (${learning.length})</button>`;
     const enough = mode === 'reading' ? asQs(pool).length >= 4 : pool.length >= 4; // vier Antworten zur Auswahl
-    view.innerHTML = `<div class="${sec.cls}"><div class="crumbs">${App.backCrumb()} › Kanji-Quiz</div>
-      <div class="page-head"><div class="titles"><h1>Kanji-Quiz <span class="jp-title">書</span></h1><p>${write ? `${wq.due.length} fällig · ${wq.fresh.length} neu in dieser Auswahl` : `${pool.length} Kanji in der Auswahl`}</p></div></div>
+    view.innerHTML = `<div class="${sec.cls}"><div class="crumbs">${App.backCrumb()} › ${write ? 'Kanji schreiben' : 'Kanji-Quiz'}</div>
+      <div class="page-head"><div class="titles"><h1>${write ? 'Kanji schreiben <span class="jp-title">書</span>' : 'Kanji-Quiz <span class="jp-title">問</span>'}</h1><p>${write ? `${wq.due.length} fällig · ${wq.fresh.length} neu in dieser Auswahl` : `${pool.length} Kanji in der Auswahl`}</p></div></div>
       <div class="card" data-setup><div class="stack">
-        <div class="row"><div class="seg">${[['write', 'Bedeutung → Kanji', 'Bedeutung sehen, Kanji mit dem Stift schreiben'], ['read', 'Kanji → Bedeutung', 'Kanji sehen, Bedeutung wählen'], ['reading', 'Wort → Lesung', 'Wort sehen, Lesung wählen']].map(([k, l, t]) => `<button class="${mode === k ? 'on' : ''}" data-q-mode="${k === defMode ? '' : k}" title="${t}">${l}</button>`).join('')}</div>
+        <div class="row">${write ? '' : `<div class="seg">${[['read', 'Kanji → Bedeutung', 'Kanji sehen, Bedeutung wählen'], ['reading', 'Wort → Lesung', 'Wort sehen, Lesung wählen']].map(([k, l, t]) => `<button class="${mode === k ? 'on' : ''}" data-q-mode="${k === 'read' ? '' : k}" title="${t}">${l}</button>`).join('')}</div>`}
           ${App.sourceSelect(allOfType, q.src)}${App.lessonSelect(allOfType.filter((i) => App.srcMatch(i, q.src)), q.l)}${App.levelSelect(q.lvl)}</div>
         <div class="row">${stKeys.map(stChip).join('')}<span class="karten-sep"></span>
           <button class="chip ${q.star ? 'on' : ''}" data-q-star="${q.star ? '' : '1'}">${icon('star')} Nur gemerkte</button></div>
-        <div class="row between karten-go"><div class="row">${write ? roundStart(wq, 'Wiederholen', learningBtn) : learningBtn}
+        <div class="row between karten-go"><div class="row">${write ? roundStart(wq, 'Wiederholen', learningBtn, true) : learningBtn}
           <button class="btn ${write ? '' : 'btn-primary'}" data-go ${enough && asQs(free).length ? '' : 'disabled'} title="Zählt nicht zur Lernschlange – dein Lernstand bleibt, wie er ist">${icon('shuffle')} Frei üben (${free.length})</button></div>
           ${chunkSelect()}</div>
-        <div class="small muted">${write ? 'Wiederholen und Neue lernen zählen für deinen Lernstand, Frei üben nicht. Beim ersten Schreiben stufst du ein: Falsch, Richtig oder Kann ich schon.' : 'Nichts hier ändert deinen Lernstand.'}</div>
-        ${locked ? `<div class="row between karten-hint"><span>${locked} Kanji kommen erst dran, wenn du sie lesen kannst.</span>${App.checkOn() ? `<a class="btn btn-sm" href="#/ueben/einstufen?type=kanji">${icon('check')} Einstufen</a>` : ''}</div>` : ''}</div></div>
+        <div class="small muted">${write ? 'Wiederholen und Neue schreiben zählen für deinen Lernstand, Frei üben nicht. Beim ersten Schreiben stufst du ein: Falsch, Richtig oder Kann ich schon.' : 'Nichts hier ändert deinen Lernstand. Mit dem Stift übst du unter <a href="#/ueben/kanji">Kanji schreiben</a>.'}</div>
+        ${locked ? lockedHint(locked) : ''}</div></div>
       <div data-stage style="margin-top:16px"></div></div>`;
     // Feste Liste in Runden („pro Runde“), bis alles einmal dran war – wie „Frei üben“ bei den Karteikarten
     const chunks = (list) => {
@@ -1026,7 +1037,7 @@
     view.querySelector('[data-learning]').onclick = () => chunks(learning);
     bindChunk(view);
     if (write) bindRoundStart(view, wq, q.round || q.auto, run); else nextRound = null;
-  });
+  }
 
   // queue (nur „schreiben“): Lernrunde nach Schreib-Plan – falsch Geschriebenes kommt in derselben Runde noch einmal
   // ohne queue = freie Zufallsrunde (alle drei Arten): nichts wird bewertet, der Lernstand bleibt unberührt – wie „Frei üben“ bei den Karteikarten
@@ -1063,7 +1074,7 @@
     App.onLeave(() => { App.screenItem = null; App.screenOpen = null; });
     const next = () => {
       if (i >= qs.length) {
-        stage.innerHTML = `<div class="card pad-lg" style="text-align:center;max-width:640px;margin:0 auto"><div class="score-ring">${score} / ${qs.length}</div><h2>${score >= qs.length * 0.8 ? 'すごい！' : 'がんばって！'}</h2>${queue || free ? `<p class="muted">${qs.length > (queue || free).length ? 'Falsch Geschriebenes kam in dieser Runde später noch einmal dran.' : 'Alles auf Anhieb richtig geschrieben.'}</p>` : ''}<div class="row" style="justify-content:center">${undoBtn()}${App.backBtn('Zur Übersicht')}${queue ? roundEnd(more()) : nextChunk ? '<button class="btn btn-primary" data-again>Nächste Runde</button>' : '<button class="btn btn-primary" data-again>Nochmal</button>'}</div></div>`;
+        stage.innerHTML = `<div class="card pad-lg" style="text-align:center;max-width:640px;margin:0 auto"><div class="score-ring">${score} / ${qs.length}</div><h2>${score >= qs.length * 0.8 ? 'すごい！' : 'がんばって！'}</h2>${queue || free ? `<p class="muted">${qs.length > (queue || free).length ? 'Falsch Geschriebenes kam in dieser Runde später noch einmal dran.' : 'Alles auf Anhieb richtig geschrieben.'}</p>` : ''}<div class="row" style="justify-content:center">${undoBtn()}${App.backBtn('Zur Übersicht')}${queue ? roundEnd(more(), true) : nextChunk ? '<button class="btn btn-primary" data-again>Nächste Runde</button>' : '<button class="btn btn-primary" data-again>Nochmal</button>'}</div></div>`;
         if (!queue) stage.querySelector('[data-again]').onclick = () => (nextChunk ? nextChunk() : App.render());
         bindRoundEnd(stage);
         return;

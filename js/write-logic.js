@@ -30,7 +30,7 @@
     locked: { label: 'Noch nicht freigeschaltet', color: 'var(--muted)', dot: '○' },
     new: { label: 'Noch nie geschrieben', color: 'var(--muted)', dot: '○' },
     learn: { label: 'Lernschlange', color: 'var(--ai)', dot: '◐' },
-    known: { label: 'Kann ich schreiben', color: 'var(--matcha)', dot: '●' },
+    known: { label: 'Kann ich', color: 'var(--matcha)', dot: '●' },
   };
 
   // Der erste Schreibversuch ist die Einstufung: nach dem Vergleichen „Falsch“, „Richtig“ (kommt in die Lernschlange)
@@ -69,6 +69,9 @@
     items.forEach((i) => { const st = W.status(srs, i.id); c[st === 'new' && !ok(i) ? 'locked' : st]++; });
     return c;
   };
+
+  // Nach dem Einstufen (Lesen): wie viele der eben mit „Kann ich“ eingestuften Kanji jetzt neu geschrieben werden können
+  W.readyToWrite = (ids, fresh) => { const f = new Set(fresh.map((i) => i.id)); return ids.filter((id) => f.has(id)).length; };
 
   // Der gemeinsame Lernweg (ungeprüft → Lernschlange → kann ich) gilt für Vokabeln (beide Richtungen) und Ausdrücke:
   // alles, was dort „lernen“ sagt, setzt queued – Einstufen, eigene Einträge, jede Bewertung. Kanji laufen wie bisher über die Lernschlange.

@@ -52,8 +52,9 @@
     const files = App.filesFor({ section: 'kanji', source: q.src || undefined });
     const kc = App.vocabCounts(all.filter((k) => k.char !== '々'));
     const einQs = new URLSearchParams(Object.fromEntries(Object.entries({ type: 'kanji', src: q.src, l: q.l, mark: q.mark, lvl: q.lvl }).filter(([, v]) => v))).toString();
-    view.innerHTML = `<div class="${sec.cls}">${App.pageHead(sec, 'Bedeutung, Lesungen, Strichfolge als Animation und ein Schreibfeld für deinen Stift.',
-      `${App.checkOn() ? `<a class="btn" href="#/ueben/einstufen?${einQs}">${icon('check')} Einstufen${kc.unchecked ? ` <span class="badge">${kc.unchecked}</span>` : ''}</a>` : ''}<a class="btn" href="#/ueben/karten?type=kanji">${icon('practice')} Karteikarten</a><a class="btn" href="#/ueben/kanji">${icon('practice')} Kanji-Quiz</a><button class="btn btn-sec" data-new="kanji">${icon('plus')} Kanji</button>`)}
+    view.innerHTML = `<div class="${sec.cls}">${App.pageHead(sec, '',
+      // Auge = Lesen, Stift = Schreiben (eigener Lernstand)
+      `${App.checkOn() ? `<a class="btn" href="#/ueben/einstufen?${einQs}" title="Welche Kanji kannst du schon lesen?">${icon('eye')} Einstufen${kc.unchecked ? ` <span class="badge">${kc.unchecked}</span>` : ''}</a>` : ''}<a class="btn" href="#/ueben/karten?type=kanji&dir=jp" title="Lesen lernen und wiederholen – zählt für den Lernstand">${icon('eye')} Karteikarten</a><a class="btn" href="#/ueben/quiz" title="Bedeutung oder Lesung erkennen – freies Üben, dein Lernstand bleibt">${icon('eye')} Kanji-Quiz</a>${App.writeLogic.focus(S.settings) === 'read' ? '' : `<a class="btn" href="#/ueben/kanji" title="Mit dem Stift – frei ist, was du lesen kannst">${icon('pen')} Kanji schreiben</a>`}<button class="btn btn-sec" data-new="kanji">${icon('plus')} Kanji</button>`)}
       <div class="tabs">${[['kanji', `Kanji <span class="badge">${items.length}</span>`], ['hira', 'Hiragana'], ['kata', 'Katakana'], ['gleich', '<span class="tab-kanji">同音</span> Gleiche Lesung'], ['files', `${icon('file')} Dateien <span class="badge">${files.length}</span>`]].map(([k, l]) => `<button class="tab ${tab === k ? 'on' : ''}" data-q-tab="${k === 'kanji' ? '' : k}">${l}</button>`).join('')}</div>
       <div data-body></div></div>`;
     const body = view.querySelector('[data-body]');
@@ -161,12 +162,12 @@
     App.stroke.animator(view.querySelector('[data-anim]'), it.char);
     App.stroke.pad(view.querySelector('[data-pad]'), it.char);
     App.etymMount(view.querySelector('[data-etym]'), it.char);
-    // Schreib-Stand: eigener Lernstand, entsteht beim Schreiben im Kanji-Quiz
+    // Schreib-Stand: eigener Lernstand, entsteht unter „Kanji schreiben“
     const wst = () => {
       const W = App.writeLogic, ws = App.srsOf(W.id(it.id));
       const why = ws ? '' : App.writeWhy(it), wi = App.wk.info(it.char);
       const st = W.STATUS[why ? 'locked' : W.status(S.srs, it.id)];
-      view.querySelector('[data-wst]').innerHTML = `<span class="badge vst" style="color:${st.color}">${st.dot} ${st.label}</span> <span class="small muted">${W.isMarkedKnown(S.srs, it.id) ? 'als gelernt eingestuft – wird nicht mehr abgefragt' : W.isKnown(ws) ? 'gelernt – wird nicht mehr abgefragt' : ws ? `nächste Wiederholung ${App.fmtDate(ws.due)}` : why || 'kommt beim nächsten „Schreiben lernen“ dran'}</span>${wi ? ` <span class="small muted">· WaniKani Level ${wi.level}, ${esc(wi.name)}</span>` : ''}${ws ? ' <button class="btn btn-sm btn-ghost" data-wreset title="Schreib-Stand löschen – das Kanji kommt wieder neu in die Schreib-Runde">zurücksetzen</button>' : ''}`;
+      view.querySelector('[data-wst]').innerHTML = `<span class="badge vst" style="color:${st.color}">${st.dot} ${st.label}</span> <span class="small muted">${W.isMarkedKnown(S.srs, it.id) ? 'als gelernt eingestuft – wird nicht mehr abgefragt' : W.isKnown(ws) ? 'gelernt – wird nicht mehr abgefragt' : ws ? `nächste Wiederholung ${App.fmtDate(ws.due)}` : why || 'kommt mit „Neue schreiben“ dran'}</span>${wi ? ` <span class="small muted">· WaniKani Level ${wi.level}, ${esc(wi.name)}</span>` : ''}${ws ? ' <button class="btn btn-sm btn-ghost" data-wreset title="Schreib-Stand löschen – das Kanji kommt wieder neu in die Schreib-Runde">zurücksetzen</button>' : ''}`;
       const rs = view.querySelector('[data-wreset]');
       if (rs) rs.onclick = async () => { const snap = App.srsSnap([App.writeLogic.id(it.id)]); await App.resetWrite(it.id); wst(); App.undoToast('Schreib-Stand zurückgesetzt', snap, () => App.render(true)); };
     };
@@ -602,7 +603,7 @@
         ${row('sec-vocab', 'Einstufen › Nur aufräumen', 'Sortiert nur aus, was du schon kannst. „Noch offen“ lässt den Eintrag ungeprüft, in die Lernschlange kommt nichts.')}
         ${row('sec-vocab', 'Vokabeln Deutsch → Japanisch', 'Derselbe Weg noch einmal. Er beginnt, sobald du das Wort lesen kannst; beim Einstufen kommt es erst, wenn das Lesen auf „Kann ich“ steht. Erst wenn beide Richtungen sitzen, zählt die Vokabel als „kann ich“.')}
         ${row('sec-phrase', 'Ausdrücke', 'Genau wie Vokabeln: beide Richtungen. Deutsch → Japanisch beginnt, sobald du den Ausdruck lesen kannst.')}
-        ${row('sec-kanji', 'Kanji', 'Ungeprüfte holst du mit Einstufen oder „neue lernen“; setzt du ein Kanji selbst auf „Lernschlange“, ist es gleich heute dran. Schreiben kommt dazu, sobald du ein Kanji lesen kannst – der erste Schreibversuch ist die Einstufung.')}
+        ${row('sec-kanji', 'Kanji', 'Ungeprüfte holst du mit Einstufen oder „neue lernen“; setzt du ein Kanji selbst auf „Lernschlange“, ist es gleich heute dran. Das gilt fürs Lesen. Schreiben hat einen eigenen Lernstand: Frei wird ein Kanji, sobald du es lesen kannst („Kann ich“ oder einmal auf der Karte gewusst). Unter „Kanji schreiben“ fängst du mit „Neue schreiben“ an, danach kommt es von selbst wieder.')}
         ${row('sec-grammar', 'Grammatik', 'Neue Punkte kommen höchstens zwei pro Tag aus „Ungeprüft“ in die Lernschlange und tauchen mit ein, zwei Aufgaben in „Jetzt wiederholen“ auf. Nach 60 Tagen heißt es „Kann ich“, danach gibt es alle paar Monate eine kurze Kontrolle – oder du wählst „Nicht mehr abfragen“.')}</div></div>
       <div class="card"><h3>Frei üben</h3><p class="small" style="margin:0">Geht jederzeit und ändert nichts an Lernstand und Terminen: „Meine Lernschlange üben“ nimmt alles, was du gerade lernst, auch wenn heute nichts fällig ist. „Frei üben“ bei den <a href="#/ueben/karten">Karteikarten</a> geht eine beliebige Auswahl durch – auch Grammatik.</p></div></div>`;
   });

@@ -542,7 +542,7 @@
       jlpt: jlptCard(),
       genki: genkiLevelCard(),
       kanji: (() => { const c = App.vocabCounts(App.itemsOf('kanji').filter((k) => k.char !== '々')); const pc = (n) => (c.total ? (n / c.total) * 100 : 0); const inClass = App.itemsOf('kanji').filter((k) => App.hasMark(k, App.MARK_CLASS)).length; return `${foldHead('kanji', 'Kanji-Lernstand', `${c.known} / ${c.total} kann ich`)}
-      <div class="card sec-kanji${foldCls('kanji')}"><div class="row between"><div class="row" style="gap:22px">
+      <div class="card sec-kanji${foldCls('kanji')}"><div class="row between"><div class="row" style="gap:22px">${focus === 'both' ? '<b>Lesen</b>' : ''}
         <a href="#/kanji?st=known" style="text-decoration:none"><b style="font-size:26px;color:var(--matcha)">${c.known}</b> kann ich</a>
         <a href="#/kanji?st=learn" style="text-decoration:none"><b style="font-size:26px;color:var(--ai)">${c.learn}</b> in der Lernschlange</a>
         <a href="#/kanji?mark=${encodeURIComponent(App.MARK_CLASS)}" style="text-decoration:none"><b style="font-size:26px;color:var(--shu)">${inClass}</b> im Unterricht</a>
@@ -553,7 +553,7 @@
           <span><b style="font-size:20px;color:var(--matcha)">${w.known}</b> kann ich</span>
           <span><b style="font-size:20px;color:var(--ai)">${w.learn}</b> in der Lernschlange</span>
           <span><b style="font-size:20px;color:var(--muted)">${w.new}</b> noch nie geschrieben</span></div>
-          <div class="row">${repeatBtn('pen', wq.due.length, '#/ueben/kanji?round=due')}${newN ? `<a class="btn ${wq.due.length ? '' : 'btn-sec'}" href="#/ueben/kanji?round=new">${icon('plus')} Neue schreiben <span class="badge">${newN}</span></a>` : ''}<a class="btn btn-ghost" href="#/ueben/kana" title="Hiragana und Katakana mit dem Stift"><span lang="ja">あ</span> Kana</a></div></div>`; })()}</div>`; })(),
+          <div class="row">${repeatBtn('pen', wq.due.length, '#/ueben/kanji?round=due')}${newN ? `<a class="btn ${wq.due.length ? '' : 'btn-sec'}" href="#/ueben/kanji?round=new">${icon('plus')} Neue schreiben <span class="badge">${newN}</span></a>` : ''}<a class="btn btn-ghost" href="#/ueben/kana" title="Hiragana und Katakana mit dem Stift"><span lang="ja">あ</span> Kana</a></div>${!newN && App.newHint(wq.fresh.length) ? `<div class="small muted" data-new-hint style="flex-basis:100%">Neue schreiben: ${App.newHint(wq.fresh.length)}</div>` : ''}</div>`; })()}</div>`; })(),
       bottom: fitRow('home-bottom', [`<div class="card sec-session"><div class="row between"><h3>授業 Letzte Unterrichtsstunden</h3><a class="btn btn-sm" href="#/unterricht">Alle</a></div>
           <div class="rel-list">${sessions.slice(0, 4).map(App.relItem).join('') || '<p class="muted">Noch keine Stunde angelegt.</p>'}</div></div>`,
         `<div class="card"><div class="row between"><h3>Zuletzt gespeichert</h3></div>

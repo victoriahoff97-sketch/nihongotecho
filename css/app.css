@@ -459,6 +459,10 @@ details.adv[open] summary { margin-bottom: 12px; }
 .group-head h2 { font-size: 19px; font-weight: 800; }
 .group-head .line { flex: 1; height: 1px; background: var(--line); }
 
+/* Kanji-Seite: fünf Knöpfe im Kopf in einer Zeile, auch am Tablet */
+.page-head > .row:has(> [data-new="kanji"]) { gap: 7px; }
+.page-head > .row:has(> [data-new="kanji"]) .btn { padding-inline: 9px; }
+
 /* Kanji-Kacheln */
 /* Kanji-Liste: Markierungen (wischbar) über die ganze Breite; die Legende steht rechts in der ersten Lektions-Überschrift,
    wird es dort eng, rutscht sie unter die Überschrift */

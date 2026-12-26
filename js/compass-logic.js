@@ -45,7 +45,7 @@
     const p = ctx.path || '';
     if (/^\/ueben\/einstufen/.test(p)) return ctx.einstufenDe ? null : 'l';
     // Seiten, auf denen man japanischen Text vor sich hat und liest (das Schreiben darauf zählt oben über wrote)
-    if (/^\/(eingang|saetze|pruefung|anwenden|ueben\/(luecken|kanji|umformen|konjugieren|grammatik))/.test(p)) return 'l';
+    if (/^\/(eingang|saetze|pruefung|anwenden|ueben\/(luecken|kanji|quiz|umformen|konjugieren|grammatik))/.test(p)) return 'l';
     return null; // Hören-Seite ohne laufenden Ton, Listen, Erklärungen, Kana schreiben ohne Striche …
   };
   // Karteikarte (ohne selbst zu schreiben): Japanisch → Deutsch = Lesen, Mikrofon-Antwort = Sprechen,

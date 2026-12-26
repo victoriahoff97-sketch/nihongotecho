@@ -7,6 +7,15 @@
 (function (App) {
   App.NEWS = [
     {
+      id: '2026-12-26-kanji-schritte', date: '26. Dezember',
+      items: [
+        { t: 'Kanji: erst lesen, dann schreiben', d: 'Auf der Kanji-Seite steht das Auge für Lesen, der Stift für Schreiben. Was du lesen kannst, ist unter „Kanji schreiben“ frei – los geht es mit „Neue schreiben“.' },
+        { t: 'Nach dem Einstufen gleich schreiben', d: 'Am Ende einer Kanji-Runde beim Einstufen steht, wie viele Kanji du jetzt schreiben kannst – mit Knopf dorthin.' },
+        { t: 'Kanji schreiben ist eine eigene Seite', d: 'Üben › Kanji und Schreiben: „Kanji schreiben“ ist mit dem Stift und zählt für den Lernstand. Das Kanji-Quiz fragt nur noch Bedeutung und Lesung ab.' },
+        { t: 'Warum heute nichts Neues kommt', d: 'Ist das Tageslimit für neue Karten erreicht, steht das jetzt auch auf der Startseite beim Kanji-Lernstand unter „Schreiben“.' },
+      ],
+    },
+    {
       id: '2026-12-26-daneben', date: '26. Dezember',
       items: [
         { t: 'Unterricht: Folien neben der Mitschrift', d: 'Im Schreibblatt einer Stunde zeigt „Material“ oben die Folien, eine Mitschrift oder die Hausaufgabe links oder rechts daneben. Du schreibst dabei weiter.' },

@@ -56,7 +56,7 @@
     ],
     '/kanji': [
       { target: '#view .tabs', text: 'Hier findest du auch die Hiragana- und Katakana-Tafeln.' },
-      { target: '#view .page-head a[href="#/ueben/kanji"]', text: 'Im Quiz schreibst du Kanji mit dem Stift.' },
+      { target: '#view .page-head a[href="#/ueben/kanji"]', title: 'Erst lesen, dann schreiben', text: 'Stuf zuerst ein, welche Kanji du lesen kannst. Genau die kannst du danach hier mit dem Stift üben.' },
     ],
     '/ausdruecke': [
       { target: '#view .card a.btn-sm[href*="ueben/karten"]', text: 'Jede Gruppe lernst du einzeln als Karteikarten.' },
