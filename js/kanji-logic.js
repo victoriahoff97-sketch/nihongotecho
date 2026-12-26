@@ -68,6 +68,21 @@
     return out;
   };
 
-  const P = { entry, kunParts, kunText, kunRaw, firstKanji, kanjiChars, exampleWords, wordLines, newChars, strokeFixes, lookalikeWrong };
+  // Kanji-Quiz „Bedeutung → Kanji“: falsche Zeichen, die dem richtigen ähnlich sehen. index = packs/lookalike-index.js.
+  // Aus den vier ähnlichsten zufällig (auch Kanji, die man noch nicht hat); reichen sie nicht, kommen Zeichen, die den ähnlichen ähneln, dann beliebige (others).
+  // Nur Kanji mit bekannter Bedeutung und nie eines, das eine Bedeutung mit dem richtigen teilt – es wäre ja auch richtig.
+  const senses = (t) => String(t || '').toLowerCase().replace(/\([^)]*\)/g, '').split(/[;,/、・]/).map((x) => x.trim()).filter(Boolean);
+  const lookalikeChars = (char, index, meaningOf, others, n, shuffle) => {
+    const own = new Set(senses(meaningOf(char))), seen = new Set([char]);
+    const take = (c) => { if (seen.has(c)) return false; seen.add(c); const s = senses(meaningOf(c)); return !!s.length && !s.some((x) => own.has(x)); };
+    const near = Array.from(index[char] || '');
+    const out = shuffle(near.filter(take).slice(0, 4)).slice(0, n);
+    const fill = (list) => { for (const c of list) { if (out.length >= n) return; if (take(c)) out.push(c); } };
+    fill(near.flatMap((c) => Array.from(index[c] || '')));
+    fill(shuffle((others || []).slice()));
+    return out;
+  };
+
+  const P = { entry, kunParts, kunText, kunRaw, firstKanji, kanjiChars, exampleWords, wordLines, newChars, strokeFixes, lookalikeWrong, lookalikeChars };
   if (typeof module !== 'undefined' && module.exports) module.exports = P; else root.App.kanjiLogic = P;
 })(typeof window !== 'undefined' ? window : globalThis);

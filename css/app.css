@@ -463,6 +463,14 @@ details.adv[open] summary { margin-bottom: 12px; }
 .page-head > .row:has(> [data-new="kanji"]) { gap: 7px; }
 .page-head > .row:has(> [data-new="kanji"]) .btn { padding-inline: 9px; }
 
+/* Kanji-Quiz „Bedeutung → Kanji“: vier große Zeichen, nach der Antwort mit Bedeutung darunter */
+.kq-pick { max-width: 720px; margin: 0 auto; text-align: center; }
+.kq-opts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 14px 0 12px; }
+.kq-opts .btn { flex-direction: column; justify-content: flex-start; gap: 4px; padding: 10px 6px; white-space: normal; opacity: 1; }
+.kq-char { font-family: var(--font-kanji); font-size: 72px; line-height: 1.2; }
+.kq-de { min-height: 2.6em; line-height: 1.3; font-weight: 400; overflow-wrap: anywhere; }
+@media (max-width: 560px) { .kq-opts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
 /* Kanji-Kacheln */
 /* Kanji-Liste: Markierungen (wischbar) über die ganze Breite; die Legende steht rechts in der ersten Lektions-Überschrift,
    wird es dort eng, rutscht sie unter die Überschrift */

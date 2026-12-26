@@ -67,7 +67,7 @@
     const rows = [
       { key: 'kanji', cls: 'sec-kanji', k: '書', title: 'Kanji und Schreiben', badge: countBadge(wDue + kanaDue, 'zu schreiben'), list: [
         { name: 'Kanji schreiben', cls: 'sec-kanji', href: '#/ueben/kanji', k: '書', d: 'Bedeutung sehen, Kanji mit dem Stift schreiben. Hier holst du dir auch neue dazu.', badge: countBadge(wDue, 'zu schreiben') },
-        { name: 'Kanji-Quiz', cls: 'sec-kanji', href: '#/ueben/quiz', k: '問', d: 'Bedeutung oder Lesung erkennen und antippen. Freies Üben, dein Lernstand bleibt.' },
+        { name: 'Kanji-Quiz', cls: 'sec-kanji', href: '#/ueben/quiz', k: '問', d: 'Bedeutung, Lesung oder das richtige Kanji antippen. Freies Üben, dein Lernstand bleibt.' },
         { name: 'Kanji-Sudoku', cls: 'sec-kanji', href: '#/ueben/sudoku', k: '数', d: 'Neun Kanji, die sich ähnlich sehen: erst lernen, dann damit ein Sudoku lösen.' },
         { name: 'Kana schreiben', cls: 'sec-kanji', href: '#/ueben/kana', k: 'あ', d: 'Hiragana und Katakana: Strichfolge ansehen, nachspuren, aus dem Kopf schreiben.', badge: countBadge(kanaDue, 'fällig') },
       ] },
@@ -986,7 +986,7 @@
     if (q.mode === 'read' || q.mode === 'reading') return App.go('#/ueben/quiz' + (q.mode === 'reading' ? '?mode=reading' : '')); // alte Adresse des Quiz
     kanjiPage(view, q, 'write');
   });
-  App.route('/ueben/quiz', (view, p, q) => kanjiPage(view, q, q.mode === 'reading' ? 'reading' : 'read'));
+  App.route('/ueben/quiz', (view, p, q) => kanjiPage(view, q, ['reading', 'pick'].includes(q.mode) ? q.mode : 'read'));
   function kanjiPage(view, q, mode) {
     const sec = App.SECTIONS.kanji;
     // Aufbau wie bei den Karteikarten: Abfrageart + Quelle/Lektion/Niveau · Lernstand + Nur gemerkte · Startknöpfe mit „pro Runde“
@@ -1016,7 +1016,7 @@
     view.innerHTML = `<div class="${sec.cls}"><div class="crumbs">${App.backCrumb()} › ${write ? 'Kanji schreiben' : 'Kanji-Quiz'}</div>
       <div class="page-head"><div class="titles"><h1>${write ? 'Kanji schreiben <span class="jp-title">書</span>' : 'Kanji-Quiz <span class="jp-title">問</span>'}</h1><p>${write ? `${wq.due.length} fällig · ${wq.fresh.length} neu in dieser Auswahl` : `${pool.length} Kanji in der Auswahl`}</p></div></div>
       <div class="card" data-setup><div class="stack">
-        <div class="row">${write ? '' : `<div class="seg">${[['read', 'Kanji → Bedeutung', 'Kanji sehen, Bedeutung wählen'], ['reading', 'Wort → Lesung', 'Wort sehen, Lesung wählen']].map(([k, l, t]) => `<button class="${mode === k ? 'on' : ''}" data-q-mode="${k === 'read' ? '' : k}" title="${t}">${l}</button>`).join('')}</div>`}
+        <div class="row">${write ? '' : `<div class="seg">${[['read', 'Kanji → Bedeutung', 'Kanji sehen, Bedeutung wählen'], ['pick', 'Bedeutung → Kanji', 'Bedeutung sehen, das richtige von ähnlichen Kanji wählen'], ['reading', 'Wort → Lesung', 'Wort sehen, Lesung wählen']].map(([k, l, t]) => `<button class="${mode === k ? 'on' : ''}" data-q-mode="${k === 'read' ? '' : k}" title="${t}">${l}</button>`).join('')}</div>`}
           ${App.sourceSelect(allOfType, q.src)}${App.lessonSelect(allOfType.filter((i) => App.srcMatch(i, q.src)), q.l)}${App.levelSelect(q.lvl)}</div>
         <div class="row">${stKeys.map(stChip).join('')}<span class="karten-sep"></span>
           <button class="chip ${q.star ? 'on' : ''}" data-q-star="${q.star ? '' : '1'}">${icon('star')} Nur gemerkte</button></div>
@@ -1043,12 +1043,12 @@
   // ohne queue = freie Zufallsrunde (alle drei Arten): nichts wird bewertet, der Lernstand bleibt unberührt – wie „Frei üben“ bei den Karteikarten
   // free (nur „schreiben“): feste Liste statt 10 zufälliger – „Lernschlange üben“; ebenfalls ohne Bewertung, Falsches kommt noch einmal
   // nextChunk: noch etwas übrig von „Frei üben“ / „Lernschlange üben“ – der Abschluss bietet die nächste Runde an
-  // ähnlich aussehende Kanji fürs Quiz „Kanji → Bedeutung“: erst bei Bedarf geladen, ohne Datei geht es zufällig weiter
+  // ähnlich aussehende Kanji fürs Quiz „Kanji → Bedeutung“ und „Bedeutung → Kanji“: erst bei Bedarf geladen, ohne Datei geht es zufällig weiter
   let lookalike = null, lookalikeLoading = null;
   const lookalikeLoad = () => (lookalike ? Promise.resolve(lookalike) : (lookalikeLoading = lookalikeLoading || App.loadScript('packs/lookalike-index.js').then(() => (lookalike = window.KANJI_LOOKALIKE || {})).catch(() => { lookalikeLoading = null; return null; })));
   function runKanjiQuiz(stage, pool, mode, queue, more, free, nextChunk) {
     const ownMeaning = new Map(); // Zeichen → Bedeutung aller eigenen Kanji (nicht nur der Auswahl)
-    if (mode === 'read') App.itemsOf('kanji').forEach((k) => { const t = App.meaning(k).text; if (k.char && t && !ownMeaning.has(k.char)) ownMeaning.set(k.char, t); });
+    if (mode === 'read' || mode === 'pick') App.itemsOf('kanji').forEach((k) => { const t = App.meaning(k).text; if (k.char && t && !ownMeaning.has(k.char)) ownMeaning.set(k.char, t); });
     // für „Wort → Lesung“ die Beispielwörter sammeln
     const words = [];
     pool.forEach((k) => (k.words || []).forEach((w) => words.push({ k, w })));
@@ -1074,7 +1074,7 @@
     App.onLeave(() => { App.screenItem = null; App.screenOpen = null; });
     const next = () => {
       if (i >= qs.length) {
-        stage.innerHTML = `<div class="card pad-lg" style="text-align:center;max-width:640px;margin:0 auto"><div class="score-ring">${score} / ${qs.length}</div><h2>${score >= qs.length * 0.8 ? 'すごい！' : 'がんばって！'}</h2>${queue || free ? `<p class="muted">${qs.length > (queue || free).length ? 'Falsch Geschriebenes kam in dieser Runde später noch einmal dran.' : 'Alles auf Anhieb richtig geschrieben.'}</p>` : ''}<div class="row" style="justify-content:center">${undoBtn()}${App.backBtn('Zur Übersicht')}${queue ? roundEnd(more(), true) : nextChunk ? '<button class="btn btn-primary" data-again>Nächste Runde</button>' : '<button class="btn btn-primary" data-again>Nochmal</button>'}</div></div>`;
+        stage.innerHTML = `<div class="card pad-lg" style="text-align:center;max-width:640px;margin:0 auto"><div class="score-ring">${score} / ${qs.length}</div><h2>${score >= qs.length * 0.8 ? 'すごい！' : 'がんばって！'}</h2>${mode === 'write' && (queue || free) ? `<p class="muted">${qs.length > (queue || free).length ? 'Falsch Geschriebenes kam in dieser Runde später noch einmal dran.' : 'Alles auf Anhieb richtig geschrieben.'}</p>` : ''}<div class="row" style="justify-content:center">${undoBtn()}${App.backBtn('Zur Übersicht')}${queue ? roundEnd(more(), true) : nextChunk ? '<button class="btn btn-primary" data-again>Nächste Runde</button>' : '<button class="btn btn-primary" data-again>Nochmal</button>'}</div></div>`;
         if (!queue) stage.querySelector('[data-again]').onclick = () => (nextChunk ? nextChunk() : App.render());
         bindRoundEnd(stage);
         return;
@@ -1096,6 +1096,28 @@
           if (!queue) { stage.querySelector('[data-btns]').innerHTML = `${freeBtns(cur.id)}<a class="btn btn-ghost" href="${App.link(cur)}" target="_blank">Kanji öffnen</a>`; return; }
           stage.querySelector('[data-btns]').innerHTML = `<button class="btn" style="background:var(--shu-soft)" data-r="0">✗ Falsch · ${againTxt(cur.id, 0)}</button><button class="btn" style="background:var(--${W.isFirst(S.srs, cur.id) ? 'ai' : 'matcha'}-soft)" data-r="2">✓ Richtig${W.isMarkedKnown(S.srs, cur.id) ? '' : ` · ${againTxt(cur.id, 2)}`}</button>${W.isFirst(S.srs, cur.id) ? `<button class="btn" style="background:var(--matcha-soft)" data-r="known" title="Als gelernt einstufen – wird beim Schreiben nicht mehr abgefragt">${icon('check')} Kann ich schon</button>` : ''}<a class="btn btn-ghost" href="${App.link(cur)}" target="_blank">Kanji öffnen</a>`;
         };
+      } else if (mode === 'pick') {
+        // Bedeutung: eigene Karte, sonst Kanji-Index (Deutsch, zur Not Englisch) – die falschen dürfen auch unbekannte Kanji sein
+        const ix = (c) => App.kanjiLogic.entry(window.KANJI_INDEX, c) || { de: '', en: '' };
+        const own = (c) => (c === cur.char ? App.meaning(cur).text : ownMeaning.get(c) || '');
+        const mHtml = (c) => { const t = own(c) || ix(c).de; return t ? esc(t) : App.meaningHtml({ en: ix(c).en.split(';')[0] }); };
+        const m = (c) => [own(c), ix(c).de, ix(c).en].join(';'); // zum Vergleichen: deutsch und englisch, damit keine zweite Antwort stimmt
+        const opts = App.shuffle([cur.char].concat(App.kanjiLogic.lookalikeChars(cur.char, lookalike || {}, m, Array.from(ownMeaning.keys()), 3, App.shuffle)));
+        stage.innerHTML = `<div class="card pad-lg kq-pick"><div class="small muted">${i + 1} / ${qs.length}</div>
+          <div class="ex-prompt">${App.meaningHtml(cur, true)}</div>
+          <div class="kq-opts">${opts.map((o) => `<button class="btn" data-o="${esc(o)}"><span class="kq-char" lang="ja">${esc(o)}</span><span class="small kq-de" data-de></span></button>`).join('')}</div><div data-fb></div></div>`;
+        const btns = Array.from(stage.querySelectorAll('[data-o]'));
+        btns.forEach((b) => (b.onclick = () => {
+          const ok = b.dataset.o === cur.char;
+          open = true;
+          // aufgelöst: unter jedem Kanji steht seine Bedeutung – so lernt man die Verwechsler gleich mit
+          btns.forEach((x) => { x.disabled = true; x.querySelector('[data-de]').innerHTML = mHtml(x.dataset.o); if (x.dataset.o === cur.char) x.style.background = 'var(--matcha-soft)'; });
+          if (!ok) b.style.background = 'var(--shu-soft)';
+          if (ok) score++;
+          stage.querySelector('[data-fb]').innerHTML = `<div lang="ja">${esc((cur.on || []).join('、'))} · ${esc((cur.kun || []).map(App.kanjiLogic.kunText).join('、'))}</div><button class="btn btn-primary" style="margin-top:10px" data-n>Weiter ${icon('next')}</button>`;
+          stage.querySelector('[data-n]').onclick = () => { i++; next(); };
+        }));
+        return;
       } else {
         const correct = mode === 'reading' ? JP.kana(cur.w.jp) : App.meaning(cur).text;
         // Kanji → Bedeutung: falsche Antworten möglichst von Kanji, die ähnlich aussehen (packs/lookalike-index.js)
@@ -1130,6 +1152,6 @@
         i++; next();
       });
     };
-    if (mode === 'read' && !lookalike) lookalikeLoad().then(() => { if (stage.isConnected) next(); }); else next();
+    if ((mode === 'read' && !lookalike) || mode === 'pick') Promise.all([lookalikeLoad(), mode === 'pick' ? App.kanjiIndex() : null]).then(() => { if (stage.isConnected) next(); }); else next();
   }
 })(window.App);

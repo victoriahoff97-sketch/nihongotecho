@@ -7,6 +7,12 @@
 (function (App) {
   App.NEWS = [
     {
+      id: '2026-12-26-kanji-wahl', date: '26. Dezember',
+      items: [
+        { t: 'Kanji-Quiz: Welches Kanji ist es?', d: 'Kanji › Kanji-Quiz › „Bedeutung → Kanji“: „kaufen“ lesen, aus vier ähnlichen das richtige wählen – auch unbekannte sind dabei. Danach siehst du alle Bedeutungen.' },
+      ],
+    },
+    {
       id: '2026-12-26-kanji-schritte', date: '26. Dezember',
       items: [
         { t: 'Kanji: erst lesen, dann schreiben', d: 'Auf der Kanji-Seite steht das Auge für Lesen, der Stift für Schreiben. Was du lesen kannst, ist unter „Kanji schreiben“ frei – los geht es mit „Neue schreiben“.' },
