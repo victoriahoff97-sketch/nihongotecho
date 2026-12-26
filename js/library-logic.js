@@ -47,6 +47,10 @@
     return files.filter((f) => !L.folderOf(f, folders));
   };
 
+  // Kurzfassung neben dem eingeklappten Regal
+  L.shelfSummary = (books, folders) => (!books && !folders ? 'noch leer'
+    : [books && `${books} ${books === 1 ? 'Notizbuch' : 'Notizbücher'}`, folders && `${folders} Ordner`].filter(Boolean).join(' · '));
+
   L.counts = (files, folders) => {
     const out = {};
     (folders || []).forEach((x) => { out[x.id] = 0; });

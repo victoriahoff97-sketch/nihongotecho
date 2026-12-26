@@ -7,6 +7,22 @@
 (function (App) {
   App.NEWS = [
     {
+      id: '2026-12-26-formular-stift', date: '26. Dezember',
+      items: [
+        { t: 'Eintragen mit Stift und Stimme', d: 'Bei Vokabeln, Ausdrücken, Kanji und Grammatik sitzen rechts im Feld jetzt Mikrofon und Stift. Neues kommt hinter das, was schon dasteht.' },
+        { t: 'Auch im Unterricht', d: 'Unter „Getippt“ kannst du auf Deutsch oder Japanisch diktieren, und „Eigenes Fazit“ in der Zusammenfassung geht mit Stimme und Stift.' },
+      ],
+    },
+    {
+      id: '2026-12-26-suche-mikro', date: '26. Dezember',
+      items: [
+        { t: 'Suchen durch Sprechen', d: 'In jedem Suchfeld sitzt neben dem Stift jetzt ein Mikrofon. Deutsch oder 日本語 wählen, das Wort sagen – die Treffer kommen sofort.' },
+        { t: 'Unterricht: Blättern ohne Springen', d: '„Vorherige“ und „Nächste“ bleiben immer am selben Platz, und der offene Bereich, z. B. „Material“, bleibt beim Blättern offen.' },
+        { t: 'Unterricht merkt sich dein Papier', d: 'Eine neue Mitschrift bietet zuerst das Papier vom letzten Mal an. Die anderen stehen weiter darunter.' },
+        { t: 'Bibliothek: Bereich oben einklappen', d: 'Brauchst du „Notizbücher“ und „Ordner“ nicht, tippe auf „Einklappen“. Er bleibt zu, bis du ihn wieder öffnest.' },
+      ],
+    },
+    {
       id: '2026-12-26-schreibblatt', date: '26. Dezember',
       items: [
         { t: 'Schreibblätter sehen überall gleich aus', d: 'Ob Unterricht, Tagebuch, Smalltalk, Buchaufgabe oder Workbook: Beim Schreiben steht jeder Knopf oben rechts immer an derselben Stelle.' },

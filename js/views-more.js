@@ -69,7 +69,7 @@
       // Markierungen erst zeigen, wenn eine benutzt wird (oder gerade gefiltert ist) – sonst nur „＋ Markierung“
       const marks = App.kanjiMarks().map((m) => [m, all.filter((k) => App.hasMark(k, m)).length]);
       const markRow = q.mark || marks.some(([, n]) => n) ? marks.map(([m, n]) => `<button class="chip ${q.mark === m ? 'on' : ''}" data-q-mark="${esc(m)}">${esc(m)} <span class="small" style="opacity:.7">${n}</span></button>`).join('') : '';
-      body.innerHTML = `<div class="toolbar"><div class="search-wrap" style="max-width:340px">${icon('search')}<input class="input" style="padding-left:44px;width:100%" data-kf placeholder="Kanji, Bedeutung oder Lesung …" value="${esc(q.f || '')}"></div>
+      body.innerHTML = `<div class="toolbar"><div class="search-wrap" style="max-width:340px">${icon('search')}<input class="input" style="padding-left:44px;width:100%" data-kf data-pen-search placeholder="Kanji, Bedeutung oder Lesung …" value="${esc(q.f || '')}"></div>
         <div class="filter-row">${App.sourceSelect(all, q.src)}${App.lessonSelect(all, q.l)}${App.levelSelect(q.lvl)}
         <select class="input" data-q-select="st"><option value="">Lernstand</option>${App.statusFilter(q.st, 'kanji')}</select>${App.sortSelect(sortK)}</div></div>
         <div class="kanji-marks"><div class="chips scroll">${markRow ? `<button class="chip ${!q.mark ? 'on' : ''}" data-q-mark="">Alle Markierungen</button>${markRow}` : ''}<button class="chip" data-new-mark>${icon('plus')} Markierung</button></div><button class="btn btn-sm btn-sec" data-kvg-all hidden></button></div>
@@ -216,6 +216,9 @@
   const libFolders = () => S.settings.libFolders || [];
   const SORT_KEY = 'nt-libSort';
   const libSort = () => { try { return LL.sortKey(localStorage.getItem(SORT_KEY)); } catch (e) { return 'own'; } };
+  // Regal „Notizbücher | Ordner“ eingeklappt? Gemerkt pro Gerät
+  const SHELF_KEY = 'libShelfClosed';
+  const shelfClosed = () => App.lsGet(SHELF_KEY) === '1';
   App.moveToFolder = async (ids, folderId) => {
     const fs = ids.map((id) => S.files.get(id)).filter(Boolean);
     if (!fs.length) return;
@@ -286,7 +289,8 @@
     const shelf = !exMode && !filtered && !folder && !pick;
     view.innerHTML = `<div class="${sec.cls}">${App.pageHead(sec, 'Deine Materialien aus Kurs und Buch: Buchseiten, Folien, Hausaufgaben und Notizblätter.',
       `${App.exercises.inLibrary() ? `<a class="btn ${exMode ? 'btn-sec' : ''}" href="${exMode ? '#/bibliothek' : App.exercises.libHref()}">${icon('practice')} Buchaufgaben</a>` : ''}<button class="btn" data-nb>${icon('notebook')} Notizblatt</button><button class="btn btn-sec" data-upload="library">${icon('upload')} Hochladen</button>`)}
-      ${shelf ? `<div class="lib-shelf"><section>${App.heftRow()}</section><section>${folderRow(all, fl)}</section></div>` : ''}
+      ${!shelf ? '' : shelfClosed() ? `<div class="lib-shelf-closed"><button type="button" class="fold-btn" data-shelf-fold aria-expanded="false" title="Notizbücher und Ordner ausklappen"><span class="chev"></span><b>Notizbücher und Ordner</b><span class="fold-sum">· ${LL.shelfSummary(App.itemsOf('notebook').length, fl.length)}</span></button></div>`
+    : `<div class="lib-shelf"><section>${App.heftRow()}</section><section>${folderRow(all, fl)}</section><button type="button" class="fold-btn shelf-fold" data-shelf-fold aria-expanded="true" title="Notizbücher und Ordner einklappen"><span class="chev"></span>Einklappen</button></div>`}
       ${folder ? `<div class="folder-crumb"><a class="btn btn-sm" href="#/bibliothek" data-folder-drop="">← Alle Dateien</a><h3>${icon('folder')} ${esc(folder.name)}</h3><span class="grow"></span><button class="btn btn-sm" data-folder-ren>${icon('edit')} Umbenennen</button><button class="btn btn-sm" data-folder-del>${icon('trash')} Ordner löschen</button></div>` : ''}
       <div class="lib-files-head"><h3>${exMode ? 'Buchaufgaben' : 'Dateien'}</h3><span class="grow"></span>${!exMode && files.length && !pick ? `<button class="btn btn-sm" data-pick-on>${icon('check')} Auswählen</button>` : ''}</div>
       <div class="toolbar lib-toolbar"><div class="filter-row">
@@ -301,6 +305,8 @@
     App.exercises.hydrate(view);
     view.querySelector('[data-nb]').onclick = () => App.newNotebook(folder ? { section: 'library', folder: folder.id } : { section: 'library' });
     view.querySelectorAll('[data-heft-new]').forEach((b) => { b.onclick = () => App.newHeft(); });
+    const sf = view.querySelector('[data-shelf-fold]');
+    if (sf) sf.onclick = () => { App.lsSet(SHELF_KEY, shelfClosed() ? '0' : '1'); App.render(true); };
     const so = view.querySelector('[data-lib-sort]');
     if (so) so.onchange = () => { try { localStorage.setItem(SORT_KEY, so.value); } catch (e) { /* ohne Speicher gilt die Wahl nur bis zum Neuladen */ } App.render(true); };
     view.querySelectorAll('[data-folder-new]').forEach((b) => { b.onclick = async () => { if (await newFolder()) App.render(true); }; });

@@ -37,8 +37,8 @@
     const isNew = !prompt;
     const it = prompt ? Object.assign({}, prompt) : { type: 'prompt', jp: '', de: '', level: '', hint: '' };
     const body = `<div class="form sec-apply">
-      <div class="field"><label>Frage auf Japanisch</label><input class="input jp-in" name="jp" lang="ja" value="${esc(it.jp || '')}" placeholder="z. B. 好きなアニメは何ですか。" autofocus></div>
-      <div class="field"><label>Deutsch</label><input class="input" name="de" value="${esc(it.de || '')}" placeholder="optional"></div>
+      <div class="field"><label>Frage auf Japanisch</label>${App.fieldBox(`<input class="input jp-in" name="jp" lang="ja" value="${esc(it.jp || '')}" placeholder="z. B. 好きなアニメは何ですか。" autofocus>`, 'ja-JP')}</div>
+      <div class="field"><label>Deutsch</label>${App.fieldBox(`<input class="input" name="de" value="${esc(it.de || '')}" placeholder="optional">`, 'de-DE')}</div>
       <div class="two"><div class="field"><label>Level</label><select class="input" name="level"><option value="">ohne Level</option>${LEVELS.map((l) => `<option ${it.level === l ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
       <div class="field"><label>Grammatik-Tipp</label><input class="input jp-in" name="hint" lang="ja" value="${esc(it.hint || '')}" placeholder="optional, z. B. 〜たり〜たりする"></div></div></div>`;
     const md = App.modal({ title: isNew ? 'Eigene Frage' : 'Frage bearbeiten', body, foot: `<span class="grow"></span><button class="btn" data-no>Abbrechen</button><button class="btn btn-sec" data-ok>${icon('check')} Speichern</button>` });

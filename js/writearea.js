@@ -119,13 +119,14 @@
 
   // ---------- Handschrift ----------
   // opts: { sheets, activeId, page (Seite ab 1, auf der das Blatt aufgeht), sheetMeta(paper, n), multiSheet, onSelect(fileId), newDefaults (Objekt oder (type) => Objekt), onLinked, onUnlinked, newPhrase }
+  // last: { paper, orient } – womit zuletzt geschrieben wurde (Unterricht): ein Knopf fängt gleich damit an, die Kacheln bleiben zur Auswahl
   // newPhrase: zusätzlich „＋ Ausdruck“ in der Stiftleiste (nur wo onLinked Ausdrücke verknüpft, z. B. Unterricht)
   // onUnlinked(itemId): die letzte Markierung eines Wortes wurde auf dem Blatt gelöst
   // Liefert { dropLinks(itemId) }: Markierungen eines Wortes vom Blatt nehmen (Verknüpfung wurde woanders entfernt)
   // Erste Ansicht = Blätter-Übersicht: große Vorschau je Blatt (Seite 1 mit Schrift), darunter „Blatt n · x S.“ und Hochkant/Quer.
   // Antippen öffnet das Blatt im Vollbild – geschrieben wird dort (die eingebettete Stiftleiste war zu voll).
   // page + activeId (aus dem Kurs-Notizbuch): dieses Blatt gleich auf dieser Seite im Vollbild öffnen
-  App.inkArea = (host, { sheets = [], activeId, page, sheetMeta, multiSheet = true, onSelect, newDefaults = {}, onLinked, onUnlinked, newPhrase = false } = {}) => {
+  App.inkArea = (host, { sheets = [], activeId, page, sheetMeta, multiSheet = true, onSelect, newDefaults = {}, onLinked, onUnlinked, newPhrase = false, last = null } = {}) => {
     const defaultsFor = (type) => (typeof newDefaults === 'function' ? newDefaults(type) : newDefaults);
     const linkWord = App.wordLinker(defaultsFor, onLinked);
     const UL = App.uLogic;
@@ -138,7 +139,8 @@
     });
     if (!sheets.length) {
       host.innerHTML = `<div class="card pad-lg"><h3 style="margin-top:0">Auf welchem Papier schreibst du?</h3>
-        ${App.ink.orientSwitch('port')}${App.ink.paperTiles()}</div>`;
+        ${last ? `<div class="paper-last"><button type="button" class="btn btn-primary" data-paper="${last.paper}">${icon('pen')} Weiter mit „${(UL.PAPERS.find(([k]) => k === last.paper) || UL.PAPERS[0])[1]}“</button><span class="small muted">wie beim letzten Mal – oder ein anderes Papier antippen</span></div>` : ''}
+        ${App.ink.orientSwitch(last ? last.orient : 'port')}${App.ink.paperTiles(last ? last.paper : undefined, last ? last.orient : 'port')}</div>`;
       App.ink.drawPaperTiles(host);
       const getOrient = App.ink.bindOrient(host);
       let busy = false; // Doppeltipp darf kein zweites Blatt anlegen
@@ -180,8 +182,8 @@
         return;
       }
       if (e.target.closest('[data-nb-new]')) {
-        const last = sheets[sheets.length - 1];
-        const f = await App.newNotebook(Object.assign(sheetMeta(last.paper, sheets.length + 1), { askName: false, orient: last.orient }), { open: false });
+        const prev = sheets[sheets.length - 1];
+        const f = await App.newNotebook(Object.assign(sheetMeta(prev.paper, sheets.length + 1), { askName: false, orient: prev.orient }), { open: false });
         if (f) open(f.id);
       }
     });

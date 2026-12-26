@@ -4,8 +4,9 @@
   const { icon } = App;
   const HW = App.hwLogic;
   const WAIT = 700; // ms Schreibpause, wie im Nachschlagen-Fenster
+  // lang/pick(ergebnis) (optional, Formularfelder): Sprache des Felds und Auswahl der Vorschläge – sonst die japanischen
   // onResult(ja) mit den japanischen Vorschlägen, bester zuerst; onMsg(Text) bei Hinweisen; onClear() nach dem Leeren
-  App.hwPad = (host, { onResult, onMsg, onClear }) => {
+  App.hwPad = (host, { onResult, onMsg, onClear, lang, pick }) => {
     host.innerHTML = `<div class="hw-pad empty"><canvas></canvas><span class="hw-pad-hint muted small">Hier mit dem Stift schreiben</span>
       <div class="hw-pad-tools"><button class="icon-btn sm" data-hwundo title="Letzten Strich zurücknehmen">${icon('undo')}</button><button class="icon-btn sm" data-hwclear title="Schreibfeld leeren">${icon('trash')}</button></div></div>`;
     const pad = host.firstElementChild, cv = pad.querySelector('canvas');
@@ -31,7 +32,8 @@
       if (!(await App.hw.consent('Zum Erkennen werden die Striche aus dem Schreibfeld an Google gesendet (nur diese Linien). Einverstanden?'))) { if (n === run) clear(); return; }
       if (n !== run) return;
       onMsg('…');
-      const ja = (await App.hw.recognize(strokes)).ja.filter((t) => t.trim());
+      const res = await App.hw.recognize(strokes, lang);
+      const ja = (pick ? pick(res) : res.ja).filter((t) => t.trim());
       if (n !== run || !pad.isConnected) return; // inzwischen weitergeschrieben, geleert oder weitergeblättert
       if (!ja.length) { onMsg('Erkennung gerade nicht erreichbar'); return; }
       fresh = true;

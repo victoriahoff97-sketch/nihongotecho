@@ -35,13 +35,12 @@
   // ---------- Beispielsätze-Block ----------
   // data-en/data-had-de: englische Übersetzung (Paket) bleibt beim Speichern erhalten
   // data-furi: genaue Furigana-Notation (gespeichert, von Tatoeba oder automatisch gelesen) – gilt, solange Satz und Lesung dazu passen
-  const micBtn = (lang, title) => (App.dictate.supported() ? `<button type="button" class="icon-btn sm mic" data-mic="${lang}" title="${title}">${icon('mic')}</button>` : '');
-  // Feld mit Knöpfen am rechten Rand: Mikrofon (wo vorhanden), dann „Zeile leeren“ (nur sichtbar, wenn etwas drinsteht)
-  const exField = (input, mic = '') => `<div class="mic-field${mic ? '' : ' one'}">${input}<span class="field-btns">${mic}<button type="button" class="icon-btn sm clr" data-clr title="Zeile leeren">${icon('eraser')}</button></span></div>`;
+  // Feld mit Knöpfen am rechten Rand: Mikrofon und Stift (js/field-input.js), dann „Zeile leeren“ (nur sichtbar, wenn etwas drinsteht)
+  const exField = (input, btns = '') => `<div class="mic-field${btns ? ' ff' : ' one'}">${input}<span class="field-btns">${btns}<button type="button" class="icon-btn sm clr" data-clr title="Zeile leeren">${icon('eraser')}</button></span></div>`;
   const exRow = (ex = {}) => `<div class="ex-row" data-en="${esc(ex.en || '')}" data-had-de="${ex.de ? '1' : ''}" data-furi="${esc(ex.furi || (ex.jp && JP.hasNotation(ex.jp) ? ex.jp : ''))}"><span class="ex-side"><button type="button" class="icon-btn sm rm" data-rm-ex title="Entfernen">${icon('close')}</button><button type="button" class="icon-btn sm mv" data-mv-ex="-1" title="Nach oben">${icon('up')}</button><button type="button" class="icon-btn sm mv" data-mv-ex="1" title="Nach unten">${icon('down')}</button></span>
-      ${exField(`<input class="input jp-in" data-ex="jp" placeholder="Japanisch, z. B. 毎日ご飯を食べます。" value="${esc(ex.jp && JP.hasNotation(ex.jp) ? JP.plain(ex.jp) : ex.jp || '')}">`, micBtn('ja-JP', 'Japanisch diktieren'))}
-      ${exField(`<input class="input jp-in" data-ex="kana" placeholder="Lesung in Kana (füllt sich bei Kanji von selbst – ergibt Furigana)" value="${esc(ex.kana || (ex.jp && JP.hasNotation(ex.jp) ? JP.kana(ex.jp) : ''))}">`)}
-      ${exField(`<input class="input" data-ex="de" placeholder="Deutsche Übersetzung (füllt sich von selbst)" value="${esc(App.exMeaning(ex))}">`, micBtn('de-DE', 'Deutsch diktieren'))}
+      ${exField(`<input class="input jp-in" data-ex="jp" placeholder="Japanisch, z. B. 毎日ご飯を食べます。" value="${esc(ex.jp && JP.hasNotation(ex.jp) ? JP.plain(ex.jp) : ex.jp || '')}">`, App.fieldBtns('ja-JP'))}
+      ${exField(`<input class="input jp-in" data-ex="kana" placeholder="Lesung in Kana (füllt sich bei Kanji von selbst – ergibt Furigana)" value="${esc(ex.kana || (ex.jp && JP.hasNotation(ex.jp) ? JP.kana(ex.jp) : ''))}">`, App.fieldBtns('ja-JP', { kana: true, mic: false }))}
+      ${exField(`<input class="input" data-ex="de" placeholder="Deutsche Übersetzung (füllt sich von selbst)" value="${esc(App.exMeaning(ex))}">`, App.fieldBtns('de-DE'))}
       ${exField(`<input class="input" data-ex="src" placeholder="Fundstelle (optional, z. B. NHK Easy 12.09.)" value="${esc(ex.src || '')}">`)}
       <div class="ex-note small muted" data-ex-note hidden></div></div>`;
   // Vorgeschlagener Satz (Automatisch ausfüllen, Satz vorschlagen): Lesung und Übersetzung gelten als automatisch –
@@ -63,7 +62,6 @@
         const other = up ? row.previousElementSibling : row.nextElementSibling;
         if (other) { if (up) other.before(row); else other.after(row); mv.focus(); }
       }
-      const mic = e.target.closest('[data-mic]'); if (mic) App.dictate.toggle(mic.closest('.mic-field').querySelector('input'), mic, mic.dataset.mic);
     });
     bindExFill(root);
     if (root.querySelector('[data-sugg]')) bindSuggest(root);
@@ -584,13 +582,13 @@
       <div class="row form-mode"><div class="seg" data-form-mode>${[['kurz', 'Kurz'], ['lang', 'Ausführlich']].map(([k, l]) => `<button type="button" class="${short === (k === 'kurz') ? 'on' : ''}" data-v="${k}">${l}</button>`).join('')}</div></div>
       ${(it.contexts || []).length && !it._existing ? `<div class="ctx"><div class="small"><b>Kontext aus ${esc(it.contexts[0].label || 'deiner Mitschrift')}</b> – wird mit dem Wort gespeichert</div><div class="jp-s" lang="ja">${esc(it.contexts[0].text || '')}</div></div>` : ''}
       <div class="two"><div class="field"><label>Lesung (Kana) * <small><label><input type="checkbox" data-romaji checked> Romaji → かな</label></small></label>
-        <input class="input jp-in" name="kana" value="${esc(it.kana || '')}" placeholder="z. B. taberu → たべる" autofocus></div>
-      <div class="field"><label>Kanji-Schreibweise</label><input class="input jp-in" name="kanji" value="${esc(it.kanji || '')}" placeholder="z. B. 食べる"></div></div>
+        ${App.fieldBox(`<input class="input jp-in" name="kana" value="${esc(it.kana || '')}" placeholder="z. B. taberu → たべる" autofocus>`, 'ja-JP', { kana: true })}</div>
+      <div class="field"><label>Kanji-Schreibweise</label>${App.fieldBox(`<input class="input jp-in" name="kanji" value="${esc(it.kanji || '')}" placeholder="z. B. 食べる">`, 'ja-JP')}</div></div>
       <div class="row"><button type="button" class="btn btn-sm btn-sec" data-autofill>${icon('sparkle')} Automatisch ausfüllen</button>
         <span class="small muted">Wort auf Japanisch oder Deutsch eintippen – das Wörterbuch füllt die leeren Felder aus.</span></div>
       <div class="sugg" data-af hidden></div>
       ${!it._existing ? '<div class="dupe-warn" data-dupe hidden></div>' : ''}
-      <div class="two"><div class="field"><label>Deutsch *</label><input class="input" name="de" value="${esc(it.de || '')}" placeholder="z. B. essen / die Schule"><div class="de-alts" data-de-alts hidden></div></div>
+      <div class="two"><div class="field"><label>Deutsch *</label>${App.fieldBox(`<input class="input" name="de" value="${esc(it.de || '')}" placeholder="z. B. essen / die Schule">`, 'de-DE')}<div class="de-alts" data-de-alts hidden></div></div>
       <div class="field full-only"><label>Wortart</label><div class="row" style="gap:10px;flex-wrap:nowrap"><select class="input" name="pos" style="flex:1;min-width:0"><option value="">–</option>${Object.entries(App.POS).map(([k, l]) => `<option value="${k}" ${it.pos === k ? 'selected' : ''}>${l}</option>`).join('')}</select>
         <label class="row small" style="gap:6px;flex-wrap:nowrap;white-space:nowrap;cursor:pointer" title="Zusätzlich zur Wortart: Lautwort wie ドキドキ, わくわく (オノマトペ). Hakt sich beim Eintippen von selbst an."><input type="checkbox" name="kategorie" ${App.ono && (it._existing ? App.ono.has(it) : App.onoIs && App.onoIs(it)) ? 'checked' : ''}> ＋ Onomatopoesie</label></div></div></div>
       <div class="field full-only" data-vuse-field ${it.pos === 'verb' || (it.use && it.use.length) ? '' : 'hidden'}><label>Mit Partikel <small>eine Zeile je Muster: 人に会う = jemanden treffen · Lesungen ergänzt die App</small></label>
@@ -600,7 +598,7 @@
       <div class="field full-only"><label>Pitch Accent <small>0 = flach, 1 = Abfall nach der 1. More … · leer = automatisch</small></label><input class="input" name="accent" inputmode="numeric" style="max-width:120px" value="${esc(it.accent ?? '')}" placeholder="auto"></div>
       ${exBlock(it.examples, true)}
       ${commonFields(it)}
-      <div class="field"><label>Eigene Notizen</label><textarea class="input" name="notes" rows="2">${esc(it.notes || '')}</textarea></div>
+      <div class="field"><label>Eigene Notizen</label>${App.fieldBox(`<textarea class="input" name="notes" rows="2">${esc(it.notes || '')}</textarea>`, 'de-DE')}</div>
       ${!it._existing ? `<div class="field"><label>Lernstand</label><select class="input" name="check">${[['learn', '◐ In die Lernschlange (neues Wort)'], ['known', '● Kann ich schon']].map(([k, l]) => `<option value="${k}" ${(it._check || 'learn') === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div>` : ''}
       <input type="hidden" name="vcls" value="${esc((it.v || {}).cls || '')}"></div>`;
     },
@@ -677,11 +675,11 @@
   };
   FORMS.grammar = {
     html: (it) => `<div class="form">
-      <div class="two"><div class="field"><label>Titel *</label><input class="input" name="title" value="${esc(it.title || '')}" placeholder="z. B. Wunsch mit 〜たい" autofocus></div>
-      <div class="field"><label>Muster (Japanisch)</label><input class="input jp-in" name="jp" value="${esc(it.jp || '')}" placeholder="〜たいです"></div></div>
-      <div class="field"><label>Kurz gesagt</label><input class="input" name="summary" value="${esc(it.summary || '')}" placeholder="Ein Satz, wofür man es braucht"></div>
+      <div class="two"><div class="field"><label>Titel *</label>${App.fieldBox(`<input class="input" name="title" value="${esc(it.title || '')}" placeholder="z. B. Wunsch mit 〜たい" autofocus>`, 'de-DE')}</div>
+      <div class="field"><label>Muster (Japanisch)</label>${App.fieldBox(`<input class="input jp-in" name="jp" value="${esc(it.jp || '')}" placeholder="〜たいです">`, 'ja-JP')}</div></div>
+      <div class="field"><label>Kurz gesagt</label>${App.fieldBox(`<input class="input" name="summary" value="${esc(it.summary || '')}" placeholder="Ein Satz, wofür man es braucht">`, 'de-DE')}</div>
       <div class="field"><label>Aufbau <small>eine Zeile pro Regel</small></label><textarea class="input jp-in" name="structure" rows="2" placeholder="Verbstamm + たいです">${esc((it.structure || []).join('\n'))}</textarea></div>
-      <div class="field"><label>Erklärung <small>**fett**, *kursiv*, Listen mit „- “, Furigana: 漢字[かんじ]</small></label><textarea class="input" name="explanation" rows="7">${esc(it.explanation || '')}</textarea></div>
+      <div class="field"><label>Erklärung <small>**fett**, *kursiv*, Listen mit „- “, Furigana: 漢字[かんじ]</small></label>${App.fieldBox(`<textarea class="input" name="explanation" rows="7">${esc(it.explanation || '')}</textarea>`, 'de-DE')}</div>
       ${exBlock(it.examples)}
       <div class="field"><label>Stolperfallen <small>eine pro Zeile</small></label><textarea class="input" name="pitfalls" rows="2">${esc((it.pitfalls || []).join('\n'))}</textarea></div>
       ${commonFields(it)}
@@ -705,7 +703,7 @@
   FORMS.kanji = {
     html: (it) => `<div class="form">
       <div class="three"><div class="field"><label>Kanji *</label><input class="input" name="char" maxlength="2" value="${esc(it.char || '')}" style="font-family:var(--font-kanji);font-size:30px;height:60px;text-align:center" autofocus></div>
-      <div class="field" style="grid-column:span 2"><label>Deutsch *</label><input class="input" name="de" value="${esc(it.de || '')}" placeholder="z. B. Tag, Sonne"></div></div>
+      <div class="field" style="grid-column:span 2"><label>Deutsch *</label>${App.fieldBox(`<input class="input" name="de" value="${esc(it.de || '')}" placeholder="z. B. Tag, Sonne">`, 'de-DE')}</div></div>
       <div class="row"><button type="button" class="btn btn-sm btn-sec" data-kanji-autofill>${icon('sparkle')} Automatisch ausfüllen</button>
         <span class="small muted">${it._existing ? 'Füllt die leeren Felder aus.' : 'Kanji eintragen – der Rest füllt sich von selbst aus.'}</span></div>
       <div class="sugg" data-kaf hidden></div>
@@ -714,7 +712,7 @@
       <div class="field"><label>Kun-Lesungen <small>Hiragana, Angehängtes in Klammern</small></label><input class="input jp-in" name="kun" value="${esc((it.kun || []).map(App.kanjiLogic.kunText).join(', '))}" placeholder="ひ, おお(きい)"></div>
       <div class="field"><label>Striche</label><input class="input" name="strokes" type="number" min="1" max="40" value="${esc(it.strokes || '')}"></div></div>
       <div class="field"><label>Beispielwörter <small>eine Zeile: 日本[にほん] = Japan</small></label><textarea class="input jp-in" name="words" rows="3">${esc((it.words || []).map((w) => `${w.jp} = ${App.meaning(w).text}`).join('\n'))}</textarea></div>
-      <div class="field"><label>Eselsbrücke</label><input class="input" name="mnemonic" value="${esc(it.mnemonic || '')}"></div>
+      <div class="field"><label>Eselsbrücke</label>${App.fieldBox(`<input class="input" name="mnemonic" value="${esc(it.mnemonic || '')}">`, 'de-DE')}</div>
       <div class="field"><label>Markierungen</label>${catChips(App.kanjiMarks().map((m) => [esc(m), esc(m)]), (it.marks || []).map(esc), 'kmark')}</div>
       ${!it._existing ? `<div class="field"><label>Lernstand</label><select class="input" name="check">${[['learn', '◐ In die Lernschlange'], ['known', '● Kann ich schon']].map(([k, l]) => `<option value="${k}">${l}</option>`).join('')}</select></div>` : ''}
       ${commonFields(it)}
@@ -822,12 +820,12 @@
       const cur = it.group || App.parseHash().query.g || groups[0] || '';
       return `<div class="form">
       <div class="field"><label>Gruppe *</label><select class="input" name="group">${groups.map((g) => `<option ${g === cur ? 'selected' : ''}>${esc(g)}</option>`).join('')}<option value="__new">＋ Neue Gruppe …</option></select></div>
-      <div class="ph-fill"><div class="two"><div class="field"><label>Japanisch *</label><input class="input jp-in" name="jp" data-ex="jp" value="${esc(it.jp ? JP.plain(it.jp) : '')}" placeholder="月曜日"></div>
-      <div class="field"><label>Lesung <small>ergibt Furigana</small></label><input class="input jp-in" name="kana" data-ex="kana" value="${esc(it.jp && JP.hasNotation(it.jp) ? JP.kana(it.jp) : '')}" placeholder="げつようび"></div></div>
-      <div class="field"><label>Deutsch *</label><input class="input" name="de" data-ex="de" value="${esc(it.de || '')}"></div>
+      <div class="ph-fill"><div class="two"><div class="field"><label>Japanisch *</label>${App.fieldBox(`<input class="input jp-in" name="jp" data-ex="jp" value="${esc(it.jp ? JP.plain(it.jp) : '')}" placeholder="月曜日">`, 'ja-JP')}</div>
+      <div class="field"><label>Lesung <small>ergibt Furigana</small></label>${App.fieldBox(`<input class="input jp-in" name="kana" data-ex="kana" value="${esc(it.jp && JP.hasNotation(it.jp) ? JP.kana(it.jp) : '')}" placeholder="げつようび">`, 'ja-JP', { kana: true })}</div></div>
+      <div class="field"><label>Deutsch *</label>${App.fieldBox(`<input class="input" name="de" data-ex="de" value="${esc(it.de || '')}">`, 'de-DE')}</div>
       <div class="small muted ex-note" data-ex-note hidden></div></div>
       ${slotFields(it)}
-      <div class="field"><label>Hinweis / Merkhilfe</label><input class="input" name="note" value="${esc(it.note || '')}"></div>
+      <div class="field"><label>Hinweis / Merkhilfe</label>${App.fieldBox(`<input class="input" name="note" value="${esc(it.note || '')}">`, 'de-DE')}</div>
       ${commonFields(it)}
       ${!it._existing ? `<div class="field"><label>Lernstand</label><select class="input" name="check">${[['learn', '◐ In die Lernschlange'], ['known', '● Kann ich schon']].map(([k, l]) => `<option value="${k}" ${(it._check || 'learn') === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div>` : ''}</div>`;
     },
@@ -975,7 +973,7 @@
   // onRefItem(it) (optional): nach dem Einfügen eines Verweis-Chips („Verlinken“) aufgerufen
   // newPhrase: zusätzlich „＋ Ausdruck“ (wo auch Ausdrücke verknüpft werden, z. B. Unterricht)
   // markTitle: Hinweis am Markieren-Knopf (im Unterricht: landet in der Zusammenfassung)
-  // dictate: Sprache fürs Diktieren (z. B. 'ja-JP') – Knopf „Diktieren“, der Text landet an der Schreibmarke (js/dictate.js)
+  // dictate: Sprache fürs Diktieren (z. B. 'ja-JP'; mehrere als Liste = je Sprache ein Knopf) – Knopf „Diktieren“, der Text landet an der Schreibmarke (js/dictate.js)
   // onLookupLink(r, ctx) (optional): „Erkennen“ in der Markier-Leiste – markierten Text nachschlagen (wie das Erkennen bei der
   //   Handschrift); ein angetippter Treffer wird über diese Funktion verknüpft (liefert den Eintrag) und ersetzt die Markierung als Verweis
   App.rte = (host, html, onSave, { placeholder = 'Hier mitschreiben …', onNewItem, onLinkItem, onRefItem, onLookupLink, contextInfo, linkLabel, newPhrase = false, markTitle = 'Markieren', dictate, onKanji, kanjiDefaults = {} } = {}) => {
@@ -993,7 +991,7 @@
       <button class="icon-btn sm" data-cmd="ruby" title="Furigana über markiertes Kanji">${icon('ruby')}</button>
       <button class="icon-btn sm" data-cmd="ref" title="Eintrag verlinken (Grammatik, Vokabel …)">${icon('link')}</button>
       ${onNewItem ? `<button class="btn btn-sm" data-cmd="newvocab" title="Markierten Text als neue Vokabel speichern">${icon('plus')} Vokabel</button><button class="btn btn-sm" data-cmd="newgrammar">${icon('plus')} Grammatik</button>${newPhrase ? `<button class="btn btn-sm" data-cmd="newphrase" title="Markierten Text als neuen Ausdruck speichern">${icon('plus')} Ausdruck</button>` : ''}` : ''}
-      ${dictate && App.dictate.supported() ? `<span class="sep"></span><button class="btn btn-sm mic" data-cmd="mic" title="Auf Japanisch sprechen – der Text erscheint an der Schreibmarke. Bleibt an, bis du auf „Fertig“ tippst.">${icon('mic')} <span class="mic-label">Diktieren</span></button>` : ''}
+      ${dictate && App.dictate.supported() ? `<span class="sep"></span>${[].concat(dictate).map((l, i, all) => `<button class="btn btn-sm mic" data-cmd="mic" data-lang="${l}" title="Auf ${l === 'de-DE' ? 'Deutsch' : 'Japanisch'} sprechen – der Text erscheint an der Schreibmarke. Bleibt an, bis du auf „Fertig“ tippst.">${icon('mic')} <span class="mic-label">${all.length < 2 ? 'Diktieren' : l === 'de-DE' ? 'Deutsch' : '日本語'}</span></button>`).join('')}` : ''}
       <span class="grow"></span><span class="small muted" data-status></span></div>
       <div class="rte" contenteditable="true" spellcheck="false" data-placeholder="${esc(placeholder)}"></div>`;
     const ed = host.querySelector('.rte');
@@ -1014,7 +1012,7 @@
       const c = b.dataset.cmd;
       const selText = savedRange ? savedRange.toString() : '';
       restore();
-      if (c === 'mic') return App.dictate.toggle(ed, b, dictate, { long: true });
+      if (c === 'mic') return App.dictate.switchTo(ed, b, b.dataset.lang, { long: true });
       if (c === 'h2') document.execCommand('formatBlock', false, document.queryCommandValue('formatBlock') === 'h2' ? 'p' : 'h2');
       else if (c === 'bold' || c === 'italic' || c === 'underline') document.execCommand(c);
       else if (c === 'ul') document.execCommand('insertUnorderedList');

@@ -29,13 +29,21 @@
   const android = () => !!window.navigator && /Android/i.test(window.navigator.userAgent || '');
 
   // Ziel des Diktats. Eingabefeld: Text hinter das, was schon drinsteht; danach change (Lesung, Übersetzung hängen daran).
+  // events: andere Meldungen als change (Formularfelder: wie beim Tippen) · conv: Gehörtes am Ende noch umwandeln (Lesungsfeld: Kanji → Kana).
   // Schreibfläche (contenteditable): Text an der Schreibmarke – sonst ans Ende, oder direkt hinter after –, danach input (dort wird gespeichert).
   // end() übernimmt den Text und gibt den neuen Textknoten zurück (dort geht ein langes Diktat weiter).
-  const fieldTarget = (input, lang) => {
+  const fieldTarget = (input, lang, { events = ['change'], conv } = {}) => {
     const before = input.value;
     return {
       put: (text) => { input.value = joined(before, text, lang); },
-      end: () => { if (input.value !== before && input.isConnected) input.dispatchEvent(new Event('change', { bubbles: true })); },
+      end: () => {
+        const now = input.value;
+        if (now === before || !input.isConnected) return;
+        const tell = () => events.forEach((t) => input.dispatchEvent(new Event(t, { bubbles: t !== 'blur' })));
+        if (!conv) { tell(); return; }
+        // inzwischen von Hand geändert: das gilt
+        conv(now.slice(before.length)).then((t) => { if (input.value === now) input.value = joined(before, t, lang); }).then(tell);
+      },
     };
   };
   const editTarget = (ed, lang, after) => {
@@ -108,22 +116,25 @@
     if (!before.length) return listenOnce(o);
     return listenOnce({
       ...o,
-      onInterim: o.onInterim && ((t) => o.onInterim(before[0] + t)),
-      onDone: o.onDone && ((l) => o.onDone(l.length ? before.slice(0, 5).flatMap((b) => l.map((t) => b + t)) : before)),
+      onInterim: o.onInterim && ((t) => o.onInterim(joined(before[0], t, o.lang || 'ja-JP'))),
+      onDone: o.onDone && ((l) => o.onDone(l.length ? before.slice(0, 5).flatMap((b) => l.map((t) => joined(b, t, o.lang || 'ja-JP'))) : before)),
     });
   };
-  const listenOnce = ({ lang = 'ja-JP', alts = 5, host, onInterim, onDone, onFail }) => {
+  // onEnd: kommt immer, auch nach stop(true) – erst dann ist das Mikrofon frei für die nächste Runde
+  const listenOnce = ({ lang = 'ja-JP', alts = 5, host, onInterim, onDone, onFail, onEnd }) => {
     if (homeScreenIos() && host) return listenKeyboard({ lang, host, onDone });
     if (!SR()) { if (onFail) onFail('Spracherkennung gibt es in diesem Browser nicht (Chrome oder Edge nehmen).'); return null; }
     const rec = new (SR())();
     let done = false, cut = false, timer = 0, best = [];
     const ja = /^ja/.test(lang);
+    const words = (r) => joined('', r.transcript || '', lang); // Deutsch behält seine Leerzeichen
     const finish = () => {
       if (done) return;
       done = true;
       if (ja) jaListening--;
       clearTimeout(timer);
       if (!cut && onDone) onDone(best);
+      if (onEnd) onEnd();
     };
     const stop = (now) => {
       if (done) return;
@@ -140,11 +151,11 @@
       if (done || cut) return;
       const last = e.results[e.results.length - 1];
       const list = [];
-      for (let i = 0; i < last.length; i++) { const t = String(last[i].transcript || '').replace(/\s+/g, ''); if (t && !list.includes(t)) list.push(t); }
+      for (let i = 0; i < last.length; i++) { const t = words(last[i]); if (t && !list.includes(t)) list.push(t); }
       // mehrere Stücke (Safari trennt): vorne zusammensetzen, die Lesarten gelten fürs letzte Stück
       let head = '';
-      for (let i = 0; i < e.results.length - 1; i++) head += String(e.results[i][0].transcript || '').replace(/\s+/g, '');
-      best = list.map((t) => head + t);
+      for (let i = 0; i < e.results.length - 1; i++) head = joined(head, words(e.results[i][0]), lang);
+      best = list.map((t) => joined(head, t, lang));
       if (onInterim && best[0]) onInterim(best[0]);
       clearTimeout(timer);
       timer = setTimeout(stop, last.isFinal ? 300 : PAUSE); // Safari meldet das Ende nicht immer von selbst
@@ -161,8 +172,15 @@
   };
 
   let jaListening = 0; // laufende listen()-Runden auf Japanisch
+  // Gehörtes als Suchwörter: ohne Satzzeichen am Ende, jede Lesart nur einmal
+  const searchWords = (alts) => {
+    const seen = new Set();
+    return (alts || []).map((t) => String(t || '').replace(/[\s.,!?。、！？]+$/, '').trim())
+      .filter((t) => { const k = t.toLowerCase(); return t && !seen.has(k) && seen.add(k); });
+  };
   App.dictate = {
     joined,
+    searchWords,
     listen,
     // Hört gerade ein Mikrofon auf Japanisch zu? (Wochen-Waage: nur das zählt als Sprechen, deutsches Diktieren nicht)
     japaneseOn: () => jaListening > 0 || !!(kbField && kbField.isConnected) || !!(active && /^ja/.test(active.lang || '')),
@@ -173,10 +191,20 @@
     // Läuft gerade ein Diktat in dieses Feld, beenden (z. B. beim Verlassen der Seite).
     // now: was gerade im Feld steht, gilt – Nachzügler der Erkennung schreiben nicht mehr hinein (Prüfen, Absenden)
     stopFor: (input, { now = false } = {}) => { if (active && active.input === input) active.stop(now); },
+    // Wie toggle, wenn es mehrere Mikrofon-Knöpfe gibt (andere Sprache, anderes Feld): läuft noch ein anderer, erst den beenden –
+    // zwei Erkennungen zugleich vertragen Browser nicht
+    switchTo: (input, btn, lang, opts) => {
+      const go = (tries) => {
+        if (!active) App.dictate.toggle(input, btn, lang, opts); else if (tries) setTimeout(() => go(tries - 1), 100);
+      };
+      if (!active || active.btn === btn) { App.dictate.toggle(input, btn, lang, opts); return; }
+      active.stop(true);
+      go(20);
+    },
     // Startet das Diktat ins Feld (input oder contenteditable); ein zweiter Aufruf fürs selbe Feld beendet es. btn bekommt solange die Klasse „active“.
     // long: bleibt an, bis man wieder antippt (Tagebuch: Zeit zum Überlegen) – erst nach SILENCE ganz ohne Sprache geht es von selbst aus.
     // Ohne long endet es nach einem Satz (Sprechpause). Ein .mic-label im Knopf zeigt solange „Fertig“.
-    toggle: (input, btn, lang, { long = false } = {}) => {
+    toggle: (input, btn, lang, { long = false, events, conv } = {}) => {
       // iPad/iPhone, App vom Home-Bildschirm: die Spracherkennung startet dort, hört aber nichts und hält das Mikrofon besetzt –
       // stattdessen das Feld öffnen und aufs Mikrofon der Tastatur verweisen
       if (homeScreenIos()) {
@@ -190,7 +218,7 @@
       let on = true, cut = false, tg = null, last = null, cur = null, idle = 0, fails = 0;
       // Bisher Erkanntes übernehmen; weiter geht es direkt dahinter
       const commit = () => { if (tg) { last = tg.end() || last; tg = null; } };
-      const target = () => tg || (tg = input.isContentEditable ? editTarget(input, lang, last) : fieldTarget(input, lang));
+      const target = () => tg || (tg = input.isContentEditable ? editTarget(input, lang, last) : fieldTarget(input, lang, { events, conv }));
       const off = () => {
         on = false;
         clearTimeout(idle);
@@ -257,7 +285,7 @@
         if (!long) timer = setTimeout(() => { App.toast(MSG['no-speech']); stop(); }, NO_SPEECH);
       };
 
-      active = { input, stop: stopAll, lang };
+      active = { input, btn, stop: stopAll, lang };
       btn.classList.add('active');
       if (label) label.textContent = 'Fertig';
       round();

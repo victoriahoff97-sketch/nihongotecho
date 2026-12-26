@@ -113,9 +113,12 @@
     const hw = files.filter((f) => f.role === 'homework');
     const learnedN = Object.values(KEYS).reduce((a, k) => a + (s[k] || []).length, 0);
     const nb = UL.courseNeighbors(sessions(), s);
+    // Blättern: beide Knöpfe behalten ihren Platz (am Ende der Reihe nur ausgegraut) und der offene Reiter bleibt offen
+    const hop = (x, label) => (x ? `<a class="btn btn-sm" href="${App.link(x)}${tab === 'hand' ? '' : '?tab=' + encodeURIComponent(tab)}">${label}</a>` : `<button type="button" class="btn btn-sm" disabled>${label}</button>`);
+    const lastSheet = (role) => UL.lastSheet(Array.from(S.files.values()), role);
     const typedDot = (s.notesHtml || '').replace(/<[^>]+>/g, '').trim() ? '<span class="dot-mark" title="enthält Notizen"></span>' : '';
     view.innerHTML = `<div class="${sec.cls} ${App.furiClass()}"><div class="row between"><div class="crumbs"><a href="#/unterricht">Unterricht</a> › ${esc(s.course || '')}</div>
-      <div class="row">${nb.prev ? `<a class="btn btn-sm" href="${App.link(nb.prev)}">${icon('back')} Vorherige</a>` : ''}${nb.next ? `<a class="btn btn-sm" href="${App.link(nb.next)}">Nächste ${icon('next')}</a>` : ''}</div></div>
+      <div class="row">${nb.prev || nb.next ? hop(nb.prev, `${icon('back')} Vorherige`) + hop(nb.next, `Nächste ${icon('next')}`) : ''}</div></div>
       <div class="card session-head"><div><h1 lang="ja">${esc(sessionTitle(s))}</h1>${s.topic ? `<div class="topic">${esc(s.topic)}</div>` : ''}
         <div class="row small muted" style="margin-top:4px;gap:8px">${esc(s.course || 'Ohne Kurs')}${s.number ? ` · Nr. ${esc(s.number)}` : ''}${bookRef(s) ? ` · <a class="badge src" style="--c:${App.sourceColor(s.bookSource)};text-decoration:none" href="#/grammatik?src=${encodeURIComponent(s.bookSource)}${s.bookLesson !== '' ? '&l=' + s.bookLesson : ''}">${esc(bookRef(s))}</a>` : ''}</div></div>
         <button class="btn btn-sm" data-edit-session>${icon('edit')} Bearbeiten</button></div>
@@ -132,7 +135,7 @@
         sheets: files.filter((f) => f.role === 'notes').sort((a, b) => a.created - b.created),
         activeId: q.nb, page: +q.pg || 1, // pg: aus dem Kurs-Notizbuch die gerade aufgeschlagene Seite
         sheetMeta: (paper, n) => ({ sessionId: s.id, role: 'notes', section: 'session', source: UL.CLASS_SOURCE, paper, name: 'Mitschrift ' + sessionTitle(s) + (n > 1 ? ` (${n})` : '') }),
-        multiSheet: true,
+        multiSheet: true, last: lastSheet('notes'),
         onSelect: (id) => App.setQuery({ nb: id, pg: '' }),
         newDefaults, onLinked, newPhrase: true,
       });
@@ -142,6 +145,7 @@
         html: s.notesHtml, onSave: (html) => save({ notesHtml: html }), newDefaults, onLinked, newPhrase: true,
         markTitle: 'Markieren – landet in der Zusammenfassung',
         contextInfo: () => ({ sessionId: s.id, label: sessionTitle(s) + (s.topic ? ' · ' + s.topic : ''), date: s.date || App.today() }),
+        dictate: ['de-DE', 'ja-JP'], // Notizen sind gemischt
         placeholder: 'Hier tippen … (Überschriften, Listen, Furigana, Markierungen) – neues Wort markieren → „＋ Vokabel“',
         hint: 'Tipp: Wichtiges <mark>markieren</mark> – es erscheint automatisch in der Zusammenfassung. Mit „+ Vokabel“ wird markierter Text direkt als Vokabel gespeichert und mit dieser Stunde verknüpft.',
       });
@@ -164,7 +168,7 @@
       // Ohne Titel-Abfrage: das Blatt heißt nach der Stunde (umbenennen geht im Blatt über „⋯“)
       body.querySelector('[data-blank]').onclick = () => {
         const n = hw.filter((f) => App.fileKind(f) === 'notebook').length + 1;
-        App.newNotebook({ sessionId: s.id, role: 'homework', section: 'session', source: UL.CLASS_SOURCE, askName: false, name: 'Hausaufgabe ' + sessionTitle(s) + (n > 1 ? ` (${n})` : '') });
+        App.newNotebook({ ...lastSheet('homework'), sessionId: s.id, role: 'homework', section: 'session', source: UL.CLASS_SOURCE, askName: false, name: 'Hausaufgabe ' + sessionTitle(s) + (n > 1 ? ` (${n})` : '') });
       };
       body.addEventListener('change', async (e) => { const c = e.target.closest('[data-done]'); if (c) { const f = S.files.get(c.dataset.done); f.done = c.checked; await App.updateFile(f); App.render(true); } });
     }
@@ -192,7 +196,7 @@
     }
     if (tab === 'summary') {
       body.innerHTML = `<div class="split"><div><div class="card pad-lg summary-doc" data-sum>${App.sessionSummary(s)}</div></div>
-        <aside><div class="card"><h3>Eigenes Fazit</h3><textarea class="input" style="width:100%" rows="6" data-note placeholder="Was war schwierig? Was will ich wiederholen?">${esc(s.summaryNote || '')}</textarea></div>
+        <aside><div class="card"><h3>Eigenes Fazit</h3>${App.fieldBox(`<textarea class="input" rows="6" data-note placeholder="Was war schwierig? Was will ich wiederholen?">${esc(s.summaryNote || '')}</textarea>`, 'de-DE')}</div>
         <div class="card stack"><span class="small muted">Die Zusammenfassung entsteht automatisch aus den verknüpften Einträgen, deinen Überschriften und <mark>Markierungen</mark> in der Mitschrift.</span>
         <a class="btn btn-sec" href="#/ueben/grammatik?s=${encodeURIComponent(s.id)}" title="Aufgaben zur Grammatik dieser Stunde – ändert nichts am Lernstand">${icon('sparkle')} Grammatik dieser Stunde üben</a></div></aside></div>`;
       const ta = body.querySelector('[data-note]');

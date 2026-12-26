@@ -146,6 +146,14 @@
     return { file, put, del: (rows || []).map((r) => r.key) };
   };
 
-  const L = { DEFAULT_COURSE, PAPERS, NO_COURSE, jpDate, isAutoTitle, suggestCourse, suggestBook, nextNumber, groupByCourse, courseNeighbors, courseSummary, toggleFolded, hasMaterial, CLASS_SOURCE, clearClassLessons, pagePaper, extraPaper, appendPaper, setPaper, knownPaper, ORIENT, orientOf, sheetRatio, inkBelow, sheetBar, pageHasContent, prunable, sheetDroppable, emptyPagePlan, applyPagePlan };
+  // Papier und Format, mit dem zuletzt im Unterricht geschrieben wurde: das neueste Blatt dieser Rolle, sonst die neueste Mitschrift
+  const lastSheet = (files, role = 'notes') => {
+    const sheets = files.filter((f) => f.sessionId && (f.pagePapers || f.mime === 'application/x-notebook'));
+    const newest = (r) => sheets.filter((f) => f.role === r).reduce((a, f) => (!a || (f.created || 0) > (a.created || 0) ? f : a), null);
+    const f = newest(role) || newest('notes');
+    return f ? { paper: knownPaper(pagePaper(f, 0)), orient: orientOf(f) } : null;
+  };
+
+  const L = { DEFAULT_COURSE, lastSheet, PAPERS, NO_COURSE, jpDate, isAutoTitle, suggestCourse, suggestBook, nextNumber, groupByCourse, courseNeighbors, courseSummary, toggleFolded, hasMaterial, CLASS_SOURCE, clearClassLessons, pagePaper, extraPaper, appendPaper, setPaper, knownPaper, ORIENT, orientOf, sheetRatio, inkBelow, sheetBar, pageHasContent, prunable, sheetDroppable, emptyPagePlan, applyPagePlan };
   if (typeof module !== 'undefined' && module.exports) module.exports = L; else root.App.uLogic = L;
 })(this);

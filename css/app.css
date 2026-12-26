@@ -407,6 +407,18 @@ details.adv[open] summary { margin-bottom: 12px; }
 .mic-field { position: relative; display: flex; }
 .mic-field .input { flex: 1; padding-right: 80px; }
 .mic-field.one .input { padding-right: 44px; }
+/* Formularfelder (js/field-input.js): Mikrofon und Stift blass am rechten Rand; „Zeile leeren“ kommt bei Beispielsätzen dazu */
+.mic-field.ff .input { padding-right: 74px; }
+.mic-field.ff:has(.clr):has(.mic) .input:not(:placeholder-shown) { padding-right: 104px; }
+.mic-field.ff .field-btns { top: 6px; }
+.mic-field.ff .icon-btn.sm { width: 32px; height: 32px; }
+.mic-field.ff .icon-btn.sm:not(.active) { color: var(--muted); }
+/* Handy: drei Knöpfe ließen dem Satz kaum Platz – steht etwas drin, macht der Stift ihn frei */
+@media (max-width: 640px) {
+  .mic-field.ff:has(.clr) .input:not(:placeholder-shown) ~ .field-btns .ff-btn:not(.mic):not(.active) { display: none; }
+  .mic-field.ff:has(.clr):has(.mic):not(:has(.ff-btn.active:not(.mic))) .input:not(:placeholder-shown) { padding-right: 74px; }
+  .mic-field.ff:has(.clr):not(:has(.mic)):not(:has(.ff-btn.active)) .input:not(:placeholder-shown) { padding-right: 44px; }
+}
 .field-btns { position: absolute; top: 4px; right: 4px; display: flex; }
 .mic-field .input:placeholder-shown ~ .field-btns .clr { display: none; }
 .rte .dictating { background: #fbe4e2; border-radius: 4px; }
@@ -1477,6 +1489,7 @@ html.kb-open .mv-split.on.mv-narrow > .mv-side { top: auto; height: calc(var(--v
 .paper-tile canvas { box-shadow: 0 2px 8px rgba(0,0,0,.15); border-radius: 4px; }
 .nb-switch { margin-bottom: 12px; }
 /* Hochkant/Quer: Schalter im Papierfenster + kleines Blatt-Symbol */
+.paper-last { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 18px; }
 .orient-pick { display: flex; align-items: center; justify-content: center; gap: 8px; margin-bottom: 12px; }
 .card .orient-pick { justify-content: flex-start; }
 .orient-ic { display: inline-block; width: 10px; height: 14px; border: 2px solid currentColor; border-radius: 2px; vertical-align: -2px; margin-right: 6px; flex: none; }
@@ -2576,7 +2589,11 @@ textarea.input.fd-ta { flex: 1; min-width: 0; min-height: 0; resize: none; overf
 .folder-card small { font-size: .8rem; color: var(--muted, #777); }
 @media (max-width: 640px) { .lib-shelf { flex-direction: column; gap: 6px; } .lib-shelf > section { width: 100%; } }
 /* Bibliothek: Regal oben, darunter die Datei-Leiste (Überschrift, Filter, Sortieren, Auswählen) und eine schmale Ablage-Zeile */
-.lib-shelf { margin: 4px 0 22px; }
+.lib-shelf { margin: 4px 0 22px; position: relative; }
+/* Regal einklappen: offen sitzt der Knopf rechts neben „Ordner“, zu bleibt eine schmale Zeile */
+.shelf-fold { position: absolute; right: 0; top: 0; font-size: 13px; font-weight: 700; color: var(--muted); }
+.lib-shelf-closed { margin: 0 0 14px; }
+@media (max-width: 640px) { .shelf-fold { top: -4px; } }
 .lib-files-head { display: flex; align-items: center; gap: 10px; min-height: 36px; padding-top: 14px; border-top: 1px solid var(--line); margin-bottom: 10px; }
 .lib-files-head h3 { margin: 0; font-size: 1.1rem; }
 .lib-toolbar { margin-bottom: 12px; }
@@ -2857,18 +2874,36 @@ mark.cmp-diff { background: var(--hl); color: inherit; padding: 0 1px; border-ra
 @media (max-width: 600px) { .cmp-pop.lookup-pop { right: 8px; width: calc(100vw - 16px); } .cmp-big { font-size: 32px; } }
 .cmp-col.cmp-hidden .cmp-big { color: var(--muted); }
 
-/* Stift in Suchfeldern (js/search-pen.js): Knopf sitzt rechts im Feld, Schreibfeld schwebt darunter */
-input.sp-has { padding-right: 40px; }
-.sp-btn.icon-btn.sm { flex: none; width: 30px; height: 30px; margin-left: -36px; position: relative; z-index: 1; color: var(--muted); }
-.search-wrap .sp-btn + kbd { right: 46px; }
-/* Forum-Leiste hat gap 10px: Stift sonst halb auf dem Rahmen */
-.forum-bar .sp-btn.icon-btn.sm { margin-left: -46px; }
-#topbar .search-wrap input.sp-has { padding-right: 104px; }
+/* Mikrofon und Stift in Suchfeldern (js/search-pen.js): Knöpfe sitzen rechts im Feld (--sp-n Stück zu 30px), das Fenster schwebt darunter */
+input.sp-has { padding-right: calc(10px + var(--sp-n, 1) * 30px); }
+.sp-btns { flex: none; display: inline-flex; width: calc(var(--sp-n, 1) * 30px); margin-left: calc(-6px - var(--sp-n, 1) * 30px); position: relative; z-index: 1; }
+.sp-btn.icon-btn.sm { flex: none; width: 30px; height: 30px; color: var(--muted); }
+.search-wrap .sp-btns + kbd { right: 46px; }
+.search-wrap .sp-btns:has(> :nth-child(2)) + kbd { right: 76px; }
+/* Leisten mit Abstand zwischen den Feldern: Knöpfe säßen sonst halb auf dem Rahmen */
+.forum-bar .sp-btns, .toolbar > .sp-btns, .row > .sp-btns { margin-left: calc(-16px - var(--sp-n, 1) * 30px); }
+.lookup-pop .lk-head .sp-btns { margin-left: calc(-12px - var(--sp-n, 1) * 30px); }
+#topbar .search-wrap input.sp-has { padding-right: calc(74px + var(--sp-n, 1) * 30px); }
+/* schmales Suchfeld: der Text braucht den Platz mehr als der Hinweis auf die Taste */
+@media (max-width: 1240px) { #topbar .search-wrap kbd { display: none; } #topbar .search-wrap input.sp-has { padding-right: calc(10px + var(--sp-n, 1) * 30px); } }
+.sp-mic { display: flex; align-items: center; gap: 8px; }
+.sp-mic .sp-say { min-width: 0; }
 .search-wrap.sp-open > .search-pop { top: calc(52px + var(--sp-h, 0px)); max-height: max(140px, min(70vh, calc(100dvh - var(--sp-top, 0px) - var(--sp-h, 0px) - 60px))); }
 .sp-panel { position: fixed; z-index: 300; background: var(--card); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow-lg); padding: 8px; }
 .sp-panel .sp-cands { margin-top: 8px; }
+.ff-panel { z-index: 100; } /* wie Fenster: über dem Formular, unter einer Rückfrage, die später aufgeht */
+.ff-foot { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+.ff-foot:not(:has(.btn:not([hidden]))) { display: none; }
 @media (max-width: 860px) {
-  #topbar .search-wrap input.sp-has { padding-right: 38px; }
+  #topbar .search-wrap input.sp-has { padding-right: calc(8px + var(--sp-n, 1) * 30px); }
+}
+/* Handy: das Suchfeld oben ist sehr schmal – steht etwas drin, bekommt der Text den ganzen Platz */
+@media (max-width: 480px) {
+  #topbar .search-wrap input.sp-has:not(:placeholder-shown) { padding-right: 8px; }
+  #topbar .search-wrap input.sp-has:not(:placeholder-shown) + .sp-btns { display: none; }
+  /* Trefferliste über die ganze Breite statt so schmal wie das Feld (fixed bezieht sich hier auf #topbar, wegen backdrop-filter) */
+  #topbar .search-wrap > .search-pop { position: fixed; left: 8px; right: 8px; top: calc(var(--topbar-h) - 2px); }
+  #topbar .search-wrap.sp-open > .search-pop { top: calc(var(--topbar-h) - 2px + var(--sp-h, 0px)); }
 }
 
 /* ---------- Kana schreiben (#/ueben/kana) ---------- */
