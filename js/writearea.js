@@ -93,26 +93,39 @@
   // App.sheetHome(fn): fn(file) → { newDefaults (Objekt oder (type) => Objekt), onLinked, onUnlinked, newPhrase } oder nichts
   const homes = [];
   App.sheetHome = (fn) => { homes.push(fn); };
+  // Blätter ohne eigenen Ort (freie Notizblätter, PDFs und Bilder in der Bibliothek) können dasselbe, nur ohne Fundort.
+  const FREE = { newDefaults: {}, newPhrase: true };
   App.sheetLinkOpts = (f) => {
-    for (const fn of homes) {
-      const h = f && fn(f);
+    if (!f) return null;
+    for (const fn of homes.concat(() => FREE)) {
+      const h = fn(f);
       if (!h) continue;
       const defaultsFor = (type) => (typeof h.newDefaults === 'function' ? h.newDefaults(type) : h.newDefaults || {});
       return { extraTools: linkTools(defaultsFor, h.onLinked, h.newPhrase), extraInMenu: true, onLinkWord: App.wordLinker(defaultsFor, h.onLinked), onUnlinkWord: h.onUnlinked };
     }
     return null;
   };
+  // Was sonst noch zum Blatt gehört und in der Datei selbst nicht steht: Lösung einer Buchaufgabe, Frage einer Smalltalk-Antwort.
+  // App.sheetExtra(fn): fn(file) → Optionen für INK.mount (solution, promptHtml …) oder nichts, auch als Promise.
+  const extras = [];
+  App.sheetExtra = (fn) => { extras.push(fn); };
+  App.sheetExtras = async (f) => {
+    if (!f) return {};
+    for (const fn of extras) {
+      try { const o = await fn(f); if (o) return o; } catch (e) { console.error(e); } // das Blatt geht auch ohne auf
+    }
+    return {};
+  };
 
   // ---------- Handschrift ----------
-  // opts: { sheets, activeId, page (Seite ab 1, auf der das Blatt aufgeht), sheetMeta(paper, n), multiSheet, onSelect(fileId), newDefaults (Objekt oder (type) => Objekt), onLinked, onUnlinked, newPhrase, prompt }
-  // prompt: { html, de, cls } – Smalltalk-Frage, die im Vollbild oben stehen bleibt
+  // opts: { sheets, activeId, page (Seite ab 1, auf der das Blatt aufgeht), sheetMeta(paper, n), multiSheet, onSelect(fileId), newDefaults (Objekt oder (type) => Objekt), onLinked, onUnlinked, newPhrase }
   // newPhrase: zusätzlich „＋ Ausdruck“ in der Stiftleiste (nur wo onLinked Ausdrücke verknüpft, z. B. Unterricht)
   // onUnlinked(itemId): die letzte Markierung eines Wortes wurde auf dem Blatt gelöst
   // Liefert { dropLinks(itemId) }: Markierungen eines Wortes vom Blatt nehmen (Verknüpfung wurde woanders entfernt)
   // Erste Ansicht = Blätter-Übersicht: große Vorschau je Blatt (Seite 1 mit Schrift), darunter „Blatt n · x S.“ und Hochkant/Quer.
   // Antippen öffnet das Blatt im Vollbild – geschrieben wird dort (die eingebettete Stiftleiste war zu voll).
   // page + activeId (aus dem Kurs-Notizbuch): dieses Blatt gleich auf dieser Seite im Vollbild öffnen
-  App.inkArea = (host, { sheets = [], activeId, page, sheetMeta, multiSheet = true, onSelect, newDefaults = {}, onLinked, onUnlinked, newPhrase = false, prompt = null } = {}) => {
+  App.inkArea = (host, { sheets = [], activeId, page, sheetMeta, multiSheet = true, onSelect, newDefaults = {}, onLinked, onUnlinked, newPhrase = false } = {}) => {
     const defaultsFor = (type) => (typeof newDefaults === 'function' ? newDefaults(type) : newDefaults);
     const linkWord = App.wordLinker(defaultsFor, onLinked);
     const UL = App.uLogic;
@@ -121,7 +134,6 @@
     // Vollbild mit denselben Werkzeugen wie früher aus der eingebetteten Fläche: „+ Vokabel …“ im „⋯“-Menü, Erkennen → verknüpfen
     const open = (id, pg) => App.ink.open(id, {
       extraTools, extraInMenu: true, onLinkWord: linkWord, onUnlinkWord: onUnlinked, ...(pg > 1 ? { page: pg } : {}),
-      ...(prompt ? { promptHtml: prompt.html, promptDe: prompt.de, promptCls: prompt.cls } : {}),
       afterClose: () => (onSelect ? onSelect(id) : App.render(true)),
     });
     if (!sheets.length) {

@@ -102,6 +102,17 @@
     || (r.images || []).some((im) => im.y + im.h > ratio));
   const knownPaper = (p) => (PAPERS.some(([k]) => k === p) ? p : 'lines');
 
+  // ---------- Knöpfe rechts in der Schreibleiste ----------
+  // Jeder Bereich hat dieselben Plätze in derselben Reihenfolge: Buch · Aufgabe/Material · Lösung · Papier · Seite anhängen · „⋯“.
+  // Was es für ein Blatt nicht gibt, bleibt leer (ink.js). f: Datei, kind: App.fileKind, solution: es gibt eine Lösungsspalte.
+  // Workbook-Seiten und PDFs haben kein Buch: dort ist die gedruckte Seite selbst das Blatt.
+  const sheetBar = (f, kind, solution) => ({
+    book: kind === 'notebook' || !!f.exerciseId,
+    side: f.exerciseId ? 'exercise' : f.sessionId && !solution ? 'material' : null,
+    key: !!solution,
+    readVocab: kind === 'pdf' && !f.wbId, // „Vokabeln auslesen“ im „⋯“-Menü
+  });
+
   // ---------- Leere Seiten entfernen ----------
   // Leer = weder Striche noch Bilder/Sticker noch Wort-Markierungen. Nur Notizblätter; Buchaufgaben bleiben, wie sie sind.
   const pageHasContent = (r) => !!r && !!((r.strokes || []).length || (r.images || []).length || (r.links || []).length);
@@ -135,6 +146,6 @@
     return { file, put, del: (rows || []).map((r) => r.key) };
   };
 
-  const L = { DEFAULT_COURSE, PAPERS, NO_COURSE, jpDate, isAutoTitle, suggestCourse, suggestBook, nextNumber, groupByCourse, courseNeighbors, courseSummary, toggleFolded, hasMaterial, CLASS_SOURCE, clearClassLessons, pagePaper, extraPaper, appendPaper, setPaper, knownPaper, ORIENT, orientOf, sheetRatio, inkBelow, pageHasContent, prunable, sheetDroppable, emptyPagePlan, applyPagePlan };
+  const L = { DEFAULT_COURSE, PAPERS, NO_COURSE, jpDate, isAutoTitle, suggestCourse, suggestBook, nextNumber, groupByCourse, courseNeighbors, courseSummary, toggleFolded, hasMaterial, CLASS_SOURCE, clearClassLessons, pagePaper, extraPaper, appendPaper, setPaper, knownPaper, ORIENT, orientOf, sheetRatio, inkBelow, sheetBar, pageHasContent, prunable, sheetDroppable, emptyPagePlan, applyPagePlan };
   if (typeof module !== 'undefined' && module.exports) module.exports = L; else root.App.uLogic = L;
 })(this);

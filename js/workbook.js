@@ -125,22 +125,16 @@
       await App.updateFile(f);
       return f;
     };
-    W.open = async (fileId) => {
-      const f = App.store.files.get(fileId);
-      if (!f) return;
-      const sec = W.get(f.wbId);
-      const root = document.createElement('div');
-      document.getElementById('overlay-root').appendChild(root);
-      const keyUrl = sec && !sec.noKey ? await W.keyUrl(sec.id) : '';
+    W.open = (fileId) => App.ink.open(fileId, { afterClose: () => App.render(true) });
+    // Lösung: erst auf Knopfdruck, daneben (Seite wie bei den Buchaufgaben: Einstellung exSide)
+    W.solution = async (secId) => {
+      const sec = W.get(secId);
+      const url = sec && !sec.noKey ? await W.keyUrl(sec.id) : '';
       const missing = !sec ? `${B.name}: Paket nicht geladen` : sec.noKey ? 'Zu diesem Blatt gibt es keine Lösung – es ist zum Üben der Schrift.' : '';
-      const ctrl = await App.ink.mount(root, fileId, {
-        embedded: false,
-        // Lösung: erst auf Knopfdruck, daneben (Seite wie bei den Buchaufgaben: Einstellung exSide)
-        solution: { url: keyUrl, title: sec ? `${sec.label} · ${L.bookPages(sec)}` : '', missing },
-        onClose: () => { ctrl.destroy(); root.remove(); App.render(true); },
-      });
-      if (!ctrl) root.remove();
+      return { url, title: sec ? `${sec.label} · ${L.bookPages(sec)}` : '', missing };
     };
+    // Neue Wörter vom Blatt merken sich das Workbook als Quelle
+    W.linkDefaults = (secId) => { const sec = W.get(secId); return sec ? { source: B.source, sourceRef: `${B.name} · ${sec.label}` } : { source: B.source }; };
 
     // ---------- Paket-Karte (Seite „Pakete“) ----------
     const open = `<a class="btn" href="#${B.route}">${icon('edit')} Öffnen</a>`;
@@ -279,6 +273,8 @@
   const byPack = (id) => packs.find((w) => (w.B.id || w.B.pack) === id);
   const ofSec = (secId) => byId((L.bookOfSec(secId) || {}).id);
   App.workbooks = books;
+  App.sheetHome((f) => { const w = f.wbId && ofSec(f.wbId); return w ? { newDefaults: w.linkDefaults(f.wbId), newPhrase: true } : null; });
+  App.sheetExtra(async (f) => { const w = f.wbId && ofSec(f.wbId); return w ? { solution: await w.solution(f.wbId) } : null; });
   // Für den Rest der App: alle Bücher zusammen
   App.workbook = {
     books,

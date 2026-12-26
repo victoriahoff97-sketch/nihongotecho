@@ -1004,6 +1004,14 @@ a.ref[href^="#/ausdruecke/"] { --sec: var(--matcha); --sec-soft: var(--matcha-so
 .viewer-bar {display: flex; align-items: center; gap: 4px; padding: 8px 12px; background: var(--card); border-bottom: 1px solid var(--line); flex-wrap: wrap; box-shadow: var(--shadow); z-index: 2; }
 .viewer-bar { position: relative; }
 .viewer-bar .grp-end { margin-left: auto; }
+/* Feste Plätze rechts in der Leiste: in allen Schreibblättern steht jeder Knopf an derselben Stelle; was es nicht gibt, bleibt leer (ink.js, fitBar) */
+.viewer-bar.slots .slot { justify-content: center; }
+.viewer-bar.slots .slot[hidden] { display: inline-flex !important; visibility: hidden; }
+.viewer-bar.slots .slot-book { width: 88px; }
+.viewer-bar.slots .slot-side { width: 110px; }
+.viewer-bar.slots .slot-key { width: 98px; }
+/* wenig Platz: Symbol über der Beschriftung, wie bei den Werkzeugen links */
+.viewer-bar.tight .btn.slot { flex-direction: column; gap: 1px; width: 58px; min-height: 44px; padding: 3px 2px; font-size: 11px; line-height: 1.2; }
 /* Smalltalk-Frage beim Schreiben: feste, schmale Leiste unter der Stiftleiste (scrollt nicht mit) */
 .viewer-prompt { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; padding: 6px 16px; background: var(--paper-2); border-bottom: 1px solid var(--line); border-left: 4px solid var(--yamabuki, var(--sec)); z-index: 1; }
 .viewer-prompt .vp-lbl { font-size: 11px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
@@ -1777,7 +1785,14 @@ details.set-more .vac-field > label { display: none; }
 .viewer-pages:not(.book) > .bk-ghost, .viewer-pages:not(.book) > .bk-turn { display: none; }
 .viewer-book .viewer-scroll { display: flex; padding: 36px 44px; background-color: #d9d1c2; background-image: repeating-linear-gradient(0deg, rgba(0,0,0,.03) 0 1px, transparent 1px 3px), repeating-linear-gradient(90deg, rgba(0,0,0,.03) 0 1px, transparent 1px 3px); }
 :root[data-theme="dark"] .viewer-book .viewer-scroll { background-color: #2b2823; }
+/* Buchaufgabe im Buch: die Aufgabe steht neben dem Einband (Querformat) oder darüber (hochkant) */
+.viewer-book .ex-page { flex: none; align-self: flex-start; }
+.viewer-book.ex-beside .ex-page { position: sticky; }
+.viewer-book.ex-beside.ex-r .ex-page { order: 2; }
+.viewer-book.ex-above .viewer-scroll { flex-direction: column; }
+.viewer-book.ex-above .ex-page { align-self: center; margin-bottom: 40px; }
 .viewer-pages.book { flex: none; flex-direction: row; align-items: stretch; gap: 0; padding: 0; margin: auto; position: relative; min-width: 0; }
+.viewer-book.ex-beside .viewer-pages.book { margin: 0 auto; }
 .viewer-pages.book::before { content: ""; position: absolute; inset: -.9em -1em; border-radius: 1em; background: var(--kb-cover, #2f4a3c); outline: .06em dashed rgba(255,255,255,.3); outline-offset: -.3em; box-shadow: 0 1.6em 3em -1.2em rgba(0,0,0,.5), 0 .3em .8em rgba(0,0,0,.25); }
 .book .vpage { background: #fbf8f0; }
 .book .vpage.bk-l, .book .vpage.bk-l canvas { border-radius: .5em 0 0 .5em; }

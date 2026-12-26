@@ -7,6 +7,14 @@
 (function (App) {
   App.NEWS = [
     {
+      id: '2026-12-26-schreibblatt', date: '26. Dezember',
+      items: [
+        { t: 'Schreibblätter sehen überall gleich aus', d: 'Ob Unterricht, Tagebuch, Smalltalk, Buchaufgabe oder Workbook: Beim Schreiben steht jeder Knopf oben rechts immer an derselben Stelle.' },
+        { t: 'Buchaufgabe ausblenden', d: 'Der Knopf „Aufgabe“ (früher „Nebeneinander“) zeigt die Aufgabe neben dem Blatt oder blendet sie aus. Mit „Buch“ schreibst du auf einer Doppelseite.' },
+        { t: 'Neue Vokabel aus jedem Blatt', d: 'Über „⋯“ legst du jetzt auch im Workbook, auf freien Blättern und in PDFs Vokabeln, Grammatik und Ausdrücke an. „Vokabeln auslesen“ steht ebenfalls dort.' },
+      ],
+    },
+    {
       id: '2026-12-26-genki2-kanji', date: '26. Dezember',
       items: [
         { t: 'Genki-Wörter stehen nur noch einmal da', d: 'Hattest du ein Wort wie 予定 oder 呼ぶ schon selbst oder aus JLPT N5, gehört es jetzt zu seiner Genki-Lektion. Lernstand, eigene Sätze und Notizen ziehen mit um.' },

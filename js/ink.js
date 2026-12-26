@@ -314,13 +314,19 @@
     const PEN = App.inkPen;
     const STK = App.inkStickers;
     const KW = App.inkKawaii;
-    // Buchlayout: nur im Vollbild und nur für Notizblätter (PDF-/Bildseiten haben beliebige Formate)
-    const bookable = !embedded && kind === 'notebook';
+    // Welche Knöpfe es rechts in der Leiste gibt (unterricht-logic.js): in allen Bereichen dieselben Plätze
+    const has = UL.sheetBar(f, kind, !!opts.solution);
+    // Buchlayout: nur im Vollbild, für Notizblätter und für die Schreibblätter einer Buchaufgabe
+    const bookable = !embedded && has.book;
     // Buchaufgabe: Aufgabe (Seite 1) und Schreibblatt nebeneinander, die Aufgabe bleibt beim Scrollen stehen
     const XL = App.exercisesLogic;
-    const splittable = !embedded && !!f.exerciseId;
+    const splittable = !embedded && has.side === 'exercise';
+    // Seiten vor dem ersten Schreibblatt: die Aufgabe gehört nicht ins Buch, sie steht daneben
+    const nb0 = splittable ? 1 : 0;
+    // Buchaufgaben merken sich die Buchansicht für sich – neben der Aufgabe sind die Seiten klein
+    const bookKey = splittable ? 'exBook' : 'inkBook';
     // Unterricht: Material der Stunde (Folien, andere Mitschrift, Hausaufgabe) in einer Spalte neben dem Blatt (matview.js)
-    const matSide = !embedded && !!f.sessionId && !opts.solution;
+    const matSide = !embedded && has.side === 'material';
     // 'ink' = einer der eigenen Stifte (st.penId); alte Werkzeugnamen Stift/Füller/Marker zählen als 'ink'
     const TOOLS = ['hand', 'select', 'lasso', 'ink', 'eraser', 'cut'];
     // Meine Stifte (Einstellung inkPens); beim ersten Start entstehen sie aus der alten Einstellung inkPen
@@ -328,7 +334,7 @@
     // Standard-Stift (sonst der zuletzt benutzte) – außer der Aufrufer reicht den Zustand eines gerade offenen Blatts weiter (der hat penId)
     const handed = opts.penId !== undefined;
     const tool0 = PEN.PEN_TOOLS.includes(opts.defaultTool) ? 'ink' : opts.defaultTool;
-    const st = { tool: handed && TOOLS.includes(tool0) ? tool0 : 'ink', penId: handed && pens.list.some((p) => p.id === opts.penId) ? opts.penId : PEN.startPen(pens), color: PEN_COLORS[0], mcolor: MARK_COLORS[0], zoom: 1, penOnly: S.penOnly !== false, pages: [], undo: [], redo: [], sel: null, ssel: null, moving: null, ruler: false, stamp: null, book: bookable && !!S.inkBook, spread: 0, split: splittable && S.exSplit !== false, side: S.exSide === 'r' ? 'r' : 'l', cols: null, exOff: 0, marksOnly: !!opts.marksOnly, autoPages: 0 };
+    const st = { tool: handed && TOOLS.includes(tool0) ? tool0 : 'ink', penId: handed && pens.list.some((p) => p.id === opts.penId) ? opts.penId : PEN.startPen(pens), color: PEN_COLORS[0], mcolor: MARK_COLORS[0], zoom: 1, penOnly: S.penOnly !== false, pages: [], undo: [], redo: [], sel: null, ssel: null, moving: null, ruler: false, stamp: null, book: bookable && !!S[bookKey] && (!splittable || f.extraPages > 0), spread: 0, split: splittable, side: S.exSide === 'r' ? 'r' : 'l', cols: null, exOff: 0, marksOnly: !!opts.marksOnly, autoPages: 0 };
     // Radier-Ende des Stifts: nimmt den zuletzt gewählten Radierer
     // Blättern gibt es nur ohne „Nur Stift“ – sonst scrollt ohnehin der Finger
     if (st.tool === 'hand' && st.penOnly) st.tool = 'ink';
@@ -357,13 +363,12 @@
         <button class="icon-btn tool-btn" data-v="lookup" title="Nachschlagen (Wörterbuch)">${icon('search')}<span class="tool-swatch"></span><span class="tool-lbl">Nachschlagen</span></button>
       </div>
       <div class="grp grp-end">
-        ${bookable ? `<button class="btn btn-sm ${st.book ? 'btn-sec' : ''}" data-v="book" title="Buchlayout: zwei Seiten nebeneinander wie in einem Notizbuch">${icon('openBook')} Buch</button>` : ''}
-        ${splittable ? `<button class="btn btn-sm ${st.split ? 'btn-sec' : ''}" data-v="split" title="Aufgabe und Schreibblatt nebeneinander (im Querformat)">${icon('columns')} Nebeneinander</button>` : ''}
-        ${opts.solution ? `<button class="btn btn-sm" data-v="key" title="Lösung aus dem Lösungsheft neben dem Blatt einblenden">${icon('check')} Lösung</button>` : ''}
-        ${matSide ? `<button class="btn btn-sm" data-v="mat" title="Folien, Mitschrift oder Hausaufgabe dieser Stunde neben dem Blatt zeigen">${icon('columns')} Material</button>` : ''}
-        <button class="btn btn-sm" data-v="paper" title="Papier dieser Seite ändern (liniert, kariert, Kanji-Raster …)">Papier</button>
-        <button class="icon-btn" data-v="addpage" title="Leere Seite anhängen">${icon('filePlus')}</button>
-        ${kind === 'pdf' && !opts.solution ? `<button class="btn btn-sm" data-v="vocab" title="Vokabeln aus dieser PDF importieren">${icon('vocab')} Vokabeln auslesen</button>` : ''}
+        ${embedded ? '' : `<button class="btn btn-sm slot slot-book ${st.book ? 'btn-sec' : ''}" data-v="book"${bookable ? '' : ' hidden'} title="Buchlayout: zwei Seiten nebeneinander wie in einem Notizbuch">${icon('openBook')} Buch</button>`}
+        ${embedded ? '' : splittable ? `<button class="btn btn-sm slot slot-side btn-sec" data-v="split" title="Aufgabe neben dem Blatt ein- oder ausblenden">${icon('columns')} Aufgabe</button>`
+    : `<button class="btn btn-sm slot slot-side" data-v="mat"${matSide ? '' : ' hidden'} title="Folien, Mitschrift oder Hausaufgabe dieser Stunde neben dem Blatt zeigen">${icon('columns')} Material</button>`}
+        ${embedded ? '' : `<button class="btn btn-sm slot slot-key" data-v="key"${has.key ? '' : ' hidden'} title="Lösung aus dem Lösungsheft neben dem Blatt einblenden">${icon('check')} Lösung</button>`}
+        <button class="btn btn-sm slot slot-paper" data-v="paper" title="Papier dieser Seite ändern (liniert, kariert, Kanji-Raster …)">Papier</button>
+        <button class="icon-btn slot" data-v="addpage" title="Leere Seite anhängen">${icon('filePlus')}</button>
         ${embedded && opts.onFullscreen ? `<button class="icon-btn" data-v="full" title="Vollbild">⛶</button>` : ''}
       </div>
       ${(opts.extraTools || []).length && !opts.extraInMenu ? `<div class="grp">${opts.extraTools.map((t) => `<button class="btn btn-sm" data-x="${esc(t.id)}">${t.icon ? icon(t.icon) : ''} ${esc(t.label)}</button>`).join('')}</div>` : ''}
@@ -371,16 +376,16 @@
       <div class="more-pop card" hidden>
         <div class="more-title" data-title>${esc(f.name)}</div>
         ${opts.extraInMenu ? (opts.extraTools || []).map((t) => `<button class="more-item" data-x="${esc(t.id)}">${t.icon ? icon(t.icon) : ''}<span>${esc(t.menuLabel || t.label)}</span></button>`).join('') : ''}
+        ${has.readVocab ? `<button class="more-item" data-v="vocab" title="Vokabeln aus dieser PDF importieren">${icon('vocab')}<span>Vokabeln auslesen</span></button>` : ''}
         ${embedded ? '' : `<button class="more-item" data-v="details">${icon('edit')}<span>Umbenennen / Details</span></button>`}
         <button class="more-item" data-v="penonly" title="Wenn an: Nur der Stift schreibt, mit dem Finger wird gescrollt/gezoomt">${icon('ballpen')}<span>Nur Stift schreibt</span><b data-state>${st.penOnly ? 'an' : 'aus'}</b></button>
         <button class="more-item" data-v="marksonly" title="Wenn an: Die Radierer lösen nur Verknüpfungen (Vokabel, Kanji …) und nehmen Textmarker weg – die Schrift bleibt">${icon('highlighter')}<span>Radierer: nur Markierungen</span><b data-state>${st.marksOnly ? 'an' : 'aus'}</b></button>
         ${splittable ? `<button class="more-item" data-v="typed" title="Antwort tippen statt mit dem Stift schreiben – beides bleibt am Versuch">${icon('edit')}<span>Mit der Tastatur antworten</span><b data-state>aus</b></button>` : ''}
-        ${splittable ? `<button class="more-item" data-v="swap" title="Aufgabe links oder rechts (z. B. für Linkshänder)"${st.split ? '' : ' hidden'}>${icon('shuffle')}<span>Seiten tauschen</span></button>` : ''}
-        ${opts.solution ? `<button class="more-item" data-v="keyswap" title="Lösung links oder rechts vom Blatt (z. B. für Linkshänder)">${icon('shuffle')}<span>Lösung auf die andere Seite</span></button>` : ''}
+        ${splittable || matSide || has.key ? `<button class="more-item" data-v="swap" title="Aufgabe, Lösung und Material links oder rechts vom Blatt (z. B. für Linkshänder)">${icon('shuffle')}<span>${splittable ? 'Aufgabe' : has.key ? 'Lösung' : 'Material'} auf die andere Seite</span></button>` : ''}
         <div class="more-item more-zoom">${icon('zoomIn')}<span>Zoom</span><button class="icon-btn sm" data-v="zout" title="Verkleinern">${icon('zoomOut')}</button><button class="btn btn-sm btn-ghost" data-v="fit" title="Einpassen">100%</button><button class="icon-btn sm" data-v="zin" title="Vergrößern">${icon('zoomIn')}</button></div>
         <button class="more-item" data-v="print">${icon('print')}<span>Drucken / als PDF</span></button>
         <button class="more-item" data-v="help">${icon('help')}<span>Hilfe</span></button>
-        ${embedded || f.bookId ? '' : `<button class="more-item danger" data-v="delete">${icon('trash')}<span>${kind === 'notebook' ? 'Blatt' : 'Datei'} löschen</span></button>`}
+        ${embedded || f.bookId ? '' : `<button class="more-item danger" data-v="delete">${icon('trash')}<span>${f.exerciseId || f.wbId ? 'Versuch' : kind === 'notebook' ? 'Blatt' : 'Datei'} löschen</span></button>`}
       </div></div>
       ${opts.promptHtml ? `<div class="viewer-prompt ${esc(opts.promptCls || '')}" title="${esc(opts.promptDe || '')}"><span class="vp-lbl">Frage</span><span class="vp-jp" lang="ja">${opts.promptHtml}</span>${opts.promptDe ? `<details class="vp-de"><summary>Deutsch</summary><span>${esc(opts.promptDe)}</span></details>` : ''}</div>` : ''}
       <div class="viewer-scroll">${embedded ? '' : `<div class="viewer-name" data-title>${esc(f.name)}</div>`}<div class="viewer-pages"></div></div>
@@ -408,12 +413,17 @@
     };
     let matView = null;
     const setKey = (on) => {
-      st.key = on; const b = root.querySelector('[data-v=key], [data-v=mat]'); if (b) b.classList.toggle('btn-sec', on);
+      st.key = on; const b = root.querySelector(matSide ? '[data-v=mat]' : '[data-v=key]'); if (b) b.classList.toggle('btn-sec', on);
       if (matView) { matView.destroy(); matView = null; }
       layoutKey();
       if (on && matSide) matView = App.matView(keyEl, { sessionId: f.sessionId, currentId: f.id, currentRole: f.role, onSwap: swapKey, onClose: () => setKey(false) });
     };
-    const swapKey = () => { st.side = st.side === 'r' ? 'l' : 'r'; App.saveSettings({ exSide: st.side }); layoutKey(); };
+    // Aufgabe, Lösung und Material wechseln gemeinsam die Seite
+    const swapKey = () => {
+      st.side = st.side === 'r' ? 'l' : 'r'; App.saveSettings({ exSide: st.side });
+      layoutKey(); st.exOff = 0; layout();
+      st.pages.forEach((p) => { if (p.visible) renderPage(p); });
+    };
     if (keyEl) keyEl.addEventListener('click', (e) => { const k = e.target.closest('[data-k]'); if (!k) return; if (k.dataset.k === 'swap') swapKey(); else setKey(false); });
     const note = (t, ms = 2200) => { const n = document.createElement('div'); n.className = 'viewer-note'; n.textContent = t; scroller.appendChild(n); setTimeout(() => n.remove(), ms); };
 
@@ -423,11 +433,22 @@
       const sw = Math.min(9, Math.max(1.3, 1 + p.mm * (p.t === 'marker' ? 0.6 : 1.5)));
       return `<svg class="pen-sample" width="30" height="14" viewBox="0 0 30 14" aria-hidden="true"><path d="M3 9.5C9 2.5 15 13 27 4.5" fill="none" stroke="${p.c}" stroke-width="${sw.toFixed(1)}" stroke-linecap="${p.t === 'marker' ? 'butt' : 'round'}" opacity="${p.t === 'marker' ? Math.max(0.35, p.o) : p.o}"/></svg>`;
     };
+    // Feste Plätze für die Knöpfe rechts. Wird es eng (viele Stifte), rutschen die Symbole über die Beschriftung (tight);
+    // höher darf die Leiste durch die Plätze nicht werden, sonst entfallen sie (schmales Fenster)
+    const fitBar = () => {
+      const bar = root.querySelector('.viewer-bar');
+      const set = (slots, tight) => { bar.classList.toggle('slots', slots); bar.classList.toggle('tight', tight); return bar.offsetHeight; };
+      const h = set(false, false);
+      if (embedded || bar.clientWidth < 1100) return;
+      const min = Math.min(h, set(true, true));
+      if (set(true, false) > min && set(true, true) > min) set(false, false);
+    };
     const drawPens = () => {
       root.querySelector('[data-pens]').innerHTML = pens.list.map((p) => {
         const T = PEN.TYPE[p.t], on = st.tool === 'ink' && p.id === st.penId;
         return `<button class="pen-slot ${on ? 'active' : ''}" data-pen="${p.id}" title="${T.label}, ${PEN.mmLabel(p.mm)}${on ? ' – nochmal tippen zum Einstellen' : ''}">${sample(p)}<span class="tool-lbl">${T.label}${pens.def === p.id ? ' ★' : ''}</span></button>`;
       }).join('') + (pens.list.length < PEN.MAX_PENS ? `<button class="pen-slot pen-new" data-pen-new title="Neuen Stift anlegen (Kopie des gewählten)">${icon('plus')}<span class="tool-lbl">Neu</span></button>` : '');
+      fitBar();
     };
     drawPens();
     const savePens = () => { pens.last = st.penId; App.saveSettings({ inkPens: { list: pens.list.map((p) => ({ ...p })), def: pens.def, last: pens.last } }); };
@@ -577,7 +598,8 @@
     // Buchlayout gibt es nur für Notizblätter – alle Seiten haben dort dasselbe Format (Hochkant oder Quer)
     const bookRatio = () => (kind === 'notebook' ? UL.sheetRatio(f) : A4);
     // 44 px Rand, 1 px Luft: clientWidth ist gerundet, sonst entsteht manchmal ein waagerechter Scrollbalken
-    const baseWidth = () => (st.book ? BK.fitWidth(scroller.clientWidth, scroller.clientHeight, bookRatio()) : Math.min(scroller.clientWidth - 45, 1100));
+    const EX_GAP = 40; // Abstand zwischen Aufgabe und Einband
+    const baseWidth = () => (st.book ? BK.fitWidth(scroller.clientWidth - (st.cols ? st.cols.exW + EX_GAP : 0), scroller.clientHeight, bookRatio()) : Math.min(scroller.clientWidth - 45, 1100));
     const buildPage = (def, i) => {
       const el = document.createElement('div');
       el.className = 'vpage';
@@ -628,10 +650,13 @@
       st.pages.forEach((p) => { if (p.i) { p.el.hidden = st.typed; if (st.typed) p.visible = false; } });
       ty.el.hidden = !st.typed;
       root.querySelector('[data-v=typed] [data-state]').textContent = st.typed ? 'an' : 'aus';
-      // Papier und neue Seiten gehören zu den Schreibblättern
-      $$('[data-v=paper], [data-v=addpage]', root).forEach((b) => { b.hidden = st.typed; });
+      // Buch, Papier und neue Seiten gehören zu den Schreibblättern
+      $$('[data-v=book], [data-v=paper], [data-v=addpage]', root).forEach((b) => { b.hidden = st.typed; });
     };
     applyTyped();
+    // Beim Tippen gibt es kein Buch; mit dem Stift ist es wieder da
+    let bookLater = false;
+    if (st.typed && st.book) { st.book = false; bookLater = true; }
     if (st.typed && opts.typed) ty.ta.focus(); // „Tippen“ gewählt: gleich losschreiben
     // ---------- Buchlayout: immer eine Doppelseite, blättern statt scrollen ----------
     let ready = false; // erst nach dem Aufbau gibt es Schildchen/Auswahl zum Aufräumen
@@ -647,11 +672,14 @@
       bk.prev.addEventListener('click', () => turn(-1));
       bk.next.addEventListener('click', () => turn(1));
     }
+    // Im Buch zählen nur die Schreibblätter; spreadPages liefert die Seitennummern (st.pages) der aufgeschlagenen Doppelseite
+    const bookN = () => st.pages.length - nb0;
+    const spreadPages = () => { const { l, r } = BK.pagesOf(st.spread, bookN()); return { l: l + nb0, r: r == null ? null : r + nb0 }; };
     const showSpread = (dir) => {
-      const n = st.pages.length;
+      const n = bookN();
       st.spread = BK.clampSpread(st.spread, n);
-      const { l, r } = BK.pagesOf(st.spread, n);
-      st.pages.forEach((p) => {
+      const { l, r } = spreadPages();
+      st.pages.slice(nb0).forEach((p) => {
         p.el.hidden = p.i !== l && p.i !== r;
         p.el.classList.toggle('bk-l', p.i === l); p.el.classList.toggle('bk-r', p.i === r);
         p.el.classList.remove('flip-next', 'flip-prev');
@@ -668,19 +696,21 @@
       if (!st.book) return;
       const s = st.spread + d;
       if (s < 0) return;
-      if (s > BK.spreadCount(st.pages.length) - 1) { addPage(); return; }
+      if (s > BK.spreadCount(bookN()) - 1) { addPage(); return; }
       st.spread = s; showSpread(d);
     };
     // Seite, die in der Blatt-Ansicht gerade oben zu sehen ist
-    const topPage = () => { const t = scroller.getBoundingClientRect().top + 40; return st.pages.find((p) => p.el.getBoundingClientRect().bottom > t) || st.pages[0]; };
+    const topPage = (list = st.pages) => { const t = scroller.getBoundingClientRect().top + 40; return list.find((p) => p.el.getBoundingClientRect().bottom > t) || list[0]; };
     const applyMode = (page) => {
       root.classList.toggle('viewer-book', st.book);
       pagesEl.classList.toggle('book', st.book);
       st.zoom = 1;
       st.pages.forEach((p) => { p.renderedW = 0; });
-      if (st.book) { st.spread = BK.spreadOf(page ? page.i : 0); showSpread(); }
+      // im Buch steht die Aufgabe neben dem Einband, sonst in einer Spalte mit den Blättern
+      if (splittable && st.pages[0]) { if (st.book) scroller.insertBefore(st.pages[0].el, pagesEl); else pagesEl.prepend(st.pages[0].el); }
+      if (st.book) { st.spread = BK.spreadOf(page ? page.i - nb0 : 0); showSpread(); }
       else if (bookable) {
-        st.pages.forEach((p) => { p.el.hidden = false; p.el.classList.remove('bk-l', 'bk-r', 'flip-next', 'flip-prev'); });
+        st.pages.slice(nb0).forEach((p) => { p.el.hidden = false; p.el.classList.remove('bk-l', 'bk-r', 'flip-next', 'flip-prev'); });
         bk.ghost.hidden = true;
       }
     };
@@ -689,20 +719,29 @@
       const ex = st.pages[0];
       if (!splittable || !ex) return;
       if (st.cols) st.exOff = XL.splitOffset(st.exOff, ex.el.offsetHeight, scroller.clientHeight);
-      ex.el.style.gridRow = st.cols ? `1 / span ${st.typed ? 1 : st.pages.length - 1}` : '';
-      ex.el.style.top = st.cols ? XL.SPLIT.PAD + st.exOff + 'px' : '';
+      ex.el.style.gridRow = st.cols && !st.book ? `1 / span ${st.typed ? 1 : st.pages.length - 1}` : '';
+      // im Buch hat die Fläche selbst den Rand, sonst die Spalten
+      ex.el.style.top = st.cols ? (st.book ? 0 : XL.SPLIT.PAD) + st.exOff + 'px' : '';
       ex.el.style.marginTop = st.cols ? st.exOff + 'px' : '';
       // die Aufgabe zählt nicht zur Höhe: wie weit gescrollt wird, bestimmen allein die Schreibblätter
       ex.el.style.marginBottom = st.cols ? -(ex.el.offsetHeight + st.exOff) + 'px' : '';
     };
     const exTall = () => !!st.cols && st.pages[0].el.offsetHeight > scroller.clientHeight - 2 * XL.SPLIT.PAD;
     const moveEx = (dy) => { st.exOff += dy; placeEx(); };
+    // Aufgabe zu sehen? Ohne Schreibblatt bleibt sie immer stehen, sonst wäre nichts da
+    const exOn = () => splittable && (st.split || st.pages.length < 2);
     const layout = () => {
-      st.cols = splittable && st.split && st.pages.length > 1 ? XL.splitLayout(scroller.clientWidth, scroller.clientHeight) : null;
-      pagesEl.classList.toggle('split', !!st.cols); pagesEl.classList.toggle('split-r', !!st.cols && st.side === 'r');
+      if (splittable && st.pages[0]) st.pages[0].el.hidden = !exOn();
+      st.cols = exOn() && st.pages.length > 1 ? XL.splitLayout(scroller.clientWidth, scroller.clientHeight, st.book) : null;
+      const grid = !!st.cols && !st.book;
+      pagesEl.classList.toggle('split', grid); pagesEl.classList.toggle('split-r', grid && st.side === 'r');
+      root.classList.toggle('ex-beside', !!st.cols && st.book); root.classList.toggle('ex-r', st.side === 'r');
+      root.classList.toggle('ex-above', st.book && exOn() && !st.cols);
       const W = baseWidth() * st.zoom;
       if (W > 0) {
-        st.pages.forEach((p) => { const w = st.cols ? (p.i ? st.cols.sheetW : st.cols.exW) * st.zoom : W; p.el.style.width = w + 'px'; p.el.style.height = w * p.def.ratio + 'px'; });
+        const exW = st.cols ? st.cols.exW * st.zoom : st.book ? Math.min(scroller.clientWidth - 2 * BK.PAD_X - 1, 1100) * st.zoom : W;
+        const sheetW = st.cols && !st.book ? st.cols.sheetW * st.zoom : W;
+        st.pages.forEach((p) => { const w = p.i < nb0 ? exW : sheetW; p.el.style.width = w + 'px'; p.el.style.height = w * p.def.ratio + 'px'; });
         if (ty.el) {
           // die Schrift im Feld zoomt nicht mit; nebeneinander füllt es die Höhe neben der Aufgabe
           ty.el.style.width = (st.cols ? st.cols.sheetW : baseWidth()) + 'px';
@@ -761,7 +800,7 @@
     const rerender = App.debounce(() => st.pages.forEach((p) => { if (p.visible) renderPage(p); }), 250);
     // Breite ändert sich (Tablet gedreht, Sidebar, Pane war versteckt) → Seiten neu einpassen
     let lastW = scroller.clientWidth, lastH = scroller.clientHeight;
-    const ro = new ResizeObserver(() => { layoutKey(); const w = scroller.clientWidth, h = scroller.clientHeight; if (w && (w !== lastW || ((st.book || splittable) && h !== lastH))) { lastW = w; lastH = h; layout(); st.pages.forEach((p) => { if (p.visible) drawInk(p); }); rerender(); } });
+    const ro = new ResizeObserver(() => { fitBar(); layoutKey(); const w = scroller.clientWidth, h = scroller.clientHeight; if (w && (w !== lastW || ((st.book || splittable) && h !== lastH))) { lastW = w; lastH = h; layout(); st.pages.forEach((p) => { if (p.visible) drawInk(p); }); rerender(); } });
     ro.observe(scroller);
     const setZoom = (z, cx, cy) => {
       z = App.clamp(z, 0.4, 4);
@@ -1060,8 +1099,8 @@
       const r = p.el.getBoundingClientRect();
       let other = null, off = null;
       if (st.book) {
-        const sp = BK.pagesOf(st.spread, st.pages.length);
-        other = st.pages[p.i === sp.l ? sp.r : sp.l] || null;
+        const sp = spreadPages();
+        other = p.i < nb0 ? null : st.pages[p.i === sp.l ? sp.r : sp.l] || null;
         if (other) { const o = other.el.getBoundingClientRect(); off = [(o.left - r.left) / r.width, (o.top - r.top) / r.width]; }
       }
       const area = { x0: Math.min(0, off ? off[0] : 0), x1: Math.max(1, off ? off[0] + 1 : 1), y0: 0, y1: p.def.ratio };
@@ -1437,12 +1476,21 @@
     };
 
     // ---------- Toolbar ----------
+    // Buchaufgabe: die im Buch von selbst ergänzte rechte Seite wieder abgeben, wenn sie leer blieb (Notizblätter: INK.pruneEmpty)
+    const trimAuto = () => {
+      if (!splittable) return;
+      let n = 0;
+      for (let p = st.pages[st.pages.length - 1]; n < st.autoPages && f.extraPages > 1 && p && !UL.pageHasContent(p); p = st.pages[st.pages.length - 1 - n]) {
+        f.extraPapers = Array.from({ length: f.extraPages - 1 }, (_, j) => UL.extraPaper(f, j)); f.extraPages--; n++;
+      }
+      if (n) App.updateFile(f).catch((e) => console.error(e));
+    };
     let destroyed = false;
     const destroy = () => {
       if (destroyed) return;
       destroyed = true;
       INK.lastState = { fileId: f.id, defaultTool: st.tool, eraser: st.eraser, penId: st.penId, marksOnly: st.marksOnly };
-      flushAll(); if (ty.flush) ty.flush(); io.disconnect(); ro.disconnect();
+      flushAll(); trimAuto(); if (ty.flush) ty.flush(); io.disconnect(); ro.disconnect();
       if (matView) matView.destroy();
       // Bild-Cache dieser Datei freigeben (sonst wächst er mit jedem geöffneten Blatt)
       st.pages.forEach((p) => (p.images || []).forEach((im) => imgCache.delete(im.id)));
@@ -1487,10 +1535,14 @@
     const setTyped = (on) => {
       st.typed = on; App.saveSettings({ exTyped: on });
       clearSel(); closeHw(); hideTip();
-      applyTyped(); st.exOff = 0; scroller.scrollTop = 0; layout();
+      if (on && st.book) { bookLater = true; st.book = false; applyMode(); }
+      applyTyped();
+      if (!on && bookLater) { bookLater = false; st.book = true; applyMode(); }
+      st.exOff = 0; scroller.scrollTop = 0; layout();
       // die Blätter waren ausgeblendet und sind vielleicht noch nie gezeichnet worden
       st.pages.forEach((p) => { if (!p.el.hidden) renderPage(p); });
-      if (on) ty.ta.focus();
+      fitBar();
+      if (on) ty.ta.focus(); else fillSpread();
     };
     const morePop = root.querySelector('.more-pop');
     root.addEventListener('pointerdown', (e) => { if (!morePop.hidden && !e.target.closest('.more-pop, [data-v=more]')) morePop.hidden = true; }, true);
@@ -1518,7 +1570,7 @@
       if (a === 'fit') setZoom(1);
       if (a === 'penonly') {
         st.penOnly = !st.penOnly; v.querySelector('[data-state]').textContent = st.penOnly ? 'an' : 'aus'; App.saveSettings({ penOnly: st.penOnly });
-        root.querySelector('[data-tool=hand]').hidden = st.penOnly;
+        root.querySelector('[data-tool=hand]').hidden = st.penOnly; fitBar();
         if (st.penOnly && st.tool === 'hand') setTool('ink');
         note(st.penOnly ? 'Nur der Stift schreibt – mit dem Finger scrollen & zoomen' : 'Finger schreibt jetzt auch');
       }
@@ -1532,31 +1584,35 @@
       if (a === 'addpage') addPage();
       if (a === 'paper') changePaper();
       if (a === 'book') {
-        const page = st.book ? st.pages[BK.pagesOf(st.spread, st.pages.length).l] : topPage();
-        st.book = !st.book; v.classList.toggle('btn-sec', st.book); App.saveSettings({ inkBook: st.book });
+        if (!bookN()) { note('Hier gibt es noch kein Schreibblatt – mit „Leere Seite anhängen“ kommt eines dazu', 3200); return; }
+        const page = st.book ? st.pages[spreadPages().l] : topPage(st.pages.slice(nb0));
+        st.book = !st.book; st.exOff = 0; v.classList.toggle('btn-sec', st.book); App.saveSettings({ [bookKey]: st.book });
         clearSel(); closeHw(); hideTip();
         applyMode(page); layout(); fillSpread();
         if (!st.book && page) scroller.scrollTop += page.el.getBoundingClientRect().top - scroller.getBoundingClientRect().top - 12;
         st.pages.forEach((p) => { if (p.visible) renderPage(p); });
         if (st.book) note('Blättern: Ecken unten, Pfeiltasten oder mit dem Finger wischen', 3200);
       }
-      if (a === 'split' || a === 'swap') {
-        if (a === 'split') st.split = !st.split; else st.side = st.side === 'r' ? 'l' : 'r';
-        App.saveSettings({ exSplit: st.split, exSide: st.side });
-        root.querySelector('[data-v=split]').classList.toggle('btn-sec', st.split);
-        root.querySelector('[data-v=swap]').hidden = !st.split;
-        closeHw(); hideTip();
+      // Aufgabe ein- oder ausblenden, wie „Material“ und „Lösung“; beim Öffnen eines Versuchs ist sie immer da
+      if (a === 'split') {
+        if (st.pages.length < 2) { note('Hier gibt es noch kein Schreibblatt – mit „Leere Seite anhängen“ kommt eines dazu', 3200); return; }
+        st.split = !st.split; v.classList.toggle('btn-sec', st.split);
+        clearSel(); closeHw(); hideTip();
         st.exOff = 0; layout();
-        st.pages.forEach((p) => { if (p.visible) renderPage(p); });
-        if (st.split && !st.cols) note('Nebeneinander gibt es im Querformat – hochkant bleibt die Aufgabe über dem Blatt', 3200);
+        st.pages.forEach((p) => { if (!p.el.hidden) renderPage(p); });
+        if (st.split && !st.cols) { scroller.scrollTop = 0; note('Im Querformat steht die Aufgabe neben dem Blatt, hochkant darüber', 3200); }
+      }
+      if (a === 'swap') {
+        closeHw(); hideTip();
+        if (!st.key && !(splittable && st.split)) { if (splittable) root.querySelector('[data-v=split]').click(); else setKey(true); }
+        swapKey();
       }
       if (a === 'typed') setTyped(!st.typed);
       if (a === 'key' || a === 'mat') setKey(!st.key);
-      if (a === 'keyswap') { if (!st.key) setKey(true); swapKey(); }
       if (a === 'print') printAll();
       if (a === 'help') { morePop.hidden = true; App.tour.start('blatt'); }
       if (a === 'delete' && await App.confirm(`„${f.name}“ endgültig löschen? Auch alles, was du darauf geschrieben hast.`)) {
-        dirty.clear(); ty.dirty = false; // beim Schließen nichts mehr zurückschreiben
+        dirty.clear(); ty.dirty = false; st.autoPages = 0; // beim Schließen nichts mehr zurückschreiben
         close();
         await App.deleteFile(f.id);
         App.toast('Gelöscht');
@@ -1576,8 +1632,8 @@
     const addPage = async (fill) => {
       const last = st.pages[st.pages.length - 1];
       // Im Buch: eine Doppelseite hat immer ein Papier – ganze Doppelseite anhängen oder die rechte Seite passend auffüllen
-      const plan = fill || (st.book ? BK.addPlan(st.pages.length) : { count: 1, like: null });
-      const paper = plan.like != null ? st.pages[plan.like].def.paper
+      const plan = fill || (st.book ? BK.addPlan(bookN()) : { count: 1, like: null });
+      const paper = plan.like != null ? st.pages[plan.like + nb0].def.paper
         : await INK.pickPaper({ title: st.book ? 'Leere Doppelseite anhängen' : 'Leere Seite anhängen', current: (last && last.def.paper) || f.paper || 'lines' });
       if (!paper || destroyed) return;
       const added = [];
@@ -1587,12 +1643,12 @@
       }
       await App.updateFile(f);
       const pg = added[0];
-      if (st.book) { const d = fill ? 0 : BK.spreadOf(pg.i) - st.spread; st.spread += d; showSpread(d); }
+      if (st.book) { const d = fill ? 0 : BK.spreadOf(pg.i - nb0) - st.spread; st.spread += d; showSpread(d); }
       layout(); added.forEach((p) => io.observe(p.el));
       if (!st.book) pg.el.scrollIntoView({ behavior: 'smooth' });
     };
     // Im Buch gibt es keine halbe Doppelseite: die fehlende rechte Seite bekommt gleich das Papier der linken
-    const fillSpread = () => { const plan = st.book && BK.fillPlan(st.pages.length); if (plan) { st.autoPages += plan.count; addPage(plan); } };
+    const fillSpread = () => { const plan = st.book && BK.fillPlan(bookN()); if (plan) { st.autoPages += plan.count; addPage(plan); } };
 
     // Drucken / als PDF speichern
     const printAll = async () => {
@@ -1622,7 +1678,7 @@
     const changePaper = async () => {
       const isPaper = (p) => p && p.def.kind === 'paper' && (kind === 'notebook' || p.def.extra);
       let targets;
-      if (st.book) { const { l, r } = BK.pagesOf(st.spread, st.pages.length); targets = [st.pages[l], st.pages[r]].filter(isPaper); }
+      if (st.book) { const { l, r } = spreadPages(); targets = [st.pages[l], st.pages[r]].filter(isPaper); }
       else {
         const top = topPage(); const sheets = st.pages.filter(isPaper);
         const after = sheets.filter((p) => top && p.i >= top.i);
@@ -1750,12 +1806,14 @@
   // ---------- Vollbild-Viewer ----------
   // opts: Werkzeug-Zustand übernehmen (defaultTool, eraser, penId, marksOnly)
   // Gehört das Blatt zu einer Stunde, einer Antwort/einem Tagebucheintrag oder einer Buchaufgabe, kommen „Neue Vokabel …“ und
-  // „Erkennen → verknüpfen“ von selbst mit (App.sheetLinkOpts, writearea.js) – außer der Aufrufer bringt sie schon mit
+  // „Erkennen → verknüpfen“ von selbst mit (App.sheetLinkOpts, writearea.js) – außer der Aufrufer bringt sie schon mit.
+  // Lösung und Smalltalk-Frage kommen ebenso mit (App.sheetExtras): ein Blatt sieht immer gleich aus, egal von wo es aufgeht.
   INK.open = async (fileId, opts = {}) => {
     const root = document.createElement('div');
     $('#overlay-root').appendChild(root);
     const home = (!opts.onLinkWord && App.sheetLinkOpts && App.sheetLinkOpts(App.store.files.get(fileId))) || {};
-    const ctrl = await INK.mount(root, fileId, { ...home, ...opts, embedded: false, onClose: async () => {
+    const extra = App.sheetExtras ? await App.sheetExtras(App.store.files.get(fileId)) : {};
+    const ctrl = await INK.mount(root, fileId, { ...home, ...extra, ...opts, embedded: false, onClose: async () => {
       ctrl.destroy(); root.remove();
       // leere Seiten (und ein ganz leeres Blatt) gleich wegräumen; die Füllseite der Buchansicht geht still
       try {

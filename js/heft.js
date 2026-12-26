@@ -7,7 +7,7 @@
 
   App.heftLink = (id) => '#/bibliothek/heft?id=' + encodeURIComponent(id);
   // Kapitel-Blätter verknüpfen Wörter wie Mitschriften – die Grammatik steht dann rechts im Inhaltsverzeichnis
-  App.sheetHome((f) => (f.bookId ? { newDefaults: {} } : null));
+  App.sheetHome((f) => (f.bookId ? { newDefaults: {}, newPhrase: true } : null));
   const chaptersOf = (book) => KL.bookChapters(book, Array.from(App.store.files.values()));
   const allBooks = () => App.itemsOf('notebook').sort((a, b) => (a.created || 0) - (b.created || 0));
   // Farbfamilie eines Hefts: eigene Wahl (book.color), sonst reihum wie die Karten in der Bibliothek

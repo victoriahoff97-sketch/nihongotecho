@@ -116,24 +116,14 @@
   };
   // auch wenn ein Versuch als Datei geöffnet wird (Bibliothek, Suche)
   App.sheetHome((f) => (f.exerciseId ? { newDefaults: attemptDefaults(f), newPhrase: true } : null));
+  // Lösung aus dem Genki-Lösungsheft: Knopf nur, wenn es zu dieser Aufgabe eine gibt (freie Sprechübungen haben keine)
+  App.sheetExtra(async (f) => {
+    const S = App.exSolutions, ex = f.exerciseId && X.get(f.exerciseId);
+    const url = S && ex && S.has(ex.id) ? await S.url(ex.id) : '';
+    return url ? { solution: { url, title: `${L.bookOf(ex.lesson)} · ${L.title(ex)}` } } : null;
+  });
   // typed: true = mit dem Antwortfeld öffnen (Knopf „Tippen“); sonst so, wie der Versuch geschrieben wurde bzw. wie zuletzt
-  const openAttempt = async (fileId, typed) => {
-    const f = App.store.files.get(fileId);
-    const defaultsFor = attemptDefaults(f);
-    const root = document.createElement('div');
-    $('#overlay-root').appendChild(root);
-    // Lösung aus dem Genki-Lösungsheft: Knopf nur, wenn es zu dieser Aufgabe eine gibt (freie Sprechübungen haben keine)
-    const S = App.exSolutions, ex = f && X.get(f.exerciseId);
-    const solUrl = S && ex && S.has(ex.id) ? await S.url(ex.id) : '';
-    const solution = solUrl ? { url: solUrl, title: `${L.bookOf(ex.lesson)} · ${L.title(ex)}` } : undefined;
-    const ctrl = await App.ink.mount(root, fileId, { embedded: false, extraInMenu: true, typed, solution, // die Leiste bleibt einzeilig
-      // onClick(text): markierter Text aus der getippten Antwort füllt das Formular vor
-      extraTools: [['vocab', 'Neue Vokabel'], ['grammar', 'Neue Grammatik'], ['phrase', 'Neuer Ausdruck']].map(([type, label]) => ({ id: type, label, icon: 'plus',
-        onClick: (t) => App.newLinked(type, App.selDefaults(type, defaultsFor(type), t)) })),
-      onLinkWord: App.wordLinker(defaultsFor),
-      onClose: () => { ctrl.destroy(); root.remove(); App.render(true); } });
-    if (!ctrl) root.remove();
-  };
+  const openAttempt = (fileId, typed) => App.ink.open(fileId, { typed, afterClose: () => App.render(true) });
 
   // ---------- Paket-Karte (Seite „Pakete“) ----------
   const ABOUT = 'Übungsaufgaben aus dem Lehrbuch als Bildausschnitte, zum Lösen mit dem Stift oder der Tastatur.';

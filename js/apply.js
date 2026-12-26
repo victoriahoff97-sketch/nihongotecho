@@ -486,6 +486,13 @@
     return { newDefaults: sheetDefaults(item), onLinked: (it, isNew) => linkInto(item, it, isNew), onUnlinked: (id) => unlinkFrom(item, id), newPhrase: true };
   });
 
+  // Smalltalk: die Frage bleibt beim Schreiben im Vollbild oben sichtbar
+  App.sheetExtra((f) => {
+    const item = f.itemId && App.item(f.itemId);
+    const prompt = item && item.type === 'answer' && App.item(item.promptId);
+    return prompt ? { promptHtml: promptHtml(prompt), promptDe: prompt.de || '', promptCls: App.furiClass() } : null;
+  });
+
   const renderWrite = (view, item, q) => {
     const isAnswer = item.type === 'answer';
     const prompt = isAnswer ? App.item(item.promptId) : null;
@@ -663,8 +670,6 @@
         onSelect: () => App.render(true),
         newDefaults: sheetDefaults(item),
         onLinked, onUnlinked: (id) => unlink(id, true), newPhrase: true,
-        // Smalltalk: die Frage bleibt beim Schreiben im Vollbild oben sichtbar
-        prompt: prompt ? { html: promptHtml(prompt), de: prompt.de || '', cls: App.furiClass() } : null,
       });
     } else {
       typedEd = App.typedArea(body, {
