@@ -73,12 +73,14 @@
   const sessionCard = (s) => {
     const n = (k) => (s[k] || []).length;
     const g = (s.grammarIds || []).map(App.item).filter(Boolean);
-    const hw = App.filesFor({ sessionId: s.id }).filter((f) => f.role === 'homework');
+    const files = App.filesFor({ sessionId: s.id });
+    const hw = files.filter((f) => f.role === 'homework');
+    const mat = UL.hasMaterial(files);
     const open = hw.filter((f) => !f.done).length;
     return `<a class="card session-card no-num" href="${App.link(s)}">
       <div><h3 lang="ja">${esc(sessionTitle(s))}</h3>${s.topic ? `<div class="muted" style="margin:-2px 0 4px">${esc(s.topic)}</div>` : ''}<div class="row small muted" style="gap:8px">${s.number ? `Nr. ${esc(s.number)} · ` : ''}${icon('calendar')} ${App.fmtDate(s.date)} ${bookRef(s) ? `· <span class="badge src" style="--c:${App.sourceColor(s.bookSource)}">${esc(bookRef(s))}</span>` : ''}</div>
       <div class="row" style="margin-top:8px;gap:6px">${g.slice(0, 4).map((x) => `<span class="badge sec sec-grammar" lang="ja">${esc(x.title)}</span>`).join('')}${g.length > 4 ? `<span class="badge">+${g.length - 4}</span>` : ''}</div></div>
-      <div class="stack small muted" style="gap:2px;text-align:right"><span>${n('vocabIds')} Vokabeln</span><span>${n('grammarIds')} Grammatik</span>${hw.length ? `<span style="color:${open ? 'var(--shu)' : 'var(--matcha)'}"><b>${open ? open + ' HA offen' : 'HA erledigt ✓'}</b></span>` : s.noHomework ? '<span style="color:var(--matcha)"><b>Keine HA ✓</b></span>' : ''}</div></a>`;
+      <div class="stack small muted" style="gap:2px;text-align:right"><span>${n('vocabIds')} Vokabeln</span><span>${n('grammarIds')} Grammatik</span><span style="color:var(${mat ? '--matcha' : '--shu'})"><b>${mat ? 'Material ✓' : 'Material fehlt'}</b></span>${hw.length ? `<span style="color:${open ? 'var(--shu)' : 'var(--matcha)'}"><b>${open ? open + ' HA offen' : 'HA erledigt ✓'}</b></span>` : s.noHomework ? '<span style="color:var(--matcha)"><b>Keine HA ✓</b></span>' : ''}</div></a>`;
   };
   App.route('/unterricht', (view) => {
     const sec = App.SECTIONS.session;

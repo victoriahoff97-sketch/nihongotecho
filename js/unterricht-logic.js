@@ -61,6 +61,9 @@
     return list.includes(course) ? list.filter((c) => c !== course) : list.concat(course);
   };
 
+  // Liegt zu der Stunde Material bereit (Folien, Arbeitsblätter)? files: alle Dateien der Stunde
+  const hasMaterial = (files) => files.some((f) => f.role === 'material');
+
   // Früher landete die laufende Nummer der Stunde im Feld „Lektion“ – bei Einträgen und Dateien aus dem Unterricht.
   // Leert das Feld (nur Quelle VHS-Kurs; Dateien nur, wenn sie an einer Stunde hängen) und gibt das Geänderte zurück.
   const CLASS_SOURCE = 'VHS-Kurs';
@@ -99,6 +102,6 @@
     || (r.images || []).some((im) => im.y + im.h > ratio));
   const knownPaper = (p) => (PAPERS.some(([k]) => k === p) ? p : 'lines');
 
-  const L = { DEFAULT_COURSE, PAPERS, NO_COURSE, jpDate, isAutoTitle, suggestCourse, suggestBook, nextNumber, groupByCourse, courseNeighbors, courseSummary, toggleFolded, CLASS_SOURCE, clearClassLessons, pagePaper, extraPaper, appendPaper, setPaper, knownPaper, ORIENT, orientOf, sheetRatio, inkBelow };
+  const L = { DEFAULT_COURSE, PAPERS, NO_COURSE, jpDate, isAutoTitle, suggestCourse, suggestBook, nextNumber, groupByCourse, courseNeighbors, courseSummary, toggleFolded, hasMaterial, CLASS_SOURCE, clearClassLessons, pagePaper, extraPaper, appendPaper, setPaper, knownPaper, ORIENT, orientOf, sheetRatio, inkBelow };
   if (typeof module !== 'undefined' && module.exports) module.exports = L; else root.App.uLogic = L;
 })(this);

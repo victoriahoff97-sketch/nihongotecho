@@ -7,6 +7,12 @@
 (function (App) {
   App.NEWS = [
     {
+      id: '2026-12-26-material', date: '26. Dezember',
+      items: [
+        { t: 'Unterricht: Material auf einen Blick', d: 'In der Liste unter Unterricht steht rechts bei jeder Stunde „Material ✓“ oder „Material fehlt“. So siehst du sofort, ob die Folien der Stunde schon hochgeladen sind.' },
+      ],
+    },
+    {
       id: '2026-12-25-karten-alles', date: '25. Dezember',
       items: [
         { t: 'Karteikarten: alles gemischt', d: 'Unter Üben › Karteikarten gibt es jetzt „Alles“: Vokabeln, Kanji, Grammatik und Ausdrücke in einer Runde – auch nur für eine Lektion oder ein Niveau.' },
