@@ -202,6 +202,10 @@
     if (!W.readable(srs, it)) return 'locked';
     return needsCheck(it) ? 'unchecked' : 'learn';
   };
+  // Zum aktiven Einstufen offen: noch nicht eingestuft und beim Lesen „Kann ich“. Was man auf Japanisch noch lernt, wird nicht
+  // auch noch aus dem Deutschen gefragt – es kommt dran, sobald das Lesen sitzt. („neue lernen“ bleibt davon unberührt.)
+  W.activeOpen = (srs, it, needsCheck) => W.activeStatus(srs, it, needsCheck) === 'unchecked'
+    && ((it.type === 'vocab' && !!it._wk) || W.isKnown(srs.get(it.id)));
   // Aktiv-Runde: fällige (älteste zuerst) + neue = lesbar, aber noch nicht in der Aktiv-Lernschlange – ob eingestuft oder nicht (Reihenfolge der Liste)
   // Vorgemerkt (pre): schon fürs Lernen vorgesehen, bevor das Wort lesbar ist (Einstufen pro Lektion, eigene Wörter) – Karten kommen erst, wenn es lesbar ist
   // In der Aktiv-Lernschlange: schon gewusst – oder beim Einstufen auf „Lernen“ gesetzt (queued); Vorgemerktes erst, wenn das Wort lesbar ist
@@ -219,10 +223,10 @@
     : kind === 'active' ? W.activeAsked(srs, i) && !W.isKnown(srs.get(W.id(i.id)))
       : W.inQueue(srs.get(i.id)) && !W.isKnown(srs.get(i.id))));
   // Einstufen pro Lektion: eine Runde mischt beide Richtungen – lesen (Japanisch → Deutsch) für Ungeprüftes und
-  // aktiv (de: Deutsch → Japanisch) für das, was schon lesbar ist. Dasselbe Wort steht nie zweimal in einer Runde:
+  // aktiv (de: Deutsch → Japanisch) für das, was beim Lesen „Kann ich“ ist (W.activeOpen). Dasselbe Wort steht nie zweimal in einer Runde:
   // die Gegenrichtung kommt frühestens in der nächsten. Solange beides offen ist, teilen sich die Richtungen die Runde.
   W.lessonRound = (items, srs, needsCheck, readOpen, n, shuffle) => {
-    const de = items.filter((i) => W.activeStatus(srs, i, needsCheck) === 'unchecked');
+    const de = items.filter((i) => W.activeOpen(srs, i, needsCheck));
     const jp = items.filter(readOpen);
     const nDe = Math.min(de.length, jp.length ? Math.max(Math.ceil(n / 2), n - jp.length) : n);
     return shuffle(de.slice(0, nDe).map((item) => ({ item, de: true })).concat(jp.slice(0, n - nDe).map((item) => ({ item, de: false }))));
@@ -252,9 +256,10 @@
     });
     return out;
   };
+  // Zahlen fürs Einstufen: unchecked = jetzt einzustufen · locked = kommt, sobald das Lesen sitzt
   W.activeCounts = (items, srs, needsCheck) => {
     const c = { locked: 0, unchecked: 0, learn: 0, known: 0, total: items.length };
-    items.forEach((i) => c[W.activeStatus(srs, i, needsCheck)]++);
+    items.forEach((i) => { const st = W.activeStatus(srs, i, needsCheck); c[st === 'unchecked' && !W.activeOpen(srs, i, needsCheck) ? 'locked' : st]++; });
     return c;
   };
 

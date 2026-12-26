@@ -194,6 +194,40 @@
   // Unberührte WaniKani-Vokabeln, die es schon anderswo gibt (has = Schlüssel ohne WaniKani-Einträge, alts wie bei vFresh)
   K.vDupes = (items, has, alts, ctx) => items.filter((it) => wkVocab(it) && untouched(it, ctx)
     && [App.vocabKey(it), ...alts(it)].some(has)).map((it) => it.id);
+  // WaniKani-Vokabeln, deren Wort ein anderer Eintrag führt, auch mit Lernstand: 文化 kam aus WaniKani und wurde geübt, später
+  // brachte Genki II dasselbe Wort mit. Sie gehen im anderen Eintrag auf (Lernstand + Verweise: App.planSeedCleanup).
+  //   map – WaniKani-ID → bleibender Eintrag · patch – ID → was er übernimmt (Stern, gemerkte Sätze)
+  //   read – bleibende Einträge, die als lesbar gelten müssen: das WaniKani-Wort wurde schon aktiv geübt
+  // Gleiches Wort heißt gleiche Schreibung und Lesung oder eine andere Schreibweise mit Kanji (alts) – nie nur die gleiche
+  // Lesung (なくなる ist nicht 亡くなる). Bearbeitete, markierte und mehrdeutige bleiben stehen.
+  K.vFolds = (items, srs, alts) => {
+    const out = { map: {}, patch: new Map(), read: [] };
+    const wks = items.filter((it) => it && wkVocab(it) && !it._edited && !(Array.isArray(it.marks) && it.marks.length));
+    if (!wks.length) return out;
+    const tilde = (it) => /[〜～~]/.test(String(it.kana || '') + String(it.kanji || ''));
+    const vocab = new Map(), phrase = new Map();
+    const add = (m, k, it) => { if (!m.has(k)) m.set(k, new Set()); m.get(k).add(it); };
+    items.forEach((it) => {
+      if (!it) return;
+      if (it.type === 'vocab' && !it._wk) add(vocab, App.vocabKey(it), it);
+      else if (it.type === 'phrase') App.phraseKeys(it).forEach((k) => add(phrase, k, it));
+    });
+    wks.forEach((it) => {
+      const keys = [App.vocabKey(it), ...(alts ? alts(it) : []).filter((k) => KANJI.test(k.split('|')[0]))];
+      const find = (m) => { for (const k of keys) if (m.has(k)) return [...m.get(k)]; return []; };
+      let hits = find(vocab).filter((h) => tilde(h) === tilde(it));
+      if (!hits.length) hits = find(phrase);
+      if (hits.length !== 1) return;
+      const kept = hits[0];
+      out.map[it.id] = kept.id;
+      if (srs.has('w:' + it.id)) out.read.push(kept.id);
+      const p = out.patch.get(kept.id) || {};
+      if (it.star && !kept.star) p.star = true;
+      if (App.keepWildExamples && App.hasWildExamples(it)) p.examples = App.keepWildExamples(it.examples, p.examples || kept.examples || []);
+      if (Object.keys(p).length) out.patch.set(kept.id, p);
+    });
+    return out;
+  };
 
   // ---------- Gibt es das Wort schon? ----------
   const norm = (s) => String(s || '').replace(/[\s〜～~]/g, '');

@@ -470,16 +470,15 @@
     const gone = new Map();
     for (const [old, kept] of Object.entries(map || {})) {
       const o = byId.get(old);
-      if (o && (o._seed || o._pack || o.imported) && !o._edited && byId.has(kept)) gone.set(old, kept);
+      if (o && (o._seed || o._pack || o._wk || o.imported) && !o._edited && byId.has(kept)) gone.set(old, kept);
     }
-    // Den zweiten Lernstand („w:“) gibt es nur für Vokabeln (aktiv) und Kanji (schreiben). Geht eine Vokabel in einem
-    // Ausdruck auf, entfällt er – auch einer, der bei einer früheren Bereinigung noch mitgewandert ist.
-    const second = (id) => ['vocab', 'kanji'].includes((byId.get(id) || {}).type);
-    for (const kept of new Set(Object.values(map || {}))) if (byId.has(kept) && !second(kept) && srs.has('w:' + kept)) out.delSrs.push('w:' + kept);
+    // Den zweiten Lernstand („w:“) gibt es für Vokabeln und Ausdrücke (aktiv) und Kanji (schreiben).
+    // Der eines bleibenden Eintrags wird nie gelöscht: map enthält SEED_MERGED und läuft bei jedem Start.
+    const second = (id) => ['vocab', 'phrase', 'kanji'].includes((byId.get(id) || {}).type);
     if (!gone.size) return out;
-    // Grammatik: „Kann ich“ geht vor Lernschlange (von Hand gesetzt hat es keine Wiederholungen), sonst zählen die Wiederholungen
+    // „Kann ich“ geht vor Lernschlange (von Hand gesetzt hat es kaum Wiederholungen), sonst zählen die Wiederholungen
     const RANK = { known: 2, learn: 1, unchecked: 0 };
-    const rank = (s) => (App.grammarSrs && (byId.get(s.id) || {}).type === 'grammar' ? RANK[App.grammarSrs.status(s)] : 0);
+    const rank = (s) => (App.grammarSrs && (byId.get(s.id) || {}).type === 'grammar' ? RANK[App.grammarSrs.status(s)] : s.check === 'known' ? 1 : 0);
     const ahead = (a, b) => rank(a) - rank(b) || (a.reps || 0) - (b.reps || 0) || (a.ivl || 0) - (b.ivl || 0);
     const moved = new Map(); // Ziel-Schlüssel → schon umgehängter Stand (mehrere Einträge gehen im selben auf)
     for (const [old, kept] of gone) {

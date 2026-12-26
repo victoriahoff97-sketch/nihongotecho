@@ -599,7 +599,7 @@
         <div class="lw-legend small muted"><span><i class="lw-wait"></i> wartet auf dich</span><span><i class="lw-queue"></i> läuft von selbst</span><span><i class="lw-known"></i> geschafft</span></div></div>
       <div class="card"><h3>Was für welchen Bereich gilt</h3><div class="lw-rules">
         ${row('sec-vocab', 'Vokabeln lesen', 'Der Weg oben, Japanisch → Deutsch.')}
-        ${row('sec-vocab', 'Vokabeln Deutsch → Japanisch', 'Derselbe Weg noch einmal. Er beginnt, sobald du das Wort lesen kannst. Erst wenn beide Richtungen sitzen, zählt die Vokabel als „kann ich“.')}
+        ${row('sec-vocab', 'Vokabeln Deutsch → Japanisch', 'Derselbe Weg noch einmal. Er beginnt, sobald du das Wort lesen kannst; beim Einstufen kommt es erst, wenn das Lesen auf „Kann ich“ steht. Erst wenn beide Richtungen sitzen, zählt die Vokabel als „kann ich“.')}
         ${row('sec-phrase', 'Ausdrücke', 'Genau wie Vokabeln: beide Richtungen. Deutsch → Japanisch beginnt, sobald du den Ausdruck lesen kannst.')}
         ${row('sec-kanji', 'Kanji', 'Ungeprüfte holst du mit Einstufen oder „neue lernen“; setzt du ein Kanji selbst auf „Lernschlange“, ist es gleich heute dran. Schreiben kommt dazu, sobald du ein Kanji lesen kannst – der erste Schreibversuch ist die Einstufung.')}
         ${row('sec-grammar', 'Grammatik', 'Neue Punkte kommen höchstens zwei pro Tag aus „Ungeprüft“ in die Lernschlange und tauchen mit ein, zwei Aufgaben in „Jetzt wiederholen“ auf. Nach 60 Tagen heißt es „Kann ich“, danach gibt es alle paar Monate eine kurze Kontrolle – oder du wählst „Nicht mehr abfragen“.')}</div></div>

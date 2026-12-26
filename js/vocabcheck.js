@@ -193,7 +193,7 @@
   // sonst stünde dort „Alles eingestuft“, obwohl aktiv noch alles ungeprüft ist (Genki-Ausdrücke vor dem 6.11.).
   App.checkOpen = (items) => {
     const read = App.vocabCounts(items).unchecked;
-    const act = items.filter((i) => App.writeLogic.direct(i.type) && App.activeStatus(i) === 'unchecked').length;
+    const act = items.filter((i) => App.writeLogic.direct(i.type) && App.activeOpen(i)).length;
     return { n: read + act, read, act, dir: !read && act ? 'de' : '' };
   };
   App.vocabCounts = (items = App.itemsOf('vocab')) => {
@@ -324,7 +324,7 @@
     if (isP && q.g) items = items.filter((i) => i.group === q.g);
     if (type === 'vocab' && q.pos) items = items.filter((i) => App.posMatch(i, q.pos));
     // Vokabeln haben zwei Einstufungen: lesen (Japanisch → Deutsch) und aktiv (Deutsch → Japanisch, eigener Lernstand unter „w:<Id>“).
-    // Aktiv eingestuft wird, was man schon lesen kann.
+    // Aktiv eingestuft wird nur, was beim Lesen „Kann ich“ ist (writeLogic.activeOpen).
     // Vokabeln: „Alle Lektionen gemischt“ (Wörter quer durch alle Lektionen gewürfelt) oder „Pro Lektion“ (perLesson, Buchreihenfolge).
     // Richtung: lesen, aktiv oder beide gemischt (mix: beide Richtungen in einer Runde – siehe writeLogic.lessonRound);
     // ohne Vorgabe pro Lektion gemischt, sonst lesen.
@@ -333,7 +333,6 @@
     const dir = isK ? 'jp' : ['jp', 'de', 'mix'].includes(q.dir) ? q.dir : perLesson ? 'mix' : App.checkOpen(items).dir || 'jp';
     const mix = dir === 'mix', active = dir === 'de';
     const W = App.writeLogic;
-    const statusOf = active ? App.activeStatus : (v) => App.vocabStatus(v.id);
     const counts = active ? (list) => W.activeCounts(list, S.srs, App.needsCheck) : App.vocabCounts;
     const c = counts(items);
     const cAll = counts(all);
@@ -344,7 +343,7 @@
     // Lektionen der Auswahl (ohne den Lektionsfilter) und ob in ihnen noch etwas einzustufen ist
     const pool = type !== 'vocab' ? [] : all.filter((i) => App.srcMatch(i, q.src) && (!q.lvl || App.levelMatch(i, q.lvl)) && App.posMatch(i, q.pos));
     const lessons = Array.from(new Set(pool.map((i) => i.lesson).filter((l) => l !== '' && l != null))).sort((a, b) => (+a) - (+b) || String(a).localeCompare(String(b)));
-    const lessonOpen = (l) => pool.some((i) => String(i.lesson) === String(l) && ((dir !== 'de' && readOpen(i)) || (dir !== 'jp' && App.activeStatus(i) === 'unchecked')));
+    const lessonOpen = (l) => pool.some((i) => String(i.lesson) === String(l) && ((dir !== 'de' && readOpen(i)) || (dir !== 'jp' && App.activeOpen(i))));
     const nextLesson = perLesson ? lessons.slice(lessons.findIndex((l) => String(l) === q.l) + 1).find(lessonOpen) : undefined;
     const pct = (n) => (c.total ? (n / c.total) * 100 : 0);
     // Aufbau wie bei den Karteikarten: Art · Richtung · Quelle/Lektion/Niveau – Lernstand – Startknopf mit „pro Runde“
@@ -369,9 +368,9 @@
         <div class="progress" style="display:flex;height:10px"><i style="width:${pct(c.known)}%;background:var(--matcha);border-radius:0"></i><i style="width:${pct(c.learn)}%;background:var(--ai);border-radius:0"></i></div>
         <div class="row between karten-go"><div class="row">
           <button class="btn btn-primary" data-go ${open ? '' : 'disabled'}>${icon('play')} Runde starten (${Math.min(batch, open)})</button>
-          ${perLesson && !open && c.total ? `<span class="verdict ok">✓ Lektion ${esc(q.l)} ist eingestuft</span>${nextLesson !== undefined ? `<button class="btn btn-sec" data-lmode="${esc(nextLesson)}">${icon('next')} Lektion ${esc(nextLesson)}</button>` : ''}` : !open && c.total ? `<span class="verdict ok">✓ ${active && !(c.learn + c.known) ? 'Noch nichts einzustufen' : 'Alles in dieser Auswahl ist eingestuft'}</span>` : ''}</div>
+          ${perLesson && !open && c.total ? `<span class="verdict ok">✓ Lektion ${esc(q.l)}${locked ? ": gerade nichts offen" : " ist eingestuft"}</span>${nextLesson !== undefined ? `<button class="btn btn-sec" data-lmode="${esc(nextLesson)}">${icon('next')} Lektion ${esc(nextLesson)}</button>` : ''}` : !open && c.total ? `<span class="verdict ok">✓ ${active && !(c.learn + c.known) ? 'Noch nichts einzustufen' : locked ? 'Gerade ist nichts offen' : 'Alles in dieser Auswahl ist eingestuft'}</span>` : ''}</div>
           <label class="small muted row" style="gap:6px">pro Runde <input class="input" type="number" min="3" max="100" value="${batch}" data-batch style="width:80px"></label></div>
-        <div class="small muted">${tip} „Kann ich“ wird nicht mehr abgefragt, „Lernen“ kommt in die Lernschlange und ist heute bei „Jetzt wiederholen“ dabei – bis zu ${+S.settings.newPerDay || 15} neue am Tag, der Rest an den nächsten Tagen.${locked ? ` ${locked} ${locked === 1 ? 'Wort kommt' : 'Wörter kommen'} für DE → JP dazu, sobald du ${locked === 1 ? 'es' : 'sie'} lesen kannst.` : ''}</div>
+        <div class="small muted">${tip} „Kann ich“ wird nicht mehr abgefragt, „Lernen“ kommt in die Lernschlange und ist heute bei „Jetzt wiederholen“ dabei – bis zu ${+S.settings.newPerDay || 15} neue am Tag, der Rest an den nächsten Tagen.${locked ? ` ${locked} ${locked === 1 ? 'Wort kommt' : 'Wörter kommen'} für DE → JP dazu, sobald du ${locked === 1 ? 'es' : 'sie'} beim Lesen (JP → DE) auf „Kann ich“ hast.` : ''}</div>
       </div></div>
       <div data-stage style="margin-top:18px"></div></div>`;
     const bi = view.querySelector('[data-batch]');
@@ -381,7 +380,7 @@
       const n = App.clamp(+bi.value || 15, 3, 100);
       // Alle Lektionen gemischt: Vokabeln quer durch die Auswahl gewürfelt; pro Lektion, Kanji und Ausdrücke in Buchreihenfolge
       const base = type === 'vocab' && !perLesson ? App.shuffle(items) : items.slice().sort(order);
-      const list = mix ? W.lessonRound(base, S.srs, App.needsCheck, readOpen, n, App.shuffle) : base.filter((v) => statusOf(v) === 'unchecked').slice(0, n).map((item) => ({ item, de: active }));
+      const list = mix ? W.lessonRound(base, S.srs, App.needsCheck, readOpen, n, App.shuffle) : base.filter(active ? App.activeOpen : readOpen).slice(0, n).map((item) => ({ item, de: active }));
       if (!list.length) return;
       view.querySelector('[data-setup]').hidden = true;
       runBatch(stage, list, () => { autoNext = true; App.render(); }, type, mix);

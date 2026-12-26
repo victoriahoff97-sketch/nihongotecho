@@ -158,7 +158,8 @@
   const dropBelow = () => dropVocab((items, ctx) => K.vBelow(wk.state, items, ctx));
 
   // ---------- Aufräumen und Nachholen (wk.enrich), still im Hintergrund ----------
-  // 1. Doppelte entfernen (gibt es schon als Vokabel oder Ausdruck, auch in anderer Schreibweise)
+  // 1. Doppelte entfernen (gibt es schon als Vokabel oder Ausdruck, auch in anderer Schreibweise) – mit Lernstand gehen sie
+  //    im anderen Eintrag auf (App.foldWk; bei gleicher Schreibung schon beim Start, js/core.js)
   // 2. Deutsch: eigene Bedeutung bei WaniKani → Paket → übersetzte englische Bedeutung von WaniKani (nur mit Zustimmung zum Google Übersetzer)
   // 3. Beispielsatz: Satz-Index der Pakete → kürzester Tatoeba-Satz → kürzester Satz von WaniKani
   // Wort für Wort; nie über App.saveItem – das würde die Vokabel als bearbeitet markieren.
@@ -180,6 +181,7 @@
     const idx = await App.exampleIndex();
     const put = async (list) => { if (!list.length) return; const now = Date.now(); list.forEach((it) => { it.updated = now; }); await App.db.putMany('items', list); App.emit('items'); };
     await loadAlts(wkItems());
+    if (await App.foldWk(altsOf)) App.emit('items');
     const has = haveKeys(false);
     if (await dropVocab((items, ctx) => K.vDupes(items, (k) => has.has(k), altsOf, ctx))) App.emit('items');
     await put(K.applyOwn(wk.state, wkItems()));

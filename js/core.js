@@ -602,7 +602,8 @@ if (window.AbortController && window.AbortSignal && !AbortSignal.timeout) {
     }
     if (puts.length) await App.db.putMany('items', puts);
     const cleaned = await cleanupMergedSeeds(fromImport.map);
-    stat.changed = !!(puts.length || absorbed.changed || fromImport.changed || cleaned);
+    const folded = await foldWk();
+    stat.changed = !!(puts.length || absorbed.changed || fromImport.changed || cleaned || folded);
     return created;
   }
 
@@ -675,8 +676,13 @@ if (window.AbortController && window.AbortSignal && !AbortSignal.timeout) {
     const fold = App.planGrammarFold(all); // JLPT-Grammatik, die es auch als Genki-Punkt gibt
     const map = Object.assign({}, window.SEED_MERGED, App.packPhraseMap ? App.packPhraseMap(all) : null, fold.map, extra);
     const r = App.planSeedCleanup(map, all, S.srs);
+    return applyCleanup(r, fold.patch);
+  }
+
+  // Ergebnis von planSeedCleanup übernehmen: Speicher und Datenbank. patch: ID → was der bleibende Eintrag übernimmt
+  async function applyCleanup(r, patch) {
     if (!r.delItems.length && !r.delSrs.length) return false;
-    r.putItems = App.patchPuts(r.putItems, fold.patch, (id) => S.items.get(id));
+    r.putItems = App.patchPuts(r.putItems, patch, (id) => S.items.get(id));
     r.putSrs.forEach((s) => S.srs.set(s.id, s));
     r.delSrs.forEach((id) => S.srs.delete(id));
     r.putItems.forEach((it) => S.items.set(it.id, it));
@@ -687,6 +693,24 @@ if (window.AbortController && window.AbortSignal && !AbortSignal.timeout) {
     await App.db.delMany('items', r.delItems);
     return true;
   }
+
+  // WaniKani-Vokabeln, die es inzwischen auch aus Genki, einem Paket oder als Ausdruck gibt (App.wkLogic.vFolds): sie gehen
+  // samt Lernstand im anderen Eintrag auf. Lesen lernt man WaniKani-Wörter dort – war das Wort hier schon aktiv in Übung,
+  // gilt der bleibende Eintrag als lesbar, sofern er noch keinen Lese-Stand hat. alts = andere Schreibweisen (js/wanikani.js)
+  async function foldWk(alts) {
+    if (!App.wkLogic || !App.wkLogic.vFolds || !App.planSeedCleanup) return false;
+    const all = Array.from(S.items.values());
+    const f = App.wkLogic.vFolds(all, S.srs, alts);
+    if (!Object.keys(f.map).length) return false;
+    const r = App.planSeedCleanup(f.map, all, S.srs);
+    const now = Date.now(), ivl = App.writeLogic.KNOWN_IVL;
+    new Set(f.read).forEach((id) => {
+      const s = S.srs.get(id);
+      if (!s || s.check === 'unchecked') r.putSrs.push({ id, check: 'known', ivl, ease: 2.6, reps: 3, lapses: 0, due: now + ivl * 864e5, last: now, checked: now });
+    });
+    return applyCleanup(r, f.patch);
+  }
+  App.foldWk = foldWk;
 
   // JLPT-Niveau einmalig pro Index-Version für alle Einträge setzen (Einträge mit levelManual bleiben unverändert)
   async function applyJlptIndexOnce() {

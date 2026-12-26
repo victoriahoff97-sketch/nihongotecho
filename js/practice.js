@@ -176,6 +176,7 @@
     return Object.assign({ items }, W.activeQueue(items, S.srs, W.dayEnd(Date.now()), App.needsCheck));
   };
   App.activeStatus = (it) => W.activeStatus(S.srs, it, App.needsCheck);
+  App.activeOpen = (it) => W.activeOpen(S.srs, it, App.needsCheck); // zum Einstufen Deutsch → Japanisch offen
   // Kartenrichtung: bei Kanji mit Schwerpunkt Schreiben ist „Bedeutung → schreiben“ der Standard
   const cardDir = (q) => q.dir || ((q.type === 'kanji' && kanjiFocus() === 'write') ? 'de' : 'jp');
   App.cardQueue = (q = {}) => {
@@ -319,7 +320,7 @@
     const write = type === 'kanji' && dir === 'de';
     const active = W.direct(type) && dir === 'de';
     const isG = type === 'grammar'; // Grammatik: nur frei üben
-    const unchecked = isG || isAll ? 0 : active ? items.filter((i) => App.activeStatus(i) === 'unchecked').length : items.filter((i) => i.char !== '々' && App.vocabStatus(i.id) === 'unchecked').length;
+    const unchecked = isG || isAll ? 0 : active ? items.filter(App.activeOpen).length : items.filter((i) => i.char !== '々' && App.vocabStatus(i.id) === 'unchecked').length;
     const allOfType = isAll ? ALL_TYPES.flatMap(App.itemsOf) : App.itemsOf(type);
     const groups = type === 'phrase' ? Array.from(new Set(allOfType.map((x) => x.group))) : [];
     // Lernstand fürs freie Üben (q.st = 'unchecked|learn|known', leer = alle). Schreiben und Deutsch → Japanisch haben einen eigenen Lernstand.
@@ -349,7 +350,7 @@
     const einLink = (t, act) => `#/ueben/einstufen?${new URLSearchParams(Object.fromEntries(Object.entries({ type: t === 'vocab' ? '' : t, dir: act ? 'de' : '', src: q.src, l: q.l, lvl: q.lvl, pos: type === 'vocab' ? q.pos : '', g: type === 'phrase' ? q.g : '' }).filter(([, v]) => v)))}`;
     const allOpen = isAll && App.checkOn() ? cq.parts.filter((x) => x.type !== 'grammar').map((x) => {
       const act = x.type !== 'kanji' && dir === 'de';
-      return { type: x.type, act, n: x.items.filter(({ it }) => (act ? App.activeStatus(it) : App.vocabStatus(it.id)) === 'unchecked').length };
+      return { type: x.type, act, n: x.items.filter(({ it }) => (act ? App.activeOpen(it) : App.vocabStatus(it.id) === 'unchecked')).length };
     }).filter((x) => x.n) : [];
     view.innerHTML = `<div class="${sec.cls}"><div class="crumbs">${App.backCrumb()} › Karteikarten</div>
       <div class="page-head"><div class="titles"><h1>Karteikarten <span class="jp-title">札</span></h1><p>${isG ? 'Grammatik frei üben – abgefragt wird sie in „Jetzt wiederholen“.' : `${due.length} fällig · ${fresh.length} neu in dieser Auswahl`}</p></div></div>

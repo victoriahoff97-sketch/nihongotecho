@@ -7,6 +7,14 @@
 (function (App) {
   App.NEWS = [
     {
+      id: '2026-12-26-doppelte', date: '26. Dezember',
+      items: [
+        { t: 'WaniKani: keine doppelten Wörter mehr', d: 'Wörter wie 文化, die es aus WaniKani und aus Genki II gab, stehen jetzt nur noch einmal da. Dein Lernstand geht dabei mit, „Kann ich“ bleibt „Kann ich“.' },
+        { t: 'Ausdrücke: Lernstand bleibt erhalten', d: 'Bei rund 80 Ausdrücken wie 今日 oder 赤い ging der Lernstand Deutsch → Japanisch bei jedem Start verloren. Das ist behoben; stufe sie bitte einmal neu ein.' },
+        { t: 'Einstufen: keine überflüssigen Fragen', d: 'Lernst du ein Wort auf Japanisch noch, fragt dich „Einstufen“ nicht mehr auch von Deutsch nach Japanisch danach. Es kommt dran, sobald es beim Lesen auf „Kann ich“ steht.' },
+      ],
+    },
+    {
       id: '2026-12-26-hoeren', date: '26. Dezember',
       items: [
         { t: 'Hör-Kette: lange Videos am Stück', d: 'Lange Videos sind nicht mehr in Teile zerlegt. Du hörst einfach weiter und tippst erst am Ende „Gehört“. Deine Minuten zählen wie bisher, und deine Stelle bleibt.' },
