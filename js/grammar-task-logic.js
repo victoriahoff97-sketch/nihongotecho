@@ -71,6 +71,9 @@
     return r ? { ok: !!r.ok, exact: !!r.exact } : null;
   };
 
+  // Diktiert und geschrieben falsch: nach der Aussprache prüfen → true/false (Umformen, Bilden)
+  G.checkSpoken = (t, raw, readings, readingsOf) => t.kind !== 'choice' && !!App.drillLogic.spokenAnswer(raw, [G.solution(t)].concat(t.alt || []), readings, readingsOf);
+
   // Anzeige: choice = Satz mit ＿＿ und die richtige Option in gap; transform = Ausgangssatz; build = Deutsch
   G.prompt = (t) => {
     if (t.kind === 'choice') return { text: String(t.jp).replace(GAP, '＿＿'), gap: G.gapOf(t) };

@@ -44,6 +44,18 @@
     return r2 && r2.ok ? { ok: true, exact: false, missing: [], answer: ans } : r;
   };
 
+  // Diktierte Antwort, die geschrieben nicht passt: Es zählt die Aussprache, wie bei „Antwort sprechen“ (App.answerLogic.checkSpoken).
+  // readings(Wort) → Lesungen des Gehörten (App.spokenReadings). null = auch gesprochen nicht richtig
+  D.spokenAnswer = (raw, solutions, readings, readingsOf) => {
+    const A = App.answerLogic;
+    const ans = A.clean(D.kanjiNum(raw));
+    const sols = (solutions || []).filter(Boolean);
+    if (!ans || !sols.length) return null;
+    const forms = A.forms({ type: 'phrase', jp: '', also: sols.map((s) => (typeof s === 'string' ? { jp: prep(s) } : { kanji: prep(s.kanji || ''), kana: prep(s.kana || '') })) }, readingsOf);
+    const r = A.checkSpoken([prep(ans)], forms, readings);
+    return r && r.ok ? { ok: true, exact: false, missing: [], answer: ans, sound: true } : null;
+  };
+
   // Lösungen einer Übersetzen-Aufgabe: Musterlösung, ihre getrennt gespeicherte Lesung (eigene Sätze), weitere richtige
   D.solutionsOf = (e) => [e.jp].concat(e.kana ? [{ kanji: JP.plain(e.jp), kana: e.kana }] : [], e.alt || []);
 

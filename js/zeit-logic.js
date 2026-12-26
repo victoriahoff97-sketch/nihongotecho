@@ -216,4 +216,5 @@
     return s;
   };
   Z.check = (raw, t, readingsOf) => App.drillLogic.sameAnswer(prep(raw, t), [t.solution].concat(t.alt), readingsOf);
+  Z.checkSpoken = (raw, t, readings, readingsOf) => App.drillLogic.spokenAnswer(prep(raw, t), [t.solution].concat(t.alt), readings, readingsOf);
 })(window.App);

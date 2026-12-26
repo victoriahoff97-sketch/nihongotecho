@@ -20,6 +20,7 @@
       prompt: (t) => `<div class="ex-prompt jp" lang="ja">${JP.ruby(t.prompt)} ${App.speakBtn(t.prompt)}</div>
         <div class="small muted" style="margin:-4px 0 8px"><span lang="ja">${esc(wordOf(t.word))}</span> = ${esc(t.word.de || '')}</div>`,
       check: (raw, t) => D.sameAnswer(raw, [t.solution], App.kanjiReadings()),
+      checkSpoken: (raw, t, rd) => D.spokenAnswer(raw, [t.solution], rd, App.kanjiReadings()),
       missed: (t) => `${JP.ruby(t.prompt)} → ${JP.ruby(t.solution)}`,
     },
     zeit: {
@@ -30,6 +31,7 @@
       prompt: (t) => `<div class="ex-prompt">${esc(t.de).replace(esc(t.deX), `<mark>${esc(t.deX)}</mark>`)}</div>
         <div class="jp-s" lang="ja" style="margin:-4px 0 10px">${gap(t.jp)}</div>`,
       check: (raw, t) => App.zeitLogic.check(raw, t, App.kanjiReadings()),
+      checkSpoken: (raw, t, rd) => App.zeitLogic.checkSpoken(raw, t, rd, App.kanjiReadings()),
       after: (t) => `<div class="small muted" style="margin-top:6px">${JP.ruby(t.rule)}</div>`,
       missed: (t) => `${esc(t.deX)} → ${JP.ruby(t.solution)}`,
     },
@@ -108,12 +110,14 @@
         if (done || waiting) return;
         waiting = true;
         const val = await field.value();
+        // Stift: unverändert übernommen = auch die nächsten Vorschläge der Erkennung zählen
+        const rs = field.cands().map((s) => kind.check(s, t));
+        let r = rs.find((x) => x && x.ok) || rs[0];
+        // Diktiert und geschrieben falsch: dann zählt die Aussprache (を → 大)
+        if (r && !r.ok && field.said() && App.spokenReadings) r = kind.checkSpoken(val, t, await App.spokenReadings([val])) || r;
         waiting = false;
         if (done) return;
         if (!val.trim()) { if (field.mode() === 'pen') field.hint('Nichts erkannt – schreib noch einmal oder tippe die Antwort.'); else field.inp().focus(); return; }
-        // Stift: unverändert übernommen = auch die nächsten Vorschläge der Erkennung zählen
-        const rs = field.cands().map((s) => kind.check(s, t));
-        const r = rs.find((x) => x && x.ok) || rs[0];
         if (!r) return;
         if (r.ok) field.inp().value = r.answer;
         finish(r);

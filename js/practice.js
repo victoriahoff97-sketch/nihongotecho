@@ -511,7 +511,7 @@
   };
   const diffHtml = (d) => d.map((x) => (x.t === 'same' ? esc(x.s) : x.t === 'del' ? `<del>${esc(x.s)}</del>` : `<ins>${esc(x.s)}</ins>`)).join('');
   const verdictHtml = (r) => (r.ok
-    ? `<div class="verdict ok">✓ Richtig${r.exact || !r.missing.length ? '' : ` – mit Kanji: <span lang="ja">${r.missing.map((c) => `<b>${esc(c)}</b>`).join(' ')}</span>`}</div>`
+    ? `<div class="verdict ok">✓ Richtig${r.sound ? ' – gleich ausgesprochen' : ''}${r.exact || !r.missing.length ? '' : ` – mit Kanji: <span lang="ja">${r.missing.map((c) => `<b>${esc(c)}</b>`).join(' ')}</span>`}</div>`
     : `<div class="verdict no">✗ Nicht ganz</div><div class="ans-diff" lang="ja">${diffHtml(r.diff)}</div>`);
   App.answerVerdictHtml = verdictHtml;
 

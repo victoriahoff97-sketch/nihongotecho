@@ -209,7 +209,19 @@
     return Array.from(out);
   };
   // Gehörtes an die Lesung des Satzes legen: gleiche Zeichen zählen, Kanji-Wörter auch, wenn eine ihrer Lesungen (rd) an der Stelle passt.
+  // を klingt wie „o“: Wo der Satz を hat, zählt auch gehörtes お oder おお (部屋を掃除 → 部屋大掃除) – nur dort, ein fehlendes を bleibt falsch
   // → { hit: je Zeichen der Lesung gehört?, extra: Zeichen, die nicht in den Satz gehören }; möglichst viele Treffer, dann wenig Überzähliges
+  // so viele Zeichen von b ab j deckt die Lesung r ab (mehrere Längen möglich, wenn を im Spiel ist)
+  const covers = (r, k, b, j) => {
+    if (k === r.length) return [0];
+    const out = new Set();
+    if (b[j] === r[k]) covers(r, k + 1, b, j + 1).forEach((n) => out.add(n + 1));
+    if (b[j] === 'を' && r[k] === 'お') {
+      covers(r, k + 1, b, j + 1).forEach((n) => out.add(n + 1));
+      if (r[k + 1] === 'お') covers(r, k + 2, b, j + 1).forEach((n) => out.add(n + 1));
+    }
+    return Array.from(out);
+  };
   A.align = (heard, target, rd) => {
     const a = Array.from(hira(heard)), b = Array.from(hira(target));
     const words = a.map((c, i) => {
@@ -224,7 +236,11 @@
         let x = [0, 0, 0, false];
         const take = (p, di, dj, ok) => { if ((!x[1] && !x[2]) || p > x[0]) x = [p, di, dj, ok]; };
         if (i < a.length && j < b.length && a[i] === b[j]) take(best[i + 1][j + 1][0] + 1000, 1, 1, true);
-        if (i < a.length) words[i].forEach(([n, r]) => { if (r.every((c, k) => b[j + k] === c)) take(best[i + n][j + r.length][0] + 1000 * r.length, n, r.length, true); });
+        if (b[j] === 'を' && a[i] === 'お') {
+          take(best[i + 1][j + 1][0] + 1000, 1, 1, true);
+          if (a[i + 1] === 'お') take(best[i + 2][j + 1][0] + 1000, 2, 1, true);
+        }
+        if (i < a.length) words[i].forEach(([n, r]) => covers(r, 0, b, j).forEach((len) => take(best[i + n][j + len][0] + 1000 * len, n, len, true)));
         if (i < a.length) take(best[i + 1][j][0] - 1, 1, 0, false);
         if (j < b.length) take(best[i][j + 1][0], 0, 1, false);
         best[i][j] = x;

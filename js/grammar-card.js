@@ -173,14 +173,17 @@
       waiting = true;
       const val = await field.value();
       const readingsOf = App.kanjiReadingsReady ? await App.kanjiReadingsReady() : App.kanjiReadings ? App.kanjiReadings() : null;
-      waiting = false;
-      if (done) return;
-      if (!val.trim()) { if (field.mode() === 'pen') field.hint('Nichts erkannt – schreib noch einmal oder tippe die Antwort.'); else field.inp().focus(); return; }
       // Stift: unverändert übernommen = auch die nächsten Vorschläge der Erkennung zählen
       const rs = field.cands().map((s) => GT.check(t, s, readingsOf));
       const r = rs.find((x) => x && x.ok) || rs[0];
+      // Diktiert: Die Erkennung schreibt manchmal anderes, das gleich klingt (を → 大) – dann zählt die Aussprache
+      const sound = !!r && !r.ok && field.said() && App.spokenReadings ? GT.checkSpoken(t, val, await App.spokenReadings([val]), readingsOf) : false;
+      waiting = false;
+      if (done) return;
+      if (!val.trim()) { if (field.mode() === 'pen') field.hint('Nichts erkannt – schreib noch einmal oder tippe die Antwort.'); else field.inp().focus(); return; }
       if (!r) return;
       hideBtns();
+      if (sound) return result(true, '<div class="verdict ok">✓ Richtig – gleich ausgesprochen</div>');
       if (r.ok) return result(true, `<div class="verdict ok">${r.exact && t.kind === 'build' ? 'Stimmt genau ✓' : '✓ Richtig'}</div>`);
       // Passt nicht: nie automatisch falsch – vergleichen und selbst einstufen (Bilden lässt viele richtige Sätze zu)
       selfGrade(t.kind === 'build' ? '<div class="verdict half">Vergleiche selbst</div>' : '<div class="verdict no">✗ Nicht ganz – vergleiche selbst</div>');

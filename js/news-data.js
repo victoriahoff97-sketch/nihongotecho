@@ -7,6 +7,12 @@
 (function (App) {
   App.NEWS = [
     {
+      id: '2026-12-26-gehoert', date: '26. Dezember',
+      items: [
+        { t: 'Diktieren: を wird besser verstanden', d: 'Schreibt die Spracherkennung statt を ein gleich klingendes Zeichen (部屋大掃除 statt 部屋を掃除), zählt deine diktierte Antwort jetzt als richtig – auch bei Grammatik.' },
+      ],
+    },
+    {
       id: '2026-12-26-schreiben', date: '26. Dezember',
       items: [
         { t: 'Kanji schreiben: wann kommt es wieder?', d: 'Auch bei „Lernschlange üben“ und „Frei üben“ steht hinter „Richtig“ jetzt, wann das Kanji wieder dran ist. Der Termin selbst ändert sich dort nicht.' },

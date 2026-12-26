@@ -81,7 +81,8 @@
   // Antwortfeld der Übungen (Umformen, Welche Form?, Übersetzen) wie auf den Karteikarten: zwei kleine Symbole wählen
   // Stift (kleines Schreibfeld + Vorschläge) oder Tastatur (Romaji wird zu かな); gemerkt pro Gerät (answerMode, wie die Karten).
   // onEnter() bei Enter im Feld. Rückgabe: inp() = aktuelles Eingabefeld, value() = Antwort (Stift: wartet auf die Erkennung),
-  // cands() = Vorschläge des Stifts, wenn das Feld noch den besten zeigt, lock() = nach dem Prüfen sperren
+  // cands() = Vorschläge des Stifts, wenn das Feld noch den besten zeigt, lock() = nach dem Prüfen sperren,
+  // said() = die Antwort wurde diktiert (gilt, bis das Feld geleert oder mit dem Stift geschrieben wird)
   const AMODES = [['pen', 'pen', 'Antwort mit dem Stift schreiben'], ['key', 'keyboard', 'Antwort tippen']];
   App.answerField = (host, { onEnter, extra = '' } = {}) => {
     const { esc } = App;
@@ -107,9 +108,9 @@
         const s = st;
         s.pad = App.hwPad(box.querySelector('[data-hwpad]'), {
           onMsg: (t) => { cands.innerHTML = `<span class="muted small">${esc(t)}</span>`; cands.hidden = false; },
-          onClear: () => { s.list = []; inp.value = ''; cands.innerHTML = ''; cands.hidden = true; },
+          onClear: () => { s.list = []; s.said = false; inp.value = ''; cands.innerHTML = ''; cands.hidden = true; },
           onResult: (ja) => {
-            s.list = ja; inp.value = ja[0];
+            s.list = ja; s.said = false; inp.value = ja[0];
             cands.innerHTML = ja.map((t, i) => `<button type="button" class="chip${i ? '' : ' on'}" data-acand="${esc(t)}" lang="ja">${esc(t)}</button>`).join('');
             cands.hidden = false;
           },
@@ -117,7 +118,9 @@
         cands.onclick = (e) => { const c = e.target.closest('[data-acand]'); if (!c) return; inp.value = c.dataset.acand; cands.querySelectorAll('.chip').forEach((x) => x.classList.toggle('on', x === c)); };
       }
       const mic = box.querySelector('[data-amic]');
-      if (mic) mic.onclick = () => { if (!locked) App.dictate.toggle(inp, mic, 'ja-JP', { long: true }); };
+      const cur = st;
+      if (mic) mic.onclick = () => { if (!locked) { cur.said = true; App.dictate.toggle(inp, mic, 'ja-JP', { long: true }); } };
+      inp.addEventListener('input', () => { if (!inp.value.trim() && !mic?.classList.contains('active')) cur.said = false; });
       inp.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); if (onEnter) onEnter(); } });
     };
     host.querySelector('.ans-mode').onclick = (e) => { const b = e.target.closest('[data-amode]'); if (b && !locked) { App.lsSet('answerMode', b.dataset.amode); render(); } };
@@ -125,6 +128,7 @@
     return {
       inp: () => st.inp,
       mode: () => st.mode,
+      said: () => !!st.said,
       // Stift: Schreibpause bzw. Erkennung noch nicht vorbei – erst abwarten, sonst wäre das Feld noch leer
       value: async () => { stopMic(); if (st.pad && st.pad.pending()) await st.pad.flush(); return st.inp.value; },
       cands: () => (st.mode === 'pen' && st.list.length && st.inp.value === st.list[0] ? st.list.slice(0, 3) : [st.inp.value]),
