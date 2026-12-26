@@ -216,7 +216,10 @@
       const keys = [App.vocabKey(it), ...(alts ? alts(it) : []).filter((k) => KANJI.test(k.split('|')[0]))];
       const find = (m) => { for (const k of keys) if (m.has(k)) return [...m.get(k)]; return []; };
       let hits = find(vocab).filter((h) => tilde(h) === tilde(it));
-      if (!hits.length) hits = find(phrase);
+      const ph = find(phrase);
+      // zwei verschiedene Wörter in dieser Schreibung (一時: eine Zeit lang – 1 Uhr): welches gemeint ist, bleibt offen
+      if (App.homonyms && hits.some((h) => ph.some((x) => App.homonyms(h, x)))) return;
+      if (!hits.length) hits = ph;
       if (hits.length !== 1) return;
       const kept = hits[0];
       out.map[it.id] = kept.id;

@@ -4,8 +4,8 @@
  */
 window.PACKS = [
   {id:"n5",kind:"level",level:"N5",title:"JLPT N5",version:13,files:["n5/vocab.js","n5/kanji.js","n5/grammar.js","n5/extra.js"],counts:{vocab:732,kanji:80,grammar:91},sizeKB:294,available:true,hash:"76822383a7b3aeb44e3c8ea2a16a1174754dd73169226471d17ef9a78fe179ca"},
-  {id:"n4",kind:"level",level:"N4",title:"JLPT N4",version:12,files:["n4/vocab.js","n4/kanji.js","n4/grammar.js"],counts:{vocab:662,kanji:166,grammar:119},sizeKB:364,available:true,hash:"5745dcf9c71091d8605d838b161efa4063937145ee782679bd29be389d8caac6",strokes:"n4/strokes.js"},
-  {id:"n3",kind:"level",level:"N3",title:"JLPT N3",version:7,files:["n3/vocab.js","n3/kanji.js","n3/grammar.js"],counts:{vocab:2113,kanji:367,grammar:139},sizeKB:1274,available:true,hash:"4ed30874f923a7c800dfdda67e3ff005ebab5be903ff830ca0fd19152a32dd33",strokes:"n3/strokes.js"},
+  {id:"n4",kind:"level",level:"N4",title:"JLPT N4",version:13,files:["n4/vocab.js","n4/kanji.js","n4/grammar.js"],counts:{vocab:662,kanji:166,grammar:119},sizeKB:364,available:true,hash:"5745dcf9c71091d8605d838b161efa4063937145ee782679bd29be389d8caac6",strokes:"n4/strokes.js"},
+  {id:"n3",kind:"level",level:"N3",title:"JLPT N3",version:8,files:["n3/vocab.js","n3/kanji.js","n3/grammar.js"],counts:{vocab:2113,kanji:367,grammar:139},sizeKB:1274,available:true,hash:"4ed30874f923a7c800dfdda67e3ff005ebab5be903ff830ca0fd19152a32dd33",strokes:"n3/strokes.js"},
   {id:"n2",kind:"level",level:"N2",title:"JLPT N2",version:1,files:["n2/vocab.js","n2/kanji.js","n2/grammar.js"],counts:{vocab:1775,kanji:367,grammar:0},sizeKB:0,available:false,hash:null},
   {id:"n1",kind:"level",level:"N1",title:"JLPT N1",version:1,files:["n1/vocab.js","n1/kanji.js","n1/grammar.js"],counts:{vocab:2695,kanji:1232,grammar:0},sizeKB:0,available:false,hash:null},
   {id:"dict-common",kind:"dict",title:"Wörterbuch (häufige Wörter)",version:2,files:["dict-common/0.js","dict-common/1.js"],entries:22639,sizeKB:3003,available:true,hash:"6a47d2cec3557474dc8f9531dace7dc084d96ab04c94a5bc831cf6c789224936"},

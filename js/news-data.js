@@ -7,6 +7,13 @@
 (function (App) {
   App.NEWS = [
     {
+      id: '2026-12-26-gleich-geschrieben', date: '26. Dezember',
+      items: [
+        { t: 'Gleich geschrieben, anderes Wort', d: 'そば „neben“ und そば „Nudeln“ bleiben zwei Vokabeln, auch wenn du eine Sicherung auf einem neuen Gerät einspielst. Dein Lernstand bleibt bei beiden.' },
+        { t: 'Fehlende Wörter in N4 und N3', d: '～月 „… Monate“ und 一時 „eine Zeit lang“ sind jetzt dabei. Sie kommen beim nächsten Start von selbst dazu.' },
+      ],
+    },
+    {
       id: '2026-12-26-themenseiten', date: '26. Dezember',
       items: [
         { t: 'Genki: Themenseiten zum Abfragen', d: 'Bahnhof, Supermarkt, Arzt, Bank, Hotel, Friseur: 90 Wörter der „Useful Expressions“-Seiten sind jetzt Vokabeln ihrer Lektion, zu lernen über Einstufen oder „Neue lernen“.' },

@@ -606,7 +606,7 @@ if (window.AbortController && window.AbortSignal && !AbortSignal.timeout) {
     let created = 0;
     (window.SEED || []).forEach((raw, i) => { if (raw) ORD.set(raw.id, i); });
     const first = await genkiFirst(deleted);
-    const absorbed = await absorbPackItems(deleted, first.seeds);
+    const absorbed = await absorbPackItems(deleted, first);
     const fromImport = await absorbImported(deleted);
     for (const raw of (window.SEED || [])) {
       if (!raw || !raw.id || deleted.has(raw.id)) continue;
@@ -647,19 +647,19 @@ if (window.AbortController && window.AbortSignal && !AbortSignal.timeout) {
   // Seed-Eintrag übernimmt Paket-Kennung und Niveau (tag); führt ein berührter Paket-Eintrag das Wort schon,
   // wird der Seed-Eintrag wie ein gelöschter behandelt (deleted + meta.deletedSeeds). Regeln: App.planSeedAbsorb.
   // Vokabeln, die wirklich dasselbe Wort sind, übernimmt vorher schon genkiFirst – auch berührte.
-  // done: Genki-IDs, die schon einen gelernten Paket-Eintrag übernehmen (genkiFirst)
-  async function absorbPackItems(deleted, done) {
+  // first: Plan von genkiFirst – seeds: Genki-IDs, die schon einen gelernten Paket-Eintrag übernehmen · map: diese Einträge
+  async function absorbPackItems(deleted, first) {
     const none = { tag: new Map(), changed: false };
     if (!App.planSeedAbsorb || !App.allRefs) return none;
     let hasPack = false;
     for (const it of S.items.values()) if (it._pack) { hasPack = true; break; }
     if (!hasPack) return none;
-    const fresh = (window.SEED || []).filter((raw) => raw && raw.id && !deleted.has(raw.id) && !S.items.has(raw.id) && !(done && done.has(raw.id)));
+    const fresh = (window.SEED || []).filter((raw) => raw && raw.id && !deleted.has(raw.id) && !S.items.has(raw.id) && !first.seeds.has(raw.id));
     if (!fresh.length) return none;
     // „berührt“ weiter gefasst als beim Paket-Entfernen: hier löscht die App von sich aus, also bleibt auch stehen,
     // worauf Tagebuch, Antworten oder Verknüpfungen zeigen und woran eine Datei hängt (App.allRefs)
     const all = Array.from(S.items.values());
-    const r = App.planSeedAbsorb(fresh, all, { srs: S.srs, sessionRefs: App.allRefs(all, S.files.values()) });
+    const r = App.planSeedAbsorb(fresh, all, { srs: S.srs, sessionRefs: App.allRefs(all, S.files.values()), moving: new Set(Object.keys(first.map)) });
     await skipSeeds(deleted, r.skip);
     if (r.del.length) {
       // nicht über App.deleteItem: der Nutzer hat nichts gelöscht (kein Eintrag in meta.deletedPackItems)

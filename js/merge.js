@@ -12,8 +12,13 @@
   // Lesung oder wenn eine Seite keine Kana hat), (3) gleiche Lesung mit mind. einer Seite ohne Kanji - Regel 3
   // greift nur, wenn die Lesung innerhalb des Pakets eindeutig ist (sonst: ambiguousReading=true, kein Treffer)
   // und nichts auf zwei verschiedene Wörter hindeutet (sameWord): 鳴る ist nicht なる, ～やすい nicht 安い
-  // Paket- und Genki-Wort, die gleich geschrieben werden, aber verschiedene Wörter sind: nie zusammenlegen
-  const HOMONYMS = { 'v-n5-396aa1a8': 'v-g15-soba' }; // そば: neben – Buchweizennudeln
+  // Paket- und Genki-Wort, die gleich geschrieben werden, aber verschiedene Wörter sind: nie zusammenlegen.
+  // Neue Paare meldet der Wächter in tests/content-merge.test.mjs
+  const HOMONYMS = {
+    'v-n5-396aa1a8': 'v-g15-soba', // そば: neben – Buchweizennudeln
+    'v-n4-e6de4703': 'v-g20-tsuki', // ～月: … Monate (Dauer) – 月: der Mond
+    'v-n3-8e64893f': 'p-uhr-1', // 一時: eine Zeit lang – 1 Uhr
+  };
   App.homonyms = (a, b) => HOMONYMS[a.id] === b.id || HOMONYMS[b.id] === a.id;
   const hasTilde = (it) => /[〜～~]/.test(String(it.kana || '') + String(it.kanji || ''));
   const sameWord = (packItem, ex) => {
@@ -323,7 +328,8 @@
   //   del  – IDs unberührter Paket-Einträge (App.isRemovable), die dem Seed-Eintrag weichen
   //   tag  – Seed-ID → { packs, level }: was der Seed-Eintrag dafür übernimmt (als wäre er zuerst da gewesen)
   //   skip – Seed-IDs, die nicht angelegt werden, weil ein berührter Paket-Eintrag (Lernstand, bearbeitet,
-  //          markiert, in einer Stunde verwendet) dasselbe Wort schon führt
+  //          markiert, in einer Stunde verwendet) dasselbe Wort schon führt. Geht der Paket-Eintrag selbst gerade in einem
+  //          anderen Genki-Eintrag auf (ctx.moving), zählt er nicht: 聞く „fragen“ fehlte sonst neben 聞く „hören“
   // Treffen mehrere Paket-Einträge denselben Seed-Eintrag, genügt ein berührter, damit er übersprungen wird.
   // Ausnahme Grammatik (type 'grammar'): nie skip. Ein berührter Paket-Eintrag bleibt, der Genki-Eintrag wird
   // trotzdem angelegt (ohne tag deswegen); unberührte Treffer werden wie sonst aufgenommen (del + tag).
@@ -348,6 +354,7 @@
 
     const hits = new Map(); // Seed-ID → treffende Paket-Einträge (in Bestands-Reihenfolge)
     packItems.forEach((p) => {
+      if (ctx.moving && ctx.moving.has(p.id)) return;
       const ambiguousReading = p.type === 'vocab' && readingCounts.get(reading(p)) > 1;
       findMatches(p, freshSeeds, p._pack, ambiguousReading).forEach((s) => {
         if (!hits.has(s.id)) hits.set(s.id, []);
@@ -576,18 +583,26 @@
   // Paket-Vokabeln, die es im Bestand auch als Ausdruck gibt (Wochentage, Zeitwörter, Farben …): alte ID → ID des
   // Ausdrucks, für App.planSeedCleanup. Betrifft Pakete, die eingespielt wurden, bevor diese Wörter nur noch bei den
   // Ausdrücken standen – planMerge räumt sie erst beim Aktualisieren des Pakets weg, und nur ohne Lernstand.
+  // Ein Ausdruck ohne „〜“ geht vor (前 „vorne“ vor 〜前 „vor 3 Uhr“); nur einer mit „〜“ zählt nicht, wenn eine Vokabel
+  // von anderswo das Wort führt (目 „Auge“ ist nicht 〜目 „der wievielte“).
   App.packPhraseMap = (items) => {
-    const phrases = new Map();
+    const phrases = new Map(); // Schlüssel → Ausdrücke in Bestands-Reihenfolge
+    const vocab = new Set();
+    const tilde = (it) => /[〜～~]/.test(it.type === 'phrase' ? String(it.jp || '') : String(it.kana || '') + String(it.kanji || ''));
     for (const ex of items) {
-      if (!ex || ex.type !== 'phrase') continue;
-      phraseKeys(ex).forEach((k) => { if (!phrases.has(k)) phrases.set(k, ex.id); });
+      if (!ex) continue;
+      if (ex.type === 'vocab' && !ex._pack && !tilde(ex)) vocab.add(App.vocabKey(ex));
+      if (ex.type === 'phrase') phraseKeys(ex).forEach((k) => { if (!phrases.has(k)) phrases.set(k, []); phrases.get(k).push(ex); });
     }
     const map = {};
     if (!phrases.size) return map;
     for (const it of items) {
       if (!it || it.type !== 'vocab' || !it._pack || it._edited) continue;
-      const to = phrases.get(App.vocabKey(it));
-      if (to) map[it.id] = to;
+      const key = App.vocabKey(it);
+      const hits = (phrases.get(key) || []).filter((ex) => !App.homonyms(it, ex));
+      const same = hits.find((ex) => tilde(ex) === tilde(it));
+      const to = same || (vocab.has(key) && !tilde(it) ? null : hits[0]);
+      if (to) map[it.id] = to.id;
     }
     return map;
   };
