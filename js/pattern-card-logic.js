@@ -67,7 +67,8 @@
   };
 
   // ---------- Verb-Muster ----------
-  const usesOf = (it) => (it && it.type === 'vocab' && Array.isArray(it.use) ? it.use.filter((u) => u && u.jp && u.jp.includes('|') && u.de) : []);
+  // Nur Verben: Muster anderer Wörter (一面|の|雪) werden angezeigt, aber nicht abgefragt
+  const usesOf = (it) => (it && it.type === 'vocab' && (!it.pos || it.pos === 'verb') && Array.isArray(it.use) ? it.use.filter((u) => u && u.jp && u.jp.includes('|') && u.de) : []);
   // Karte zum Verb: { pat: { jp (mit |), de } } oder das Verb unverändert (kein Muster)
   const verbVariant = (it, rnd = Math.random) => {
     const us = usesOf(it);

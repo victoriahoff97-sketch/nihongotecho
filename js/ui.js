@@ -197,12 +197,14 @@
   // Schutz bei altem index.html (ohne js/accent.js): keine Kurve statt Absturz
   App.accentHtml = App.accentHtml || (() => '');
   App.speakBtn = (text, cls = 'sm') => JP.canSpeak() ? `<button class="icon-btn ${cls}" data-speak="${esc(text)}" title="Vorlesen">${icon('speak')}</button>` : '';
-  // Mit welchen Partikeln ein Verb steht (it.use, siehe JP.useRuby); compact = ohne Überschrift, für die Karteikarte
+  // Mit welchen Partikeln ein Verb steht (it.use, siehe JP.useRuby) bzw. wie man ein anderes Wort verwendet (App.usage);
+  // compact = ohne Überschrift, für die Karteikarte
+  App.usesOf = (it) => (App.usage ? App.usage.of(it) : (Array.isArray(it.use) ? it.use : []).filter((u) => u && u.jp));
   App.useHtml = (it, compact) => {
-    const list = Array.isArray(it.use) ? it.use.filter((u) => u && u.jp) : [];
+    const list = App.usesOf(it);
     if (!list.length) return '';
     const rows = list.map((u) => `<div class="use-row"><span class="use-jp" lang="ja">${JP.useRuby(u.jp)}</span><span class="use-de">${u.de || u.en ? esc(u.de || u.en) : u.src === 'satz' ? '<span class="muted">aus deinem Beispielsatz</span>' : ''}</span></div>`).join('');
-    return `${compact ? '' : '<div class="section-title">Partikeln</div>'}<div class="use-list${compact ? ' compact' : ''}">${rows}</div>`;
+    return `${compact ? '' : `<div class="section-title">${!App.usage || App.usage.isVerb(it) ? 'Partikeln' : 'So verwendet man es'}</div>`}<div class="use-list${compact ? ' compact' : ''}">${rows}</div>`;
   };
   // tools: weitere Knöpfe neben dem Vorlesen (nur Text – als map-Rückruf kommen hier Index und Liste an)
   App.exampleHtml = (ex, _i, _all, tools) => {

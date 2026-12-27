@@ -553,7 +553,11 @@
   const FORMS = {};
   // Partikel-Muster im Formular: als Klartext „人に会う = jemanden treffen“, eine Zeile je Muster
   const useLine = (u) => `${JP.plain(JP.useText(u.jp))}${u.de ? ' = ' + u.de : ''}`;
-  const useLines = (it) => (Array.isArray(it.use) ? it.use : []).filter((u) => u && u.jp).map(useLine).join('\n');
+  const useLines = (it) => App.usesOf(it).map(useLine).join('\n');
+  // Beschriftung des Felds: Verben „Mit Partikel“, alle anderen Wörter „So verwendet man es“
+  const useLabel = (pos) => (pos === 'verb'
+    ? { t: 'Mit Partikel', ex: '人に会う = jemanden treffen' }
+    : { t: 'So verwendet man es', ex: '一面の雪 = alles voller Schnee' });
   // Lesung eines Nomens im Muster: aus den eigenen Vokabeln, sonst die üblichen Platzhalter
   const useLookup = (w) => { const hit = App.itemsOf('vocab').find((x) => x.kanji === w && x.kana); return hit ? hit.kana.replace(/[〜～]/g, '') : ({ 人: 'ひと', 物: 'もの', 所: 'ところ', 何: 'なに' })[w] || ''; };
   // Feld lesen: unveränderte Zeilen behalten ihre Notation, geänderte werden neu zerlegt. Geändert oder geleert = useHand,
@@ -561,7 +565,7 @@
   const readUse = (root, it) => {
     const ta = root.querySelector('[name=vuse]');
     if (!ta) return;
-    const old = (Array.isArray(it.use) ? it.use : []).filter((u) => u && u.jp);
+    const old = root._use || []; // Stand beim Öffnen, auch Muster aus der Tabelle (App.usage)
     const before = old.map(useLine).join('\n');
     const now = ta.value.split('\n').map((l) => l.trim()).filter(Boolean);
     if (now.join('\n') === before.split('\n').map((l) => l.trim()).filter(Boolean).join('\n')) return; // nichts geändert
@@ -571,7 +575,7 @@
       if (keep) { const k = { jp: keep.jp, de: keep.de || '' }; return k; }
       const i = l.search(/[=＝]/);
       const jp = (i < 0 ? l : l.slice(0, i)).trim(), de = i < 0 ? '' : l.slice(i + 1).trim();
-      return { jp: JP.useParse(jp, verb, useLookup), de };
+      return { jp: it.pos === 'verb' ? JP.useParse(jp, verb, useLookup) : App.usage.parse(jp, verb, useLookup), de };
     }).filter((u) => u.jp);
     it.useHand = true;
   };
@@ -591,8 +595,8 @@
       <div class="two"><div class="field"><label>Deutsch *</label>${App.fieldBox(`<input class="input" name="de" value="${esc(it.de || '')}" placeholder="z. B. essen / die Schule">`, 'de-DE')}<div class="de-alts" data-de-alts hidden></div></div>
       <div class="field full-only"><label>Wortart</label><div class="row" style="gap:10px;flex-wrap:nowrap"><select class="input" name="pos" style="flex:1;min-width:0"><option value="">–</option>${Object.entries(App.POS).map(([k, l]) => `<option value="${k}" ${it.pos === k ? 'selected' : ''}>${l}</option>`).join('')}</select>
         <label class="row small" style="gap:6px;flex-wrap:nowrap;white-space:nowrap;cursor:pointer" title="Zusätzlich zur Wortart: Lautwort wie ドキドキ, わくわく (オノマトペ). Hakt sich beim Eintippen von selbst an."><input type="checkbox" name="kategorie" ${App.ono && (it._existing ? App.ono.has(it) : App.onoIs && App.onoIs(it)) ? 'checked' : ''}> ＋ Onomatopoesie</label></div></div></div>
-      <div class="field full-only" data-vuse-field ${it.pos === 'verb' || (it.use && it.use.length) ? '' : 'hidden'}><label>Mit Partikel <small>eine Zeile je Muster: 人に会う = jemanden treffen · Lesungen ergänzt die App</small></label>
-        <textarea class="input jp-in" name="vuse" rows="2" placeholder="人に会う = jemanden treffen">${esc(useLines(it))}</textarea>
+      <div class="field full-only" data-vuse-field><label><span data-vuse-t>${useLabel(it.pos).t}</span> <small>eine Zeile je Muster: <span data-vuse-ex>${useLabel(it.pos).ex}</span> · Lesungen ergänzt die App</small></label>
+        <textarea class="input jp-in" name="vuse" rows="2" placeholder="${useLabel(it.pos).ex}">${esc(useLines(it))}</textarea>
         ${(it.use || []).some((u) => u && u.src === 'satz') ? '<div class="small muted">Aus deinem Beispielsatz übernommen – du kannst es ändern.</div>' : ''}</div>
       <div class="full-only">${enLevelFields(it)}</div>
       <div class="field full-only"><label>Pitch Accent <small>0 = flach, 1 = Abfall nach der 1. More … · leer = automatisch</small></label><input class="input" name="accent" inputmode="numeric" style="max-width:120px" value="${esc(it.accent ?? '')}" placeholder="auto"></div>
@@ -606,6 +610,7 @@
       bindEx(root);
       if (!it._existing) bindDupeWarn(root, md);
       // Stand vor dem Bearbeiten: daran erkennt read, ob die Satzbau-Angaben bleiben dürfen
+      root._use = App.usesOf(it).map((u) => Object.assign({}, u));
       root._old = it._existing ? { pos: it.pos || '', de: it.de || '', cat: it.cat, n: it.n, v: it.v, a: it.a, t: it.t } : null;
       const form = root.querySelector('.form');
       root.querySelector('[data-form-mode]').onclick = (e) => {
@@ -629,10 +634,15 @@
         else if (/(る|う|く|ぐ|す|つ|ぬ|ぶ|む)$/.test(kana.value) && /^[a-zäöüß]+(en|n)$/.test(de)) pos.value = 'verb';
       });
       root.querySelector('[name=de]').addEventListener('blur', () => { if (!pos.value && /^(der|die|das) /i.test(val(root, 'de'))) pos.value = 'noun'; });
-      // „Mit Partikel“ nur bei Verben (oder wenn schon ein Muster drinsteht)
+      // Muster-Feld: Beschriftung und Beispiel folgen der Wortart
       const vuse = root.querySelector('[data-vuse-field]');
       if (vuse) {
-        const showUse = () => { vuse.hidden = !(pos.value === 'verb' || val(root, 'vuse')); };
+        const showUse = () => {
+          const l = useLabel(pos.value);
+          vuse.querySelector('[data-vuse-t]').textContent = l.t;
+          vuse.querySelector('[data-vuse-ex]').textContent = l.ex;
+          vuse.querySelector('[name=vuse]').placeholder = l.ex;
+        };
         pos.addEventListener('change', showUse);
         kana.addEventListener('blur', showUse);
         root.addEventListener('nt-autofilled', showUse);

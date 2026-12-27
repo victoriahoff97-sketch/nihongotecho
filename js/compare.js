@@ -52,7 +52,7 @@
     } else if (it.type === 'grammar') {
       extra = `<div class="small">${esc(it.summary || '')}</div>`;
     } else {
-      const use = (Array.isArray(it.use) ? it.use : []).filter((u) => u && u.jp).slice(0, 2);
+      const use = App.usesOf(it).slice(0, 2);
       const ex = (it.examples || []).find((x) => x && x.jp);
       extra = use.map((u) => `<div class="cmp-use"><span lang="ja">${JP.useRuby(u.jp)}</span> <span class="muted">${esc(u.de || '')}</span></div>`).join('')
         + (ex ? `<div class="cmp-ex"><div lang="ja">${JP.ruby(ex.jp)}</div><div class="muted">${esc(App.exMeaning(ex))}</div></div>` : '');

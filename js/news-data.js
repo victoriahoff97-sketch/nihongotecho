@@ -7,6 +7,13 @@
 (function (App) {
   App.NEWS = [
     {
+      id: '2026-12-27-wortmuster', date: '27. Dezember',
+      items: [
+        { t: 'So verwendet man es', d: 'Bei gut 300 Wörtern steht jetzt dabei, womit man sie benutzt: 犬が好き, 駅に近い, 全然分からない. Du siehst es im Eintrag und auf der Rückseite der Karteikarte.' },
+        { t: 'Muster selbst eintragen', d: 'Fehlt es bei einem Wort? Vokabel bearbeiten, oben „Ausführlich“ wählen und bei „So verwendet man es“ eine Zeile schreiben, zum Beispiel: 一面の雪 = alles voller Schnee.' },
+      ],
+    },
+    {
       id: '2026-12-27-tal', date: '27. Dezember',
       items: [
         { t: 'Ein Tal für jede Jahreszeit', d: 'Der Kasten mit „Jetzt wiederholen“ zeigt jetzt ein gemaltes japanisches Tal. Jeden Monat sieht es anders aus: Schnee, Kirschblüte, Sommergrün, Herbstlaub.' },

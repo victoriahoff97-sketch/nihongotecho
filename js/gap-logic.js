@@ -116,7 +116,8 @@
         out.push({ kind, jp, de: de || '', id: it.id, segs: kind === 'muster' ? pick(segs).map((x) => (x.g ? Object.assign(x, { soft: [] }) : x)) : pick(segs) });
       };
       for (const ex of Array.isArray(it.examples) ? it.examples : []) if (ex && ex.jp) add('satz', ex.jp, ex.de, fromSentence(ex.jp));
-      for (const u of Array.isArray(it.use) ? it.use : []) if (u && u.jp && u.jp.includes('|')) add('muster', u.jp, u.de, fromPattern(u.jp));
+      // Muster nur bei Verben: bei anderen Wörtern sind sie zum Nachlesen da, nicht zum Abfragen
+      for (const u of Array.isArray(it.use) && (!it.pos || it.pos === 'verb') ? it.use : []) if (u && u.jp && u.jp.includes('|')) add('muster', u.jp, u.de, fromPattern(u.jp));
     }
     return out;
   };

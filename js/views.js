@@ -987,6 +987,7 @@
           <dt>Aktiv <small class="muted" style="font-weight:400">Deutsch → Japanisch</small></dt><dd>${(() => { const ast = App.activeStatus(it); return `<div class="seg" data-ast>${App.statusChoices(it).map(([k, s]) => `<button class="${ast === k ? 'on' : ''}" data-v="${k}" style="color:${s.color}">${s.dot} ${s.label}</button>`).join('')}</div>
             <div class="small muted" style="margin-top:4px">${App.activeNote(it)}</div>`; })()}</dd></dl></div>
         ${App.nuanceBox(it)}
+        ${App.useHtml(it)}
         ${App.attachmentsHtml(it)}</div>${App.sideAside(App.relatedHtml(it))}</div></div>`;
     App.hydrateThumbs(view);
     view.querySelector('[data-vst]').onclick = async (e) => { const b = e.target.closest('[data-v]'); if (b && !App.statusIs(it, b.dataset.v)) { const snap = App.srsSnap([it.id]); await App.setCheck(it.id, b.dataset.v); App.undoToast('Lernstand: ' + App.statusInfo(it, b.dataset.v).label, snap, () => App.render(true)); App.render(true); } };
