@@ -7,6 +7,12 @@
 (function (App) {
   App.NEWS = [
     {
+      id: '2026-12-27-satzsuche', date: '27. Dezember',
+      items: [
+        { t: 'Beispielsätze passen besser', d: 'Satzvorschläge beim Eintragen enthalten jetzt wirklich dein Wort. Bei 舞う (wirbeln) kommt also kein お見舞い (Krankenbesuch) mehr.' },
+      ],
+    },
+    {
       id: '2026-12-27-wortmuster', date: '27. Dezember',
       items: [
         { t: 'So verwendet man es', d: 'Bei gut 300 Wörtern steht jetzt dabei, womit man sie benutzt: 犬が好き, 駅に近い, 全然分からない. Du siehst es im Eintrag und auf der Rückseite der Karteikarte.' },

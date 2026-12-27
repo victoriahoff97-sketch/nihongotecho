@@ -30,19 +30,58 @@
     い: 'いくかけさ', う: 'うわいえおっ', く: 'くかきけこいっ', ぐ: 'ぐがぎげごい', す: 'すさしせそ', つ: 'つたちてとっ',
     ぬ: 'ぬなにねのん', ぶ: 'ぶばびべぼん', む: 'むまみめもん', る: 'るらりれろっまてたなよずちせさ',
   };
-  const contains = (word, text, kana) => {
-    if (!word) return false;
-    if (text.includes(word)) return true;
-    if (!reHasKanji.test(word)) return toHira(text).includes(toHira(word)) || (!!kana && toHira(kana).includes(toHira(word)));
-    if (/.する$/.test(word)) return text.includes(word.slice(0, -2)); // 勉強する → 勉強します, 勉強を…
-    const ends = ENDINGS[word.slice(-1)];
-    if (!ends) return false;
-    const stem = word.slice(0, -1);
-    for (let i = text.indexOf(stem); i >= 0; i = text.indexOf(stem, i + 1)) {
-      const nx = text[i + stem.length];
-      if (nx && ends.includes(nx)) return true;
+  // Steckt die Fundstelle in einem längeren Wort (舞う in 見舞い, 振る舞う, 舞い上がる)? Dann hat der Satz mit dem Wort nichts zu tun.
+  // 1. Lesungsgruppen: Tatoeba liest Zusammengesetztes am Stück (見舞[みま]い, 似合[にあ]う, 本当[ほんとう]) – die Grenze liegt mitten in der Gruppe
+  const reGroup = new RegExp('\\{([^}]+)\\}\\[[^\\]]*\\]|([' + KANJI + ']+)\\[[^\\]]*\\]', 'g');
+  const insideGroups = (furi, text) => {
+    const inner = new Set(); // Stellen im Text, die mitten in einer Gruppe liegen
+    let plain = '', last = 0;
+    for (const m of String(furi ?? '').matchAll(reGroup)) {
+      plain += furi.slice(last, m.index);
+      const base = m[1] || m[2];
+      for (let i = 1; i < base.length; i++) inner.add(plain.length + i);
+      plain += base;
+      last = m.index + m[0].length;
     }
-    return false;
+    return plain + String(furi ?? '').slice(last) === text ? inner : new Set();
+  };
+  // 2. Verben hinter einem ます-Stamm (落ち込む, 浮かび上がる) oder hinter っ/ん (引っ越す, 踏ん張る)
+  const EI = 'いきぎしじちびみりえけげせねべめれ';
+  const reStemBefore = new RegExp('[' + KANJI + '](?:[まかがざつとなさわ]?[' + EI + ']|[っん])$');
+  const reFreeBefore = /(?:少し|但し|若し|余り|独り|同じ)$/; // eigene Wörter, die nur so aussehen
+  // 3. feste Verbindungen, die weder Gruppe noch Muster verrät
+  const FIXED = ['振る舞', '揺さ振', '間に合', '気に入', '気が付', '手に入', '役に立', '身に付', '身に着', '上手く行'];
+  // 4. ます-Stamm des Wortes, direkt gefolgt von einem Kanji (舞い上がる, 付き合う, 帰り道) – außer bei
+  // 始める, 終わる, 続ける, 過ぎる und 方: da behält das Verb seine Bedeutung (食べ過ぎる, 読み方)
+  const reStemEnd = /[いきぎしちびみり]/;
+  const reNextWord = new RegExp('^(?![始終続過方])[' + KANJI + ']');
+  const partOfLonger = (text, i, stem, verb, inner) => {
+    const end = i + stem.length;
+    if (inner.has(i) || inner.has(end)) return true;
+    if (!verb) return false;
+    const before = text.slice(0, i);
+    if (FIXED.some((f) => f.length > stem.length && f.endsWith(stem) && (before + stem).endsWith(f))) return true;
+    if (reStemBefore.test(before) && !reFreeBefore.test(before)) return true;
+    return reStemEnd.test(text[end] || '') && reNextWord.test(text.slice(end + 1));
+  };
+
+  // furi: der Satz in App-Notation (漢字[かな]); ohne sie fehlt nur die Prüfung über die Lesungsgruppen
+  const contains = (word, text, kana, furi) => {
+    if (!word) return false;
+    if (!reHasKanji.test(word)) return text.includes(word) || toHira(text).includes(toHira(word)) || (!!kana && toHira(kana).includes(toHira(word)));
+    const inner = insideGroups(furi, text);
+    const hit = (stem, verb, ok) => {
+      for (let i = text.indexOf(stem); i >= 0; i = text.indexOf(stem, i + 1)) {
+        if (ok(text[i + stem.length]) && !partOfLonger(text, i, stem, verb, inner)) return true;
+      }
+      return false;
+    };
+    if (/.する$/.test(word)) return hit(word.slice(0, -2), false, () => true); // 勉強する → 勉強します, 勉強を…
+    const ends = ENDINGS[word.slice(-1)];
+    if (!ends) return hit(word, false, () => true);
+    // Wortende selbst zählt immer (auch 見舞い, das kein Adjektiv ist); い-Wörter dürfen hinter allem stehen (高い山)
+    const last = word.slice(-1);
+    return hit(word.slice(0, -1), last !== 'い', (nx) => !!nx && (nx === last || ends.includes(nx)));
   };
 
   // Satz der Schnittstelle → { id, jp, kana, furi, de | en, src }; null ohne Übersetzung in der Sprache.
@@ -65,7 +104,7 @@
     for (const s of data || []) {
       if (!s || !s.text || seen.has(s.id) || s.text.length > MAX_LEN) continue;
       const ex = toExample(s, lang);
-      if (!ex || !contains(word, s.text, ex.kana)) continue;
+      if (!ex || !contains(word, s.text, ex.kana, ex.furi)) continue;
       seen.add(s.id);
       out.push(ex);
     }
@@ -85,10 +124,13 @@
       pool.push(...pick(j.data, word, lang, seen));
     };
     const more = async (n) => {
-      for (let tries = 0; pool.length < n && tries < 4; tries++) {
-        if (next) { await page(); continue; }
-        if (lang === 'deu' && !given && !pool.length) { lang = 'eng'; next = searchUrl(word, lang); continue; }
-        break;
+      // höchstens 4 Seiten je Sprache und Aufruf
+      for (let tries = 0; pool.length < n;) {
+        if (next) {
+          if (tries++ >= 4) break;
+          await page();
+        } else if (lang === 'deu' && !given && !pool.length) { lang = 'eng'; next = searchUrl(word, lang); tries = 0; }
+        else break;
       }
       const out = pool.splice(0, n);
       given += out.length;
