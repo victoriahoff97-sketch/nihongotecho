@@ -441,7 +441,7 @@
       ${App.welcome.card()}
       <div data-backup-home>${App.backup.homeCard({ noRestoreHint: !!App.welcome.card() })}</div>
       ${genkiCard}
-      <section class="hh-hero" data-hh-hero><span class="hh-wm" lang="ja">今</span>${ringSvg(r)}<div class="hh-side">${side}</div><button type="button" class="fc-btn hh-fc" data-forecast title="Prognose: die nächsten 7 Tage" aria-label="Prognose für die nächsten 7 Tage">${icon('chart')}</button></section>
+      <section class="hh-hero" data-hh-hero>${App.seasonLogic.layer(new Date())}${ringSvg(r)}<div class="hh-side">${side}</div><button type="button" class="fc-btn hh-fc" data-forecast title="Prognose: die nächsten 7 Tage" aria-label="Prognose für die nächsten 7 Tage">${icon('chart')}</button></section>
       <section class="hh-week" data-hh-week>${App.dayCheck && App.dayCheck.reviewWeek ? App.dayCheck.reviewWeek() : ''}</section>
       <nav class="hh-list" data-hh-list aria-label="Schnell üben">
         ${row(`<span class="hh-ic">${icon('thought')}</span>`, 'Forum', '<span class="forum-dot hh-new" hidden>neu</span>', { extra: 'data-action="forum"' })}
@@ -527,7 +527,7 @@
     // 今日-Leiste unten im Startkasten (js/daycheck.js) – früher eine eigene Karte unten rechts
     const dayStrip = App.dayCheck.strip();
     const blocks = {
-      hero: `<div class="hero"><div class="big-jp">日本語</div>
+      hero: `<div class="hero">${App.seasonLogic.layer(new Date())}
         ${pDone && !vacation ? '<h1>Für heute geschafft! <span lang="ja">お疲れ様！</span></h1>' : `<h1 lang="ja">${greet}${name ? '、' + esc(name) + 'さん' : ''}！</h1>`}
         ${vacation ? `<p>${App.pause.heroText()}</p>
         <div class="row">${App.pause.heroButton()}<a class="btn" href="#/ueben/karten">${icon('practice')} Karteikarten</a>${kanaBtn}</div>${dayStrip}</div>` : `<p>${pDone ? pDoneLine() : pst && due ? pLine() : due ? `Heute: <b>${due} ${due === 1 ? 'Karte' : 'Karten'}</b> – ${dueQ.map((x) => (x.kind === 'gram' ? `<span lang="ja">文</span> ${x.n}` : `${x.n} ${x.n === 1 ? x.one : x.label}`)).join(' · ')}` : `Für heute ist alles wiederholt${next ? ' – wenn du magst, ist Zeit für neue Karten.' : '.'}`}</p>

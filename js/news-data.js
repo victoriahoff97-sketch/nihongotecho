@@ -7,6 +7,12 @@
 (function (App) {
   App.NEWS = [
     {
+      id: '2026-12-27-tal', date: '27. Dezember',
+      items: [
+        { t: 'Ein Tal für jede Jahreszeit', d: 'Der Kasten mit „Jetzt wiederholen“ zeigt jetzt ein gemaltes japanisches Tal. Jeden Monat sieht es anders aus: Schnee, Kirschblüte, Sommergrün, Herbstlaub.' },
+      ],
+    },
+    {
       id: '2026-12-27-tagespensum', date: '27. Dezember',
       items: [
         { t: 'Tagespensum: weniger auf einmal', d: 'Zu viele Wiederholungen? Unter Einstellungen › Lernen einschalten: Dann kommen täglich nur die 25 dringendsten Wörter dran, dazu Zeichen und Grammatik.' },

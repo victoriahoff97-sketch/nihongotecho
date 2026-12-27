@@ -652,13 +652,24 @@ a.ref[href^="#/ausdruecke/"] { --sec: var(--matcha); --sec-soft: var(--matcha-so
   background: linear-gradient(120deg, #2b3a63 0%, #3c3163 55%, #8a3a4a 100%); color: #fff; box-shadow: var(--shadow-lg);
 }
 .hero h1 { font-size: 30px; font-weight: 800; }
-.hero p { opacity: .85; margin: 8px 0 18px; max-width: 640px; }
-.hero .big-jp { position: absolute; right: 24px; top: -10px; font-family: var(--font-kanji); font-size: 170px; opacity: .12; line-height: 1; pointer-events: none; }
-.hero .btn { background: rgba(255,255,255,.15); border-color: rgba(255,255,255,.25); color: #fff; }
-.hero .btn:hover { background: rgba(255,255,255,.25); }
+.hero p { margin: 8px 0 18px; max-width: 640px; }
+.hero h1, .hero p { text-shadow: 0 1px 8px rgba(12,14,40,.6); }
+/* Gemaltes Tal im Startkasten (js/season-logic.js): Bild je Monat, darüber links ein dunkler Schleier, damit Text und Knöpfe lesbar bleiben.
+   Schleier in px statt %: der Text ist immer gleich breit, auf schmalen Geräten liegt er dann über dem ganzen Bild. */
+.tal { position: absolute; inset: 0; background-size: cover; background-position: 50% 72%; pointer-events: none; }
+.tal::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(20,24,56,.82) 0, rgba(24,28,62,.68) 330px, rgba(26,30,66,.46) 520px, rgba(28,32,70,.14) 700px, rgba(28,32,70,0) 820px); }
+.hero > .tal { left: -6%; right: -6%; }
+.hero > .tal::after { left: 5.36%; }
+.hero > :not(.tal) { position: relative; }
+.hero .btn { background: rgba(18,22,52,.5); border-color: rgba(255,255,255,.38); color: #fff; backdrop-filter: blur(5px); -webkit-backdrop-filter: blur(5px); }
+.hero .btn:hover { background: rgba(18,22,52,.68); }
+/* Hochformat: der Text geht über die ganze Breite – überall gleich leicht abdunkeln statt links fast schwarz */
+@media (max-width: 1000px) { .hero > .tal::after { background: linear-gradient(180deg, rgba(20,24,56,.66) 0, rgba(24,28,62,.54) 100%); } }
+:root[data-theme="dark"] .tal { filter: brightness(.82); }
 .pensum-more { border: 0; padding: 0; background: none; color: inherit; font: inherit; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .hh-fin { font-size: 18px; font-weight: 800; }
 .hero .btn.solid { background: #fff; color: #2b3a63; }
+.hero .btn.solid:hover { background: #eef0f8; }
 .hero p a { color: inherit; font-weight: 700; }
 /* Prognose: kleines Diagramm-Icon im Hero, Popup mit Balken je Tag */
 .fc-btn { display: inline-flex; vertical-align: middle; margin-left: 8px; padding: 3px; border: 0; border-radius: 8px; background: none; color: inherit; opacity: .7; cursor: pointer; }
@@ -1456,7 +1467,6 @@ html.kb-open .mv-split.on.mv-narrow > .mv-side { top: auto; height: calc(var(--v
   .type-picker { grid-template-columns: repeat(2, 1fr); }
   .session-card { grid-template-columns: 60px 1fr; }
   .session-card > :last-child { display: none; }
-  .hero .big-jp { font-size: 110px; }
 }
 @media (pointer: coarse) {
   .btn { min-height: 48px; }
@@ -2729,19 +2739,21 @@ body.has-handy-bar #toasts { bottom: calc(76px + env(safe-area-inset-bottom)); }
 body.has-handy-bar .tour-resume { bottom: calc(72px + env(safe-area-inset-bottom)); }
 /* Handy-Startseite (homeHandy in js/views.js) */
 .hh-home { display: flex; flex-direction: column; }
-.hh-hero { position: relative; overflow: hidden; display: flex; align-items: center; gap: 16px; padding: 18px 18px; border-radius: 18px; color: #fff; background: linear-gradient(120deg, #2b3a63 0%, #3c3163 55%, #8a3a4a 100%); box-shadow: var(--shadow); }
-.hh-wm { position: absolute; right: -6px; top: -22px; font-family: var(--font-kanji); font-size: 110px; line-height: 1; opacity: .12; pointer-events: none; }
-.hh-ring { width: 96px; height: 96px; flex: none; }
+.hh-hero { position: relative; overflow: hidden; display: flex; align-items: center; gap: 16px; min-height: 176px; padding: 18px 18px; border-radius: 18px; color: #fff; background: linear-gradient(120deg, #2b3a63 0%, #3c3163 55%, #8a3a4a 100%); box-shadow: var(--shadow); }
+.hh-hero > .tal { top: -39%; bottom: -11%; background-position: 50% 100%; }
+.hh-hero > .tal::after { background: linear-gradient(90deg, rgba(20,24,56,.66) 0, rgba(24,28,62,.5) 60%, rgba(28,32,70,.2) 100%); }
+.hh-ring { position: relative; width: 96px; height: 96px; flex: none; }
 .hh-ring .hh-track, .hh-ring .hh-arc { fill: none; stroke-width: 11; }
 .hh-ring .hh-track { stroke: rgba(255,255,255,.2); }
 .hh-ring .hh-arc { stroke: #fff; stroke-linecap: round; }
 .hh-ring .hh-num { fill: #fff; font-size: 38px; font-weight: 800; }
 .hh-side { position: relative; display: flex; flex-direction: column; gap: 7px; min-width: 0; flex: 1; }
-.hh-sub { font-size: 14px; opacity: .88; padding-right: 30px; }
+.hh-sub { font-size: 14px; font-weight: 700; padding-right: 30px; }
+.hh-sub, .hh-fin { text-shadow: 0 1px 6px rgba(10,12,40,.9); }
 .hh-btn { align-self: flex-start; background: #fff; color: #2b3a63; border-radius: 999px; padding: 11px 22px; font-weight: 800; font-size: 16px; text-decoration: none; }
 .fc-btn.hh-fc { position: absolute; top: 10px; right: 10px; margin: 0; padding: 6px; opacity: .85; }
 .fc-btn.hh-fc .ico svg { width: 20px; height: 20px; }
-.hh-go .btn { background: rgba(255,255,255,.15); border-color: rgba(255,255,255,.25); color: #fff; }
+.hh-go .btn { background: rgba(18,22,52,.5); border-color: rgba(255,255,255,.38); color: #fff; }
 .hh-list { display: flex; flex-direction: column; margin: 10px 6px 0; }
 .hh-row { display: flex; align-items: center; gap: 14px; min-height: 50px; padding: 0 4px; border: 0; border-bottom: 1px solid var(--line); background: none; font: inherit; font-size: 16px; color: var(--ink); text-decoration: none; text-align: left; cursor: pointer; width: 100%; }
 .hh-row:last-child { border-bottom: 0; }
@@ -2785,8 +2797,8 @@ body.has-handy-bar .tour-resume { bottom: calc(72px + env(safe-area-inset-bottom
 .day-wd .torii-ico .sp1, .ds-wk .torii-ico .sp1 { animation: torii-spark 2.4s ease-in-out infinite; }
 .day-wd .torii-ico .sp2, .ds-wk .torii-ico .sp2 { animation: torii-spark 2.4s ease-in-out 1.2s infinite; }
 @media (prefers-reduced-motion: reduce) { .torii-ico .sp { animation: none !important; } }
-/* 今日-Leiste unten im dunkelblauen Startkasten (js/daycheck.js strip) */
-.day-strip { position: relative; display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 16px -32px -30px; padding: 11px 32px; background: rgba(150,175,255,.13); border-top: 1px solid rgba(255,255,255,.14); }
+/* 今日-Leiste unten im Startkasten (js/daycheck.js strip) */
+.day-strip { position: relative; display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 16px -32px -30px; padding: 11px 32px; background: rgba(18,22,52,.64); border-top: 1px solid rgba(255,255,255,.2); backdrop-filter: blur(9px); -webkit-backdrop-filter: blur(9px); }
 .day-strip .ds-k { font-size: 15px; margin-right: 2px; }
 .day-strip .day-total { font-size: 13px; font-weight: 700; margin-right: 4px; white-space: nowrap; cursor: help; }
 .ds-i { display: inline-flex; align-items: center; gap: 7px; padding: 4px 12px 4px 5px; border-radius: 99px; background: rgba(255,255,255,.10); font-size: 13.5px; font-weight: 700; white-space: nowrap; }
