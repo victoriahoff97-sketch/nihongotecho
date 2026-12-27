@@ -113,11 +113,12 @@
   // Eigene Einträge und Importe tragen kein nd: sie kommen immer sofort in die Lernschlange und verbrauchen nichts.
   W.dayStart = (now) => { const d = new Date(now); d.setHours(0, 0, 0, 0); return d.getTime(); };
   W.newUsed = (srs, day) => { let n = 0; srs.forEach((s) => { if (s && s.nd === day) n++; }); return n; };
-  // Wie viele neue heute noch gehen. dueNow = heute fällige Wiederholungen; ab brake (0 = aus) gibt es heute nichts Neues.
-  W.newBudget = (srs, now, perDay, dueNow, brake) => {
-    const per = Math.max(1, +perDay || 15), used = W.newUsed(srs, W.dayStart(now));
-    const braked = +brake > 0 && dueNow >= +brake;
-    return { perDay: per, used, braked, left: braked ? 0 : Math.max(0, per - used) };
+  // Wie viele neue heute noch gehen. brake = Höchstzahl Wiederholungen am Tag (0 = aus): Neues passt nur, solange weder der Rückstand
+  // (dueNow = heute noch fällig) noch die erwartete Zahl pro Tag (load, W.load) sie erreicht. braked = 'due' | 'load' | ''
+  W.newBudget = (srs, now, perDay, dueNow, brake, load = 0) => {
+    const per = Math.max(1, +perDay || 15), used = W.newUsed(srs, W.dayStart(now)), max = +brake > 0 ? +brake : 0;
+    const braked = !max ? '' : dueNow >= max ? 'due' : load >= max ? 'load' : '';
+    return { perDay: per, used, braked, left: braked ? 0 : Math.max(0, Math.min(per - used, max ? Math.ceil(max - load) : Infinity)) };
   };
   // Platz für eine Karte aus Einstufen → „Lernen“: heute, solange das Budget reicht, sonst der erste Tag mit freiem Platz.
   // Liefert { nd, due } – heute gleich fällig (due = now), später ab Tagesbeginn.
@@ -180,28 +181,37 @@
 
   W.gramDue = (s, now) => !!(App.grammarSrs && App.grammarMix && App.grammarMix.hasTasks(App.grammarTasks, s.id) && App.grammarSrs.isDue(s, now));
   // Fällige Karten insgesamt – der Schwerpunkt blendet bei Kanji die jeweils andere Seite aus
-  W.dueCount = (srs, items, focus, now) => {
-    let n = 0;
+  // each(s, kind) bekommt jede davon: kind = 'read' | 'active' | 'write' | 'gram'
+  W.eachDue = (srs, items, focus, now, each) => {
     const twin = (App.twins ? App.twins() : { of: new Map() }).of; // Zwillings-Ausdruck: zählt nur der Haupteintrag (W.twins)
     srs.forEach((s) => {
       if (twin.has(W.isId(s.id) ? W.itemId(s.id) : s.id)) return;
       if (W.isId(s.id)) {
         // Kana schreiben (js/kana-logic.js): feste Liste ohne Eintrag in der Sammlung, unabhängig vom Kanji-Schwerpunkt
-        if (W.itemId(s.id).startsWith('kana:')) { if (s.due <= now && !W.isKnown(s)) n++; return; }
+        if (W.itemId(s.id).startsWith('kana:')) { if (s.due <= now && !W.isKnown(s)) each(s, 'write'); return; }
         const wi = items.get(W.itemId(s.id));
         // 々 ist kein eigenes Kanji: die Runden blenden es aus (practice.js cardFilter), also auch nicht als fällig zählen
         if (!wi || wi.char === '々' || s.due > now || W.isKnown(s)) return;
         // Vokabeln und Ausdrücke aktiv · Kanji schreiben – andere Einträge (Grammatik …) haben keinen zweiten Lernstand
-        if (W.direct(wi.type) ? W.activeAsked(srs, wi) : wi.type === 'kanji' && focus !== 'read') n++;
+        if (W.direct(wi.type)) { if (W.activeAsked(srs, wi)) each(s, 'active'); } else if (wi.type === 'kanji' && focus !== 'read') each(s, 'write');
         return;
       }
       const it = items.get(s.id);
       // Grammatik-Lernschlange (js/grammar-srs-logic.js): fällige Punkte mit Aufgaben – ein Punkt zählt einmal
-      if (it && it.type === 'grammar') { if (W.gramDue(s, now)) n++; return; }
+      if (it && it.type === 'grammar') { if (W.gramDue(s, now)) each(s, 'gram'); return; }
       if (!it || it.char === '々' || !W.readAsked(it, s) || s.due > now) return;
       if (focus === 'write' && it.type === 'kanji') return;
-      n++;
+      each(s, 'read');
     });
+  };
+  W.dueCount = (srs, items, focus, now) => { let n = 0; W.eachDue(srs, items, focus, now, () => { n++; }); return n; };
+
+  // Was pro Tag auf einen zukommt: jede Karte in der Lernschlange zählt nach ihrem Abstand (1 Tag = voll, 10 Tage = ein Zehntel).
+  // Anders als „gerade offen“ bleibt die Zahl hoch, wenn man viel Frisches lernt und heute schon alles wiederholt hat.
+  // only(kind): nur bestimmte Arten (Tagespensum: Wörter und Zeichen getrennt)
+  W.load = (srs, items, focus, only) => {
+    let n = 0;
+    W.eachDue(srs, items, focus, Infinity, (s, kind) => { if (!only || only(kind)) n += 1 / Math.max(1, s.ivl || 0); });
     return n;
   };
 

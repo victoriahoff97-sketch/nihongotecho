@@ -8,7 +8,10 @@
 
   const log = () => S.settings.dayLog;
   const cfg = () => S.settings.dayGoals; // eigene Ziele (js/daycheck-logic.js D.goals), null = wie am Anfang
-  const goals = () => L.goals(cfg());
+  // Mit Tagespensum (js/pensum-logic.js) ist dessen Zahl das Ziel fürs Wiederholen – cfg() bleibt, was man selbst eingestellt hat
+  const pensum = () => (App.pensum ? App.pensum.size() : 0);
+  const effCfg = () => (pensum() ? Object.assign({}, cfg(), { reviews: pensum() }) : cfg());
+  const goals = () => L.goals(effCfg());
 
   // Japanisch angewendet: ein Tagebucheintrag oder eine Smalltalk-Antwort von heute, in der etwas steht
   const appliedOn = (date) => App.itemsOf('journal').concat(App.itemsOf('answer')).some((it) => it.date === date && App.applyHasContent(it));
@@ -20,7 +23,7 @@
     const lg = S.settings && log();
     if (!lg || !lg.date || closed === lg.date || !(lg.date < App.today())) return;
     closed = lg.date;
-    const next = L.closeHistory(S.settings.dayHistory, lg, cfg(), appliedOn(lg.date), App.today());
+    const next = L.closeHistory(S.settings.dayHistory, lg, effCfg(), appliedOn(lg.date), App.today());
     if (next) await App.saveSettings({ dayHistory: next }, { silent: true });
   };
   // Was heute erledigt ist – für jeden Punkt (eingebaut und eigene)
@@ -167,7 +170,8 @@
   const LEVEL_LABEL = { goal: 'An', off: 'Aus' };
   const LEVEL_TIP = { goal: 'Steht in der Liste und zählt fürs Feuerwerk', off: 'Wird nicht gezeigt' };
   const stepper = (k, text) => `<span class="day-num"><button type="button" class="icon-btn sm" data-day-bump="${k}:-1" aria-label="Weniger">−</button><b>${text}</b><button type="button" class="icon-btn sm" data-day-bump="${k}:1" aria-label="Mehr">+</button></span>`;
-  const editSub = (x, g) => (x.key === 'review' ? stepper('reviews', `${g.reviews} Karten`)
+  const editSub = (x, g) => (x.key === 'review' && pensum() ? `<small>${g.reviews} Karten, dein Tagespensum (Einstellungen › Lernen)</small>`
+    : x.key === 'review' ? stepper('reviews', `${g.reviews} Karten`)
     : x.key === 'listen' ? stepper('listenMin', mins(g.listenMin))
       : `<small>${sub(x.key, g)}</small>`);
   const editRow = (x, g) => `<div class="day-row day-set ${x.level === 'off' ? 'off' : ''}">

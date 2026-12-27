@@ -45,7 +45,7 @@
     const changed = P.shift(recs(), m.n, now);
     const after = new Map(S.srs); changed.forEach((s) => after.set(s.id, s));
     const end = P.dayEnd(now);
-    const heroDue = App.todayParts().reduce((a, x) => a + x.n, 0);
+    const heroDue = App.dueParts().reduce((a, x) => a + x.n, 0);
     const less = W.dueCount(S.srs, S.items, focus(), end) - W.dueCount(after, S.items, focus(), end);
     const left = Math.max(0, heroDue - less);
     const since = m.n === 1 ? 'gestern' : `seit ${WD[new Date(m.from).getDay()]}`;
@@ -81,6 +81,7 @@
     clearTimeout(bootTimer);
     bootTimer = setTimeout(() => {
       if (!S.settings || App.lsGet('skipAsked') === dayKey()) return;
+      if (App.pensum && App.pensum.size()) return; // das Tagespensum fängt den Rückstand auf – Überspringen bleibt über das Symbol möglich
       if (!pause.missed().n) return;
       const home = !location.hash || location.hash === '#' || location.hash === '#/';
       const busy = document.querySelector('.modal-back, .viewer, .mh-show, .flash-stage') || (App.tour && App.tour.active && App.tour.active());

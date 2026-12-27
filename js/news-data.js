@@ -7,6 +7,14 @@
 (function (App) {
   App.NEWS = [
     {
+      id: '2026-12-27-tagespensum', date: '27. Dezember',
+      items: [
+        { t: 'Tagespensum: weniger auf einmal', d: 'Zu viele Wiederholungen? Unter Einstellungen › Lernen einschalten: Dann kommen täglich nur die 25 dringendsten Wörter dran, dazu Zeichen und Grammatik.' },
+        { t: 'Für heute geschafft', d: 'Mit Tagespensum bist du nach deiner Portion fertig, der Rest wartet auf die nächsten Tage. Wie viele Wörter es sind, stellst du selbst ein.' },
+        { t: 'Neues mit Maß', d: 'Neue Karten gibt es nur, solange nicht mehr als 80 Wiederholungen am Tag zusammenkommen. Die Zahl änderst du unter Einstellungen › Lernen, 0 schaltet sie ab.' },
+      ],
+    },
+    {
       id: '2026-12-26-quiz-auswertung', date: '26. Dezember',
       items: [
         { t: 'Kanji-Quiz startet mit einem Tipp', d: 'Oben stellst du ein, was drankommt: „Frei üben“ oder „Lernschlange“, dazu Quelle und Lektion. Ein Tipp auf eine Quizart darunter startet sofort.' },

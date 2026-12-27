@@ -600,7 +600,9 @@
         ${row('sec-kanji', 'Kanji lesen', 'Derselbe Weg: Ungeprüfte holst du mit Einstufen oder „Neue lernen“. Setzt du ein Kanji selbst auf „Lernschlange“, ist es heute dran.')}
         ${row('sec-kanji', 'Kanji schreiben', 'Hat einen eigenen Lernstand. Frei wird ein Kanji, sobald du es lesen kannst („Kann ich“ oder einmal auf der Karte gewusst). Unter „Kanji schreiben“ fängst du mit „Neue schreiben“ an, danach kommt es von selbst wieder.')}
         ${row('sec-grammar', 'Grammatik', 'Du legst einen Punkt auf seiner Seite selbst in die Lernschlange, dann ist er heute mit ein, zwei Aufgaben in „Jetzt wiederholen“ dran. Ab 2 Monaten Abstand heißt es „Kann ich“, danach gibt es alle paar Monate eine kurze Kontrolle – oder du wählst „Nicht mehr abfragen“.')}
-        ${row('sec-practice', 'Neue pro Tag', `Bis zu ${+S.settings.newPerDay || 15} neue Karten am Tag aus Einstufen, „Neue lernen“ und „Neue schreiben“ zusammen. Setzt du beim Einstufen mehr auf „Lernen“, verteilen sie sich auf die nächsten Tage. Eigenes, Importiertes und Grammatik zählen nicht mit.`)}</div></div>
+        ${row('sec-practice', 'Neue pro Tag', `Bis zu ${+S.settings.newPerDay || 15} neue Karten am Tag aus Einstufen, „Neue lernen“ und „Neue schreiben“ zusammen. Setzt du beim Einstufen mehr auf „Lernen“, verteilen sie sich auf die nächsten Tage. Eigenes, Importiertes und Grammatik zählen nicht mit.`)}
+        ${row('sec-practice', 'Höchstens … am Tag', 'Wer viel Neues auf einmal lernt, hat Wochen später sehr viele Wiederholungen am Tag. Deshalb gibt es nichts Neues mehr, sobald zu viel zusammenkäme. Die Grenze stellst du unter Einstellungen › Lernen ein, 0 schaltet sie ab.')}
+        ${row('sec-practice', 'Tagespensum', 'Zum Einschalten unter Einstellungen › Lernen: „Jetzt wiederholen“ bringt dann nur die Wörter, die du am ehesten vergisst, dazu ein paar Zeichen und etwas Grammatik. Der Rest wartet auf die nächsten Tage.')}</div></div>
       <div class="card"><h3>Frei üben</h3><p class="small" style="margin:0">Geht jederzeit und ändert nichts an Lernstand und Terminen: „Meine Lernschlange üben“ nimmt alles, was du gerade lernst, auch wenn heute nichts fällig ist. „Frei üben“ bei den <a href="#/ueben/karten">Karteikarten</a> geht eine beliebige Auswahl durch – auch Grammatik.</p></div></div>`;
   });
 
@@ -610,6 +612,7 @@
     const st = S.settings;
     if (srcEdit >= st.sources.length) srcEdit = -1;
     const vac = App.pause.vacation();
+    const pens = App.pensum.size(); // Tagespensum, 0 = aus (js/pensum-logic.js)
     const es = st.sources[srcEdit];
     view.innerHTML = `<div class="sec-settings"><div class="page-head"><div class="titles"><h1>Einstellungen <span class="jp-title">設定</span></h1><p>Persönliches, wie du lernst, Sicherung und deine Geräte. Inhalte holst und teilst du unter <a href="#/pakete">Pakete</a>.</p></div></div>
       ${App.pwa.card() ? `<div class="card set-top"><div class="set-list">${App.pwa.card()}</div></div>` : ''}
@@ -624,8 +627,10 @@
         ${setRow('Beim Aufdecken vorlesen', setTgl('ttsAuto', st.ttsAuto === 'on', 'on', '', 'Beim Aufdecken vorlesen'), 'Karteikarten lesen das Wort beim Umdrehen einmal vor – wie bei WaniKani. Auch in der Runde mit „Auto“ umschaltbar')}
       </div></div>
       <div class="card"><h3 class="row between">Lernen <a class="btn btn-sm btn-ghost" href="#/lernweg" title="Wo neue Einträge landen und wann etwas als „kann ich“ gilt">${icon('map')} So läuft das Lernen</a></h3><div class="set-list">
-        ${setRow('Neue Karten pro Tag', `<input class="input" type="number" min="1" max="100" data-s="newPerDay" value="${st.newPerDay}">`, 'Gilt für „Neue lernen“, „Neue schreiben“ und Einstufen → „Lernen“ zusammen. Was du beim Einstufen darüber hinaus auf „Lernen“ setzt, kommt an den nächsten Tagen dran. Eigene Wörter, Importe und Grammatik kommen immer sofort dazu')}
-        ${setRow('Keine neuen ab … offenen Wiederholungen', `<input class="input" type="number" min="0" max="999" data-s="reviewBrake" value="${st.reviewBrake == null ? 80 : st.reviewBrake}">`, 'Stauen sich so viele fällige Karten, gibt es erst wieder Neues, wenn du aufgeholt hast. 0 = aus')}
+        ${setRow('Tagespensum', setTgl('pensum', st.pensum === 'on', 'on', '', 'Tagespensum'), 'Für alle, denen sonst zu viel auf einmal fällig ist: „Jetzt wiederholen“ bringt nur die dringendsten Wörter, danach bist du für heute fertig. Aus = alles Fällige kommt dran')}
+        ${pens ? setRow('Wörter pro Tag', `<input class="input" type="number" min="0" max="300" step="5" data-s="pensumSize" value="${pens}">`, `Vokabeln, Ausdrücke und Kanji lesen zusammen. Dazu kommen bis zu ${App.pensumLogic.WRITE} Zeichen zum Schreiben (Kanji und Kana) und ${App.pensumLogic.GRAM} Grammatikpunkte. 0 = aus`) : ''}
+        ${setRow('Neue Karten pro Tag', `<input class="input" type="number" min="1" max="100" data-s="newPerDay" value="${st.newPerDay}">`, 'Gilt für „Neue lernen“, „Neue schreiben“ und Einstufen → „Lernen“ zusammen. Was du beim Einstufen darüber hinaus auf „Lernen“ setzt, kommt an den nächsten Tagen dran. Eigene Wörter, Importe und Grammatik kommen immer sofort dazu' + (pens ? '. Mit Tagespensum gibt es Neues nur, solange darin Platz ist: bei 25 Wörtern auf Dauer etwa 1 bis 2 am Tag' : ''))}
+        ${pens ? '' : setRow('Höchstens … Wiederholungen pro Tag', `<input class="input" type="number" min="0" max="999" data-s="reviewBrake" value="${st.reviewBrake == null ? 80 : st.reviewBrake}">`, `Kämen mit dem, was du gerade lernst, mehr zusammen, gibt es erst einmal nichts Neues. Je frischer ein Wort, desto öfter kommt es. Bei dir sind es zurzeit etwa ${Math.round(App.loadPerDay())} am Tag. 0 = aus`)}
         ${setRow('Verben mit Partikel abfragen', setTgl('verbPattern', !!st.verbPattern, 'on', '', 'Verben mit Partikel abfragen'), 'Deutsch → Japanisch: „jemanden treffen → 人に会う“ statt „treffen → 会う“. Nur das Wort gilt dann als halb richtig')}
         ${setRow('„Kana üben“ auf der Startseite', setTgl('kanaHero', st.kanaHero === 'on', 'on', '', '„Kana üben“ auf der Startseite'), 'Knopf im Begrüßungsbereich: Hiragana und Katakana mit dem Stift schreiben')}
         <details class="set-more" data-kanji-adv><summary>Kanji: Lesen, Schreiben, Furigana</summary>
@@ -660,9 +665,9 @@
       const vo = e.target.closest('[data-voice]');
       if (vo) { JP.setVoice(vo.value); JP.speak('こんにちは、日本語を勉強しています。'); return; }
       const t = e.target.closest('[data-st]');
-      if (t) { const k = t.dataset.st; await App.saveSettings({ [k]: t.checked ? t.dataset.on : t.dataset.off }); return; }
+      if (t) { const k = t.dataset.st; const v = t.checked ? t.dataset.on : t.dataset.off; await App.saveSettings(Object.assign({ [k]: v }, k === 'pensum' && v && !(+S.settings.pensumSize > 0) ? { pensumSize: App.pensumLogic.DEF } : {})); if (k === 'pensum') App.render(true); return; }
       const s = e.target.closest('[data-s]');
-      if (s) { let v = s.value; if (s.type === 'number' || s.type === 'range') v = +v; await App.saveSettings({ [s.dataset.s]: v }); }
+      if (s) { let v = s.value; if (s.type === 'number' || s.type === 'range') v = +v; await App.saveSettings(Object.assign({ [s.dataset.s]: v }, s.dataset.s === 'pensumSize' && !(v > 0) ? { pensum: '' } : {})); if (s.dataset.s === 'pensumSize') App.render(true); }
       const sn = e.target.closest('[data-sn]');
       if (sn) { const i = +sn.dataset.sn; const old = st.sources[i].name; const nn = sn.value.trim(); if (nn && nn !== old) { st.sources[i].name = nn; for (const it of S.items.values()) { const more = (it.moreSources || []).includes(old); if (it.source !== old && !more) continue; if (it.source === old) it.source = nn; if (more) it.moreSources = it.moreSources.map((s) => (s === old ? nn : s)); await App.db.put('items', it); } for (const f of S.files.values()) if (f.source === old) { f.source = nn; await App.db.put('files', f); } await App.saveSettings({}); App.toast('Quelle umbenannt'); App.render(true); } }
       const sc = e.target.closest('[data-sc]');

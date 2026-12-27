@@ -656,6 +656,8 @@ a.ref[href^="#/ausdruecke/"] { --sec: var(--matcha); --sec-soft: var(--matcha-so
 .hero .big-jp { position: absolute; right: 24px; top: -10px; font-family: var(--font-kanji); font-size: 170px; opacity: .12; line-height: 1; pointer-events: none; }
 .hero .btn { background: rgba(255,255,255,.15); border-color: rgba(255,255,255,.25); color: #fff; }
 .hero .btn:hover { background: rgba(255,255,255,.25); }
+.pensum-more { border: 0; padding: 0; background: none; color: inherit; font: inherit; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.hh-fin { font-size: 18px; font-weight: 800; }
 .hero .btn.solid { background: #fff; color: #2b3a63; }
 .hero p a { color: inherit; font-weight: 700; }
 /* Prognose: kleines Diagramm-Icon im Hero, Popup mit Balken je Tag */

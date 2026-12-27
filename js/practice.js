@@ -10,15 +10,57 @@
   const RC = App.roundCount;
   const kanjiFocus = () => W.focus(S.settings);
   App.dueCount = () => W.dueCount(S.srs, S.items, kanjiFocus(), W.dayEnd(Date.now()));
-  // Neues bremsen (write-logic.js): Tagesgrenze für alle neuen Karten zusammen + Stopp ab vielen offenen Wiederholungen
+  // Tagespensum (js/pensum-logic.js, Einstellungen › Lernen): „Jetzt wiederholen“ bringt nur die dringendsten N Wörter am Tag.
+  // state(more): Auswahl für heute { size, keys, left, rest, done } – more = noch eine Portion, obwohl für heute alles geschafft ist
+  const PL = App.pensumLogic;
+  App.pensum = {
+    size: () => PL.size(S.settings),
+    state: (more) => {
+      const size = App.pensum.size();
+      if (!size) return null;
+      const now = Date.now(), end = W.dayEnd(now), focus = kanjiFocus(), cands = [], recs = [], twin = App.twins().of;
+      W.eachDue(S.srs, S.items, focus, end, (s, kind) => cands.push({ key: s.id, kind, s }));
+      const day0 = W.dayStart(now);
+      S.srs.forEach((s) => {
+        if (!(s.last >= day0) || twin.has(W.isId(s.id) ? W.itemId(s.id) : s.id)) return;
+        const id = W.isId(s.id) ? W.itemId(s.id) : s.id, it = S.items.get(id);
+        if (!it && !id.startsWith('kana:')) return;
+        recs.push({ s, kind: !W.isId(s.id) ? (it.type === 'grammar' ? 'gram' : 'read') : it && W.direct(it.type) ? 'active' : 'write' });
+      });
+      const done = PL.done(recs, now);
+      return Object.assign({ size, done }, PL.pick(cands, more ? { word: 0, write: 0, gram: 0 } : done, PL.limits(size), now));
+    },
+    // Für heute geschafft, aber es wartet noch etwas (st = state())
+    finished: (st) => !!st && !PL.sum(st.left) && !!PL.sum(st.rest),
+    moreLink: (text = 'trotzdem weitermachen') => `<button type="button" class="pensum-more" data-pensum-more>${text}</button>`,
+  };
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest || !e.target.closest('[data-pensum-more]')) return;
+    const h = '#/ueben/heute?auto=1&mehr=1';
+    if (location.hash === h) App.render(); else location.hash = h;
+  });
+  // Was heute noch dran ist (Startseite, Menü): mit Tagespensum nur dessen Rest
+  App.dueToday = () => { const st = App.pensum.state(); return st ? PL.sum(st.left) : App.dueCount(); };
+
+  // Neues bremsen (write-logic.js): Tagesgrenze für alle neuen Karten zusammen + Stopp, wenn mehr Wiederholungen am Tag zusammenkämen als eingestellt
   const brakeAt = () => (S.settings.reviewBrake == null ? 80 : +S.settings.reviewBrake);
-  App.newBudget = () => W.newBudget(S.srs, Date.now(), S.settings.newPerDay, App.dueCount(), brakeAt());
-  App.newLeft = () => App.newBudget().left;
+  // kind 'write' = Neue schreiben. Mit Tagespensum gilt dessen Größe statt der allgemeinen Höchstzahl, für Wörter und Zeichen getrennt.
+  App.loadPerDay = () => W.load(S.srs, S.items, kanjiFocus());
+  App.newBudget = (kind = 'word') => {
+    const st = App.pensum.state(), now = Date.now(), per = S.settings.newPerDay;
+    if (!st) { const max = brakeAt(); return W.newBudget(S.srs, now, per, App.dueCount(), max, max > 0 ? App.loadPerDay() : 0); }
+    const max = PL.limits(st.size)[kind], today = st.done[kind] + st.left[kind] + st.rest[kind];
+    const b = W.newBudget(S.srs, now, per, today, max, W.load(S.srs, S.items, kanjiFocus(), (k) => PL.group(k) === kind));
+    return Object.assign(b, { pensum: max, left: Math.max(0, Math.min(b.left, max - today)) });
+  };
+  App.newLeft = (kind) => App.newBudget(kind).left;
   // Kurzer Hinweis, warum gerade nichts Neues kommt (leer, wenn Neues geht oder ohnehin nichts wartet)
-  App.newHint = (waiting) => {
-    const b = App.newBudget();
+  App.newHint = (waiting, kind) => {
+    const b = App.newBudget(kind);
     if (!waiting || b.left) return '';
-    if (b.braked) return `🌱 Erst aufholen: ${App.dueCount()} Wiederholungen sind offen. Neues gibt es wieder, sobald es weniger als ${brakeAt()} sind.`;
+    if (b.pensum && b.used < b.perDay) return `🌱 Dein Tagespensum (${b.pensum} ${kind === 'write' ? 'Zeichen' : 'Wörter'}) ist mit Wiederholungen voll. Neues gibt es wieder, sobald darin Platz ist.`;
+    if (b.braked === 'due') return `🌱 Erst aufholen: ${App.dueCount()} Wiederholungen sind offen. Neues gibt es wieder, sobald es weniger als ${brakeAt()} sind.`;
+    if (b.braked) return `🌱 Du lernst gerade viel Frisches, das sind etwa ${Math.round(App.loadPerDay())} Wiederholungen am Tag. Neues gibt es wieder unter ${brakeAt()} (Einstellungen › Lernen).`;
     // Das Budget ist voll: sagen, womit – beim Einstufen Vorgemerktes war heute vielleicht noch gar nicht dran
     const now = Date.now(), n = W.newInfo(S.srs, now, b.perDay), from = W.dayName(n.next, now);
     const find = n.open ? ' Du findest sie in „Jetzt wiederholen“.' : '';
@@ -62,7 +104,7 @@
       <div class="prac-list">${r.list.map((x) => `<a class="prac-item ${x.cls}" href="${x.href}"><span class="k" lang="ja">${x.k}</span><span class="grow"><b>${App.esc(x.name)}</b><span class="muted">${x.d}</span></span>${x.badge || ''}</a>`).join('')}</div></details>`;
   App.route('/ueben', (view) => {
     const sec = App.SECTIONS.practice;
-    const due = App.dueCount();
+    const pst = App.pensum.state(), due = pst ? PL.sum(pst.left) : App.dueCount();
     const wDue = kanjiFocus() === 'read' ? 0 : App.writeQueue().due.length;
     const kanaDue = App.kanaQueue().due.length;
     const demons = App.kimon ? App.kimon.count() : 0;
@@ -84,7 +126,7 @@
     const open = openRows();
     view.innerHTML = `<div class="${sec.cls}">${App.pageHead(sec, 'Wiederholen, Grammatik üben, schreiben – alles passend zu deinem Niveau und aus deinen eigenen Inhalten.', `<a class="btn" href="#/lernweg">${icon('map')} So läuft das Lernen</a>`)}
       ${externStrip()}<div class="section-title">In der App</div><div class="practice-home">
-        <a class="mode-card sec-practice" href="#/ueben/heute${due ? '?auto=1' : ''}"><span class="k">復</span><h3>Jetzt wiederholen</h3><span class="muted">Alles, was heute fällig ist, gemischt in einer Runde.</span>${due ? `<span class="badge count">${due} fällig</span>` : '<span class="badge">für heute alles wiederholt</span>'}</a>
+        <a class="mode-card sec-practice" href="#/ueben/heute${due ? '?auto=1' : ''}"><span class="k">復</span><h3>Jetzt wiederholen</h3><span class="muted">${pst ? `Dein Tagespensum: die ${pst.size} dringendsten Wörter, dazu Zeichen und Grammatik.` : 'Alles, was heute fällig ist, gemischt in einer Runde.'}</span>${due ? `<span class="badge count">${due} ${pst ? 'heute' : 'fällig'}</span>` : `<span class="badge">${App.pensum.finished(pst) ? 'für heute geschafft' : 'für heute alles wiederholt'}</span>`}</a>
         <a class="mode-card sec-practice" href="#/ueben/karten"><span class="k">札</span><h3>Karteikarten</h3><span class="muted">Nach Art, Lektion oder Quelle: wiederholen, Neues lernen oder frei üben.</span></a>
         <a class="mode-card sec-vocab" href="#/ueben/einstufen"><span class="k">確</span><h3>Einstufen</h3><span class="muted">Kenne ich das schon – oder kommt es in die Lernschlange?</span>${(() => { const n = App.vocabCounts().unchecked + App.vocabCounts(App.itemsOf('phrase')).unchecked + App.vocabCounts(App.itemsOf('kanji').filter((k) => k.char !== '々')).unchecked + W.activeCounts(App.itemsOf('vocab').concat(App.twinList(App.itemsOf('phrase'))), S.srs, App.needsCheck).unchecked; return n ? `<span class="badge">${n} ungeprüft</span>` : ''; })()}</a>
         <div class="mode-card sec-grammar"><span class="k">文</span><h3><a class="mode-main" href="#/ueben/grammatik">Grammatik üben</a></h3><span class="muted">Aufgaben zu deiner Grammatik: auswählen, umformen, selbst bilden.</span>
@@ -113,8 +155,9 @@
     return App.twinList(items); // Zwillings-Ausdruck: nur einmal lernen
   };
   // Lernrunde einer Auswahl: fällige Karten (älteste zuerst) oder neue Karten in Lernreihenfolge – nie beides in einer Runde. Auch für die Kacheln der Startseite.
-  const newMax = (q) => Math.min(q.fresh.length, App.newLeft());
-  App.roundSize = (q) => W.round(q, App.newLeft()).length;
+  const newKind = (q) => (q.write ? 'write' : 'word');
+  const newMax = (q) => Math.min(q.fresh.length, App.newLeft(newKind(q)));
+  App.roundSize = (q) => W.round(q, App.newLeft(newKind(q))).length;
   // Neues kommt nur auf ausdrücklichen Klick: eigener Knopf vor der Runde und auf dem Abschlussbildschirm
   let nextRound = null;
   // Geparkte Kartenrunde (nur im Speicher): über „Eintrag öffnen“ verlassen, die Leiste oben führt zurück (main.js)
@@ -136,17 +179,17 @@
   const resumeCards = (view, r) => { view.querySelector('[data-setup]').hidden = true; runCards(view.querySelector('[data-stage]'), r.entries, r.opts, r); };
   // write = Kanji schreiben: dort heißt es überall „Neue schreiben“
   const roundStart = (q, dueLabel, write = false) => `<button class="btn ${q.due.length || !newMax(q) ? 'btn-primary' : ''}" data-round="due" ${q.due.length ? '' : 'disabled'}>${icon('play')} ${dueLabel} (${q.due.length} fällig)</button>
-          <button class="btn ${q.due.length || !newMax(q) ? '' : 'btn-primary'}" data-round="new" ${newMax(q) ? '' : 'disabled'}>${icon('plus')} ${write ? 'Neue schreiben' : 'Neue lernen'} (${newMax(q)} neu)</button>${App.newHint(q.fresh.length) ? `<div class="small muted" data-new-hint style="flex-basis:100%">${App.newHint(q.fresh.length)}</div>` : ''}`;
+          <button class="btn ${q.due.length || !newMax(q) ? '' : 'btn-primary'}" data-round="new" ${newMax(q) ? '' : 'disabled'}>${icon('plus')} ${write ? 'Neue schreiben' : 'Neue lernen'} (${newMax(q)} neu)</button>${App.newHint(q.fresh.length, newKind(q)) ? `<div class="small muted" data-new-hint style="flex-basis:100%">${App.newHint(q.fresh.length, newKind(q))}</div>` : ''}`;
   // Startknöpfe in zwei beschrifteten Gruppen: was für den Lernstand zählt und was nur Üben ist
   const goGroups = (count, free) => `<div class="go-grps">${[['Zählt für deinen Lernstand', count], ['Nur üben, ändert nichts', free]].filter(([, h]) => h).map(([l, h]) => `<div class="go-grp" role="group" aria-label="${l}"><span class="go-lbl">${l}</span><div class="row">${h}</div></div>`).join('')}</div>`;
-  const roundEnd = (q, write = false) => `${q.due.length ? `<button class="btn btn-primary" data-round="due">${icon('play')} Weiter wiederholen (${q.due.length})</button>` : ''}${newMax(q) ? `<button class="btn ${q.due.length ? '' : 'btn-primary'}" data-round="new">${icon('plus')} Jetzt ${newMax(q)} neue ${write ? 'schreiben' : 'lernen'}</button>` : App.newHint(q.fresh.length) ? `<div class="small muted" data-new-hint>${App.newHint(q.fresh.length)}</div>` : ''}`;
+  const roundEnd = (q, write = false) => `${q.due.length ? `<button class="btn btn-primary" data-round="due">${icon('play')} Weiter wiederholen (${q.due.length})</button>` : ''}${newMax(q) ? `<button class="btn ${q.due.length ? '' : 'btn-primary'}" data-round="new">${icon('plus')} Jetzt ${newMax(q)} neue ${write ? 'schreiben' : 'lernen'}</button>` : App.newHint(q.fresh.length, newKind(q)) ? `<div class="small muted" data-new-hint>${App.newHint(q.fresh.length, newKind(q))}</div>` : ''}`;
   const bindRoundEnd = (stage) => stage.querySelectorAll('[data-round]').forEach((b) => (b.onclick = () => { nextRound = b.dataset.round; App.render(); }));
   // Knöpfe der Auswahl verdrahten; Direktstart (Startseite) oder Wunsch vom Abschlussbildschirm löst gleich aus
   // auto: 'due' | 'new' = genau diese Runde (ist dafür nichts da, startet nichts) · sonst wahr = Fälliges, ohne Fälliges Neues
   const bindRoundStart = (view, q, auto, run) => {
     const kind = nextRound || (['due', 'new'].includes(auto) ? auto : auto ? (q.due.length ? 'due' : 'new') : '');
     nextRound = null;
-    view.querySelectorAll('[data-setup] [data-round]').forEach((b) => (b.onclick = () => run(W.round(q, App.newLeft(), b.dataset.round))));
+    view.querySelectorAll('[data-setup] [data-round]').forEach((b) => (b.onclick = () => run(W.round(q, App.newLeft(newKind(q)), b.dataset.round))));
     const b = kind && view.querySelector(`[data-setup] [data-round="${kind}"]`);
     if (b && !b.disabled) b.click();
   };
@@ -168,7 +211,7 @@
     const ctx = wkCtx();
     const items = cardFilter(Object.assign({}, q, { type: 'kanji' })).sort(WK.compare(ctx, learnOrder));
     const unlocked = (i) => WK.unlocked(i, ctx, readUnlocked);
-    return Object.assign({ items, unlocked }, W.queue(items, S.srs, W.dayEnd(Date.now()), unlocked));
+    return Object.assign({ items, unlocked, write: true }, W.queue(items, S.srs, W.dayEnd(Date.now()), unlocked));
   };
   // Vokabeln und Ausdrücke aktiv (Deutsch → Japanisch) haben ebenfalls einen eigenen Lernstand: neu ist, was lesbar, aber noch nicht in der Aktiv-Lernschlange ist
   App.activeQueue = (q = {}) => {
@@ -234,8 +277,10 @@
     ].filter((x) => x && x.n);
   };
   // only = eine Art (z. B. 'gram': Chip „文 Grammatik N“ auf der Startseite → #/ueben/heute?only=grammar)
-  App.todayParts = (only) => mixParts((q) => q.due).filter((x) => !only || x.kind === only);
-  App.todayQueue = (only) => W.mixRound(App.todayParts(only).flatMap((x) => x.entries), App.shuffle);
+  // Mit Tagespensum nur dessen Auswahl; more = nächste Portion (App.pensum). App.dueParts = immer alles Fällige
+  App.dueParts = () => mixParts((q) => q.due);
+  App.todayParts = (only, more, st = App.pensum.state(more)) => mixParts((q, kind) => (st ? q.due.filter((it) => st.keys.has(kind === 'active' || kind === 'write' ? W.id(it.id) : it.id)) : q.due)).filter((x) => !only || x.kind === only);
+  App.todayQueue = (only, more) => W.mixRound(App.todayParts(only, more).flatMap((x) => x.entries), App.shuffle);
   // „Meine Lernschlange üben“: alles, was im Wiederholungsplan steckt – dieselben Arten wie „Jetzt wiederholen“, nur ohne „heute fällig“.
   // Frei geübt: Lernstand und Termine bleiben, wie sie sind.
   App.learningParts = () => mixParts((q, kind) => kind === 'gram' ? q.items : W.learning(q.items, S.srs, kind));
@@ -279,21 +324,22 @@
     App.modal({
       title: 'Die nächsten 7 Tage', foot: false, cls: 'forecast',
       body: `<div class="fc-row fc-head small muted"><span></span><span></span><span>neu</span><span>gesamt</span></div>${rows}
-        <p class="small muted" style="margin-top:14px">„Gesamt“ = alles, was bis dahin fällig ist, wenn du nichts wiederholst. Was du wiederholst, wird neu eingeplant – die Zahlen ändern sich also mit.</p>`,
+        <p class="small muted" style="margin-top:14px">„Gesamt“ = alles, was bis dahin fällig ist, wenn du nichts wiederholst. Was du wiederholst, wird neu eingeplant – die Zahlen ändern sich also mit.${App.pensum.size() ? ` Mit deinem Tagespensum kommen davon höchstens ${App.pensum.size()} Wörter am Tag dran, dazu Zeichen und Grammatik.` : ''}</p>`,
     });
   };
   App.route('/ueben/heute', (view, p, q) => {
     const sec = App.SECTIONS.practice;
     const resume = takeParked();
     const only = q.only === 'grammar' ? 'gram' : null; // nur Grammatik (Chip auf der Startseite)
-    const parts = App.todayParts(only), n = parts.reduce((a, x) => a + x.n, 0), tomorrow = only ? 0 : App.dueTomorrow();
+    const more = !!q.mehr && !!App.pensum.size(), pst = App.pensum.state();
+    const parts = App.todayParts(only, more), n = parts.reduce((a, x) => a + x.n, 0), tomorrow = only || pst ? 0 : App.dueTomorrow();
     const lParts = App.learningParts().filter((x) => !only || x.kind === only), ln = lParts.reduce((a, x) => a + x.n, 0);
     // Kopfzeile „Heute ist … dran“ – am Rundenende neu berechnet, sonst stünde dort noch der Stand von vorher
-    const dueHead = (ps) => { const k = ps.reduce((a, x) => a + x.n, 0); return k ? `Heute ${k === 1 ? 'ist 1 Karte' : `sind ${k} Karten`} dran: ${ps.map((x) => `${x.n} ${x.n === 1 ? x.one : x.label}`).join(' · ')}` : 'Für heute ist alles wiederholt.'; };
+    const dueHead = (ps) => { const k = ps.reduce((a, x) => a + x.n, 0); return k ? `Heute ${k === 1 ? 'ist 1 Karte' : `sind ${k} Karten`} dran: ${ps.map((x) => `${x.n} ${x.n === 1 ? x.one : x.label}`).join(' · ')}` : App.pensum.finished(App.pensum.state()) ? 'Für heute geschafft!' : 'Für heute ist alles wiederholt.'; };
     const title = q.lernen && ln ? 'Meine Lernschlange üben' : only ? 'Grammatik wiederholen' : 'Jetzt wiederholen';
     view.innerHTML = `<div class="${sec.cls}"><div class="crumbs">${App.backCrumb()} › ${App.selfCrumb(title)}</div>
       <div class="page-head"><div class="titles"><h1>${title} <span class="jp-title">復習</span></h1><p data-head>${q.lernen && ln ? `Alles, was du gerade lernst, gemischt – ${learningSum(lParts)}. Ändert nichts an Lernstand und Terminen.` : dueHead(parts)}</p></div></div>
-      <div class="card" data-setup><div class="row between"><div class="small muted">${n ? 'Alles gemischt in einer Runde.' : 'お疲れ様！'}${tomorrow ? ` Morgen ${tomorrow === 1 ? 'kommt 1 Karte' : `kommen ${tomorrow} Karten`} dazu.` : ''}</div>
+      <div class="card" data-setup><div class="row between"><div class="small muted">${n ? (pst && PL.sum(pst.rest) ? `Das Dringendste zuerst, gemischt in einer Runde. ${PL.restText(pst.rest)}.` : 'Alles gemischt in einer Runde.') : App.pensum.finished(pst) ? `お疲れ様！ ${PL.restText(pst.rest)} · ${App.pensum.moreLink()}` : 'お疲れ様！'}${tomorrow ? ` Morgen ${tomorrow === 1 ? 'kommt 1 Karte' : `kommen ${tomorrow} Karten`} dazu.` : ''}</div>
         <div class="row">${n ? `<button class="btn btn-primary" data-round="due">${icon('shuffle')} Jetzt wiederholen (${n})</button>` : `<a class="btn" href="#/">Zur Startseite</a><a class="btn" href="#/ueben/karten">${icon('practice')} Karteikarten</a>`}${learningBtn(ln)}${ln ? chunkSelect() : ''}</div></div>
         ${ln ? `<div class="small muted" style="margin-top:8px">Meine Lernschlange üben: alles, was du gerade lernst, gemischt – ${learningSum(lParts)}. Ändert nichts an Lernstand und Terminen.</div>` : ''}</div>
       <div data-stage></div></div>`;
@@ -306,7 +352,7 @@
     // Schnellaktion „Lernschlange üben“ (Startseite): gleich alles gemischt starten
     if (q.lernen && ln) return view.querySelector('[data-learning]').click();
     if (!go) return;
-    go.onclick = () => { App.startRound(view); runCards(view.querySelector('[data-stage]'), App.todayQueue(only), { more: () => ({ due: App.todayQueue(only), fresh: [] }), onEnd: () => { const h = view.querySelector('[data-head]'); if (h) h.textContent = dueHead(App.todayParts(only)); } }); };
+    go.onclick = () => { App.startRound(view); runCards(view.querySelector('[data-stage]'), App.todayQueue(only, more), { more: () => ({ due: App.todayQueue(only), fresh: [] }), onEnd: () => { const h = view.querySelector('[data-head]'); if (h) h.textContent = dueHead(App.todayParts(only)); } }); };
     if (auto) go.click();
   });
   App.route('/ueben/karten', (view, p, q) => {
@@ -576,6 +622,13 @@
         <div class="round-sum"><div class="ok"><b>${s.first}</b>auf Anhieb</div>${s.later ? `<div class="later"><b>${s.later}</b>mit Wiederholung</div>` : ''}</div>
         ${miss.length ? `<p class="round-miss" lang="ja"><span class="muted" lang="de">Daneben:</span> ${miss.slice(0, 12).map(esc).join(' · ')}${miss.length > 12 ? ` <span class="muted" lang="de">und ${miss.length - 12} weitere</span>` : ''}</p>` : ''}`;
     };
+    // Abschluss: mit Tagespensum ist nach der Portion Schluss – der Rest steht klein dabei
+    const endLine = () => {
+      const st = App.pensum.state(), n = st ? 0 : App.dueCount();
+      if (!st) return n ? n + ' Karten sind insgesamt noch fällig.' : 'Für heute ist alles wiederholt.';
+      if (PL.sum(st.left)) return `Heute noch dran: ${PL.list(PL.words(st.left))}.`;
+      return PL.sum(st.rest) ? `<b>Für heute geschafft!</b><br><span class="small">${PL.restText(st.rest)} auf die nächsten Tage · ${App.pensum.moreLink()}</span>` : 'Für heute ist alles wiederholt.';
+    };
     // Nicht Gewusstes wartet ~10 Min und ~10 Karten (App.roundCount.pick); sonst ist nichts mehr übrig, kommt es eben früher
     const next = () => {
       if (RC.pick(queue, 0, (e) => e.wait, Date.now()).early && !earlyTold) { earlyTold = true; App.toast('Kommt etwas früher als geplant – sonst wäre die Runde schon zu Ende'); }
@@ -589,9 +642,10 @@
       ans = null; suggest = null; faces = null; picked = null;
       if (!cur) {
         if (opts.onEnd) opts.onEnd();
+        if (App.renderNav) App.renderNav(); // die Zahl im Menü stand sonst noch auf dem Stand mitten in der Runde
         if (App.manhole) App.manhole.hold(false);
         const rest = left ? left() : 0; // Lernschlange in Häppchen: so viel ist noch nicht dran gewesen
-        stage.innerHTML = `<div class="flash-stage"><div class="flash" style="cursor:default"><div class="score-ring">お疲れ様！</div>${sumHtml()}<p class="muted">${cram ? `Frei geübt – an deinem Lernstand hat sich nichts geändert.${left && !rest ? ' Damit war alles einmal dran.' : ''}` : App.dueCount() ? App.dueCount() + ' Karten sind insgesamt noch fällig.' : 'Für heute ist alles wiederholt.'}</p>${opts.endHtml ? opts.endHtml() : ''}
+        stage.innerHTML = `<div class="flash-stage"><div class="flash" style="cursor:default"><div class="score-ring">お疲れ様！</div>${sumHtml()}<p class="muted">${cram ? `Frei geübt – an deinem Lernstand hat sich nichts geändert.${left && !rest ? ' Damit war alles einmal dran.' : ''}` : endLine()}</p>${opts.endHtml ? opts.endHtml() : ''}
           <div class="row" style="justify-content:center">${undoBtn()}${App.backBtn('Zur Übersicht')}${cram ? (rest ? `<button class="btn" data-again>Zur Auswahl</button><button class="btn btn-primary" data-next-chunk>${icon('play')} Nächste Runde (noch ${rest})</button>` : opts.noAgain ? '' : '<button class="btn btn-primary" data-again>Weitere Runde</button>') : roundEnd(more())}</div></div></div>`;
         const again = stage.querySelector('[data-again]');
         if (cram && again) again.onclick = () => App.toChoice(App.render);

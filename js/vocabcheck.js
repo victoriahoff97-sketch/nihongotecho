@@ -511,8 +511,8 @@
       const rest = left ? `<button class="btn btn-sm" data-all="known">Rest: kann ich</button><button class="btn btn-sm" data-all="${tidy ? 'open' : 'learn'}">Rest: ${tidy ? 'noch offen' : 'lernen'}</button>` : '';
       // Kanji: was eben „Kann ich“ (lesen) wurde, ist jetzt zum Schreiben frei – gleich anbieten (nicht beim Schwerpunkt „Nur Lesen“)
       const w = !left && isK && k && W.focus(S.settings) !== 'read' ? W.readyToWrite(list.filter((e) => decided.get(key(e)) === 'known').map((e) => e.item.id), App.writeQueue().fresh) : 0;
-      const toWrite = !w ? '' : `<div class="card row between" style="margin-top:12px" data-to-write><div><b>${w} Kanji kannst du lesen – jetzt schreiben?</b>${App.newLeft() ? '' : `<div class="small muted">${App.newHint(w)}</div>`}</div>
-          ${App.newLeft() ? `<a class="btn" href="#/ueben/kanji?round=new">${icon('pen')} Neue schreiben</a>` : ''}</div>`;
+      const toWrite = !w ? '' : `<div class="card row between" style="margin-top:12px" data-to-write><div><b>${w} Kanji kannst du lesen – jetzt schreiben?</b>${App.newLeft('write') ? '' : `<div class="small muted">${App.newHint(w, 'write')}</div>`}</div>
+          ${App.newLeft('write') ? `<a class="btn" href="#/ueben/kanji?round=new">${icon('pen')} Neue schreiben</a>` : ''}</div>`;
       stage.innerHTML = `<div class="row between" style="margin-bottom:10px"><b>Runde: ${list.length - left} / ${list.length} ${tidy ? 'durchgesehen' : 'eingestuft'}</b>
         <div class="row">${rest}</div></div>
         <div class="check-list">${list.map(row).join('')}</div>

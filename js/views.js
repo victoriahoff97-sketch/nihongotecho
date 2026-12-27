@@ -423,7 +423,7 @@
       ${arc ? `<circle cx="60" cy="60" r="50" class="hh-arc" stroke-dasharray="${arc} ${C}" transform="rotate(-90 60 60)"/>` : ''}
       <text x="60" y="${r.due ? 73 : 76}" text-anchor="middle" class="hh-num">${r.due || '✓'}</text></svg>`;
   };
-  const homeHandy = ({ due, next, vacation, genkiCard, kanaOn }) => {
+  const homeHandy = ({ pst, pDone, due, next, vacation, genkiCard, kanaOn }) => {
     const done = App.viewModeLogic.doneToday(S.srs.values(), new Date().setHours(0, 0, 0, 0));
     const r = App.viewModeLogic.ring(done, due);
     // Heute fällige Grammatik (wie am Tablet neben „Jetzt wiederholen“): kleiner Knopf unter dem großen
@@ -432,7 +432,8 @@
     const side = vacation
       ? `<span class="hh-sub">${App.pause.heroText()}</span><span class="hh-go">${App.pause.heroButton()}</span>`
       : due
-        ? `<span class="hh-sub">${r.due} fällig · ${r.done} geschafft</span><a class="hh-btn" href="#/ueben/heute?auto=1">Jetzt wiederholen</a>${gChip}`
+        ? `<span class="hh-sub">${pst ? `Heute noch ${r.due}` : `${r.due} fällig`} · ${r.done} geschafft</span><a class="hh-btn" href="#/ueben/heute?auto=1">Jetzt wiederholen</a>${gChip}`
+        : pDone ? `<b class="hh-fin">Für heute geschafft</b><span class="hh-sub">${App.pensumLogic.restText(pst.rest)} · ${App.pensum.moreLink('weitermachen')}</span>`
         : `<span class="hh-sub">Alles geschafft${r.done ? ` · ${r.done} wiederholt` : ''}</span><a class="hh-btn" href="${next ? next.href : '#/ueben/karten'}">${next ? 'Neue Karten lernen' : 'Karteikarten'}</a>${gChip}`;
     const row = (ic, label, hint, attrs) => `<${attrs.href ? 'a' : 'button type="button"'} class="hh-row" ${attrs.href ? `href="${attrs.href}"` : attrs.extra}>${ic}<span class="hh-lbl">${label}</span>${hint}</${attrs.href ? 'a' : 'button'}>`;
     const tile = (cls, art, word, attrs) => `<${attrs.href ? 'a' : 'button type="button"'} class="read-tile hh-tile ${cls}" ${attrs.href ? `href="${attrs.href}" target="_blank" rel="noopener"` : attrs.extra}><span class="art">${art}</span><span lang="ja">${word}</span></${attrs.href ? 'a' : 'button'}>`;
@@ -484,7 +485,16 @@
     const wq = App.writeQueue();
     if (focus !== 'read') queues.splice(focus === 'write' ? 0 : 3, 0, { label: 'Kanji schreiben', due: wq.due.length, fresh: wq.fresh.length, href: '#/ueben/kanji?auto=1' });
     // Fälliges läuft über einen Knopf: eine gemischte Runde quer durch alles (auch Kanji schreiben). Fällig gilt für den ganzen Tag.
-    const dueQ = App.todayParts(), due = dueQ.reduce((n, x) => n + x.n, 0), tomorrow = App.dueTomorrow();
+    // Mit Tagespensum: nur dessen Auswahl; ist sie geschafft, steht der Rest klein darunter (js/pensum-logic.js)
+    const PL = App.pensumLogic, pst = App.pensum.state(), pDone = App.pensum.finished(pst);
+    // „25 Wörter · dazu 8 Zeichen schreiben · 文 4 Grammatik“
+    const pLine = () => {
+      const l = pst.left, w = l.word ? `<b>${l.word} ${l.word === 1 ? 'Wort' : 'Wörter'}</b>` : '';
+      const more = [l.write ? `${l.write} Zeichen schreiben` : '', l.gram ? `<span lang="ja">文</span> ${l.gram} Grammatik` : ''].filter(Boolean).join(' · ');
+      return `Heute: ${w}${w && more ? ' · dazu ' : ''}${more}`;
+    };
+    const pDoneLine = () => { const w = PL.words(pst.done); return w.length ? `${PL.list(w)} wiederholt.` : 'Dein Tagespensum ist erledigt.'; };
+    const dueQ = App.todayParts(null, false, pst), due = dueQ.reduce((n, x) => n + x.n, 0), tomorrow = App.dueTomorrow();
     // „Kana üben“ im Begrüßungsbereich: Einstellungen › Lernen (kanaHero), mit fälligen Kana als Zahl
     const kanaBtn = S.settings.kanaHero === 'on' ? (() => { const n = App.kanaQueue().due.length; return `<a class="btn" href="#/ueben/kana" data-kana-hero><span lang="ja" class="kana-ic">あ</span> Kana üben${n ? ` <span class="badge">${n}</span>` : ''}</a>`; })() : '';
     const vacation = App.pause.vacation(); // Urlaubsmodus: Startkasten zeigt nur einen Hinweis (js/pause.js)
@@ -513,16 +523,16 @@
     const stat = (t, n, sub) => { const s = App.SECTIONS[t]; const link = `<a class="stat ${s.cls}" href="${s.route}"><span class="bg">${s.jp}</span><span class="n">${n}</span><span class="l">${s.label}</span><span class="s">${sub}</span></a>`; const pop = stagePop(t); return pop ? `<div class="stat-wrap">${link}${pop}</div>` : link; };
     // Genki-Freischaltung: auf der Startseite nur, solange sie noch aussteht (nicht bei none/open)
     const genkiCard = App.genki && ['locked', 'stale'].includes(App.genki.state()) ? `<div style="margin-bottom:18px">${App.genki.card()}</div>` : '';
-    if (document.body.classList.contains('view-handy')) { view.innerHTML = homeHandy({ due, next, vacation, genkiCard, kanaOn: !!kanaBtn }); App.forum && App.forum.refreshDot && App.forum.refreshDot(); return; }
+    if (document.body.classList.contains('view-handy')) { view.innerHTML = homeHandy({ pst, pDone, due, next, vacation, genkiCard, kanaOn: !!kanaBtn }); App.forum && App.forum.refreshDot && App.forum.refreshDot(); return; }
     // 今日-Leiste unten im Startkasten (js/daycheck.js) – früher eine eigene Karte unten rechts
     const dayStrip = App.dayCheck.strip();
     const blocks = {
       hero: `<div class="hero"><div class="big-jp">日本語</div>
-        <h1 lang="ja">${greet}${name ? '、' + esc(name) + 'さん' : ''}！</h1>
+        ${pDone && !vacation ? '<h1>Für heute geschafft! <span lang="ja">お疲れ様！</span></h1>' : `<h1 lang="ja">${greet}${name ? '、' + esc(name) + 'さん' : ''}！</h1>`}
         ${vacation ? `<p>${App.pause.heroText()}</p>
-        <div class="row">${App.pause.heroButton()}<a class="btn" href="#/ueben/karten">${icon('practice')} Karteikarten</a>${kanaBtn}</div>${dayStrip}</div>` : `<p>${due ? `Heute: <b>${due} ${due === 1 ? 'Karte' : 'Karten'}</b> – ${dueQ.map((x) => (x.kind === 'gram' ? `<span lang="ja">文</span> ${x.n}` : `${x.n} ${x.n === 1 ? x.one : x.label}`)).join(' · ')}` : `Für heute ist alles wiederholt${next ? ' – wenn du magst, ist Zeit für neue Karten.' : '.'}`}</p>
-        <div class="row">${due ? `<a class="btn solid" href="#/ueben/heute?auto=1">${icon('shuffle')} Jetzt wiederholen <span class="badge">${due}</span></a>` : `<a class="btn solid" href="${next ? next.href : '#/ueben/karten'}">${icon(next ? 'play' : 'practice')} ${next ? 'Neue Karten lernen' : 'Karteikarten'}</a>`}${kanaBtn}${App.refresh.button()}${App.grammarChip()}</div>
-        <p class="small" style="margin-top:10px">${due ? 'Alles gemischt in einer Runde' : ''}${due && tomorrow ? ' · ' : ''}${tomorrow ? `morgen ${tomorrow === 1 ? 'kommt 1 Karte' : `kommen ${tomorrow} Karten`} dazu` : ''}<button class="fc-btn" data-forecast title="Prognose: die nächsten 7 Tage" aria-label="Prognose für die nächsten 7 Tage">${icon('chart')}</button>${App.pause.button()}</p>${dayStrip}</div>`}${App.dayCheck.editCard()}`,
+        <div class="row">${App.pause.heroButton()}<a class="btn" href="#/ueben/karten">${icon('practice')} Karteikarten</a>${kanaBtn}</div>${dayStrip}</div>` : `<p>${pDone ? pDoneLine() : pst && due ? pLine() : due ? `Heute: <b>${due} ${due === 1 ? 'Karte' : 'Karten'}</b> – ${dueQ.map((x) => (x.kind === 'gram' ? `<span lang="ja">文</span> ${x.n}` : `${x.n} ${x.n === 1 ? x.one : x.label}`)).join(' · ')}` : `Für heute ist alles wiederholt${next ? ' – wenn du magst, ist Zeit für neue Karten.' : '.'}`}</p>
+        <div class="row">${due ? `<a class="btn solid" href="#/ueben/heute?auto=1">${icon('shuffle')} Jetzt wiederholen <span class="badge">${due}</span></a>` : pDone ? `<a class="btn" href="#/ueben/karten">${icon('practice')} Karteikarten</a>` : `<a class="btn solid" href="${next ? next.href : '#/ueben/karten'}">${icon(next ? 'play' : 'practice')} ${next ? 'Neue Karten lernen' : 'Karteikarten'}</a>`}${kanaBtn}${App.refresh.button()}${App.grammarChip()}</div>
+        <p class="small" style="margin-top:10px">${pDone ? `${PL.restText(pst.rest)} auf die nächsten Tage · ${App.pensum.moreLink()}` : due ? (pst && PL.sum(pst.rest) ? 'Dein Tagespensum: das Dringendste zuerst' : 'Alles gemischt in einer Runde') : ''}${due && tomorrow && !pst ? ' · ' : ''}${tomorrow && !pst ? `morgen ${tomorrow === 1 ? 'kommt 1 Karte' : `kommen ${tomorrow} Karten`} dazu` : ''}<button class="fc-btn" data-forecast title="Prognose: die nächsten 7 Tage" aria-label="Prognose für die nächsten 7 Tage">${icon('chart')}</button>${App.pause.button()}</p>${dayStrip}</div>`}${App.dayCheck.editCard()}`,
       actions: quickHtml(),
       manhole: App.manhole && App.manhole.tile ? App.manhole.tile() : '', // Gullideckel-Kachel (js/manhole.js)
       read: readStrip(),
@@ -549,11 +559,11 @@
         <a class="small muted" href="#/kanji?st=unchecked" style="text-decoration:none"><b style="font-size:16px">${c.unchecked}</b> ungeprüft</a></div>
         <div class="row">${focus === 'write' ? '' : repeatBtn('play', App.cardQueue({ type: 'kanji', dir: 'jp' }).due.length, '#/ueben/karten?type=kanji&dir=jp&round=due')}${c.unchecked ? `<a class="btn" href="#/ueben/einstufen?type=kanji&auto=1">${icon('check')} Nächste ${Math.min(c.unchecked, S.settings.checkBatch || 15)} einstufen</a>` : ''}</div></div>
         <div class="progress" style="display:flex;height:10px;margin-top:12px"><i style="width:${pc(c.known)}%;background:var(--matcha);border-radius:0"></i><i style="width:${pc(c.learn)}%;background:var(--ai);border-radius:0"></i></div>
-        ${(() => { if (focus === 'read') return ''; const w = App.writeLogic.counts(wq.items, S.srs, wq.unlocked); const newN = Math.min(wq.fresh.length, App.newLeft()); return `<div class="row between" style="margin-top:14px;padding-top:12px;border-top:1px solid var(--line)"><div class="row" style="gap:22px"><b>Schreiben</b>
+        ${(() => { if (focus === 'read') return ''; const w = App.writeLogic.counts(wq.items, S.srs, wq.unlocked); const newN = Math.min(wq.fresh.length, App.newLeft('write')); return `<div class="row between" style="margin-top:14px;padding-top:12px;border-top:1px solid var(--line)"><div class="row" style="gap:22px"><b>Schreiben</b>
           <span><b style="font-size:20px;color:var(--matcha)">${w.known}</b> kann ich</span>
           <span><b style="font-size:20px;color:var(--ai)">${w.learn}</b> in der Lernschlange</span>
           <span><b style="font-size:20px;color:var(--muted)">${w.new}</b> noch nie geschrieben</span></div>
-          <div class="row">${repeatBtn('pen', wq.due.length, '#/ueben/kanji?round=due')}${newN ? `<a class="btn ${wq.due.length ? '' : 'btn-sec'}" href="#/ueben/kanji?round=new">${icon('plus')} Neue schreiben <span class="badge">${newN}</span></a>` : ''}<a class="btn btn-ghost" href="#/ueben/kana" title="Hiragana und Katakana mit dem Stift"><span lang="ja">あ</span> Kana</a></div>${!newN && App.newHint(wq.fresh.length) ? `<div class="small muted" data-new-hint style="flex-basis:100%">Neue schreiben: ${App.newHint(wq.fresh.length)}</div>` : ''}</div>`; })()}</div>`; })(),
+          <div class="row">${repeatBtn('pen', wq.due.length, '#/ueben/kanji?round=due')}${newN ? `<a class="btn ${wq.due.length ? '' : 'btn-sec'}" href="#/ueben/kanji?round=new">${icon('plus')} Neue schreiben <span class="badge">${newN}</span></a>` : ''}<a class="btn btn-ghost" href="#/ueben/kana" title="Hiragana und Katakana mit dem Stift"><span lang="ja">あ</span> Kana</a></div>${!newN && App.newHint(wq.fresh.length, 'write') ? `<div class="small muted" data-new-hint style="flex-basis:100%">Neue schreiben: ${App.newHint(wq.fresh.length, 'write')}</div>` : ''}</div>`; })()}</div>`; })(),
       bottom: fitRow('home-bottom', [`<div class="card sec-session"><div class="row between"><h3>授業 Letzte Unterrichtsstunden</h3><a class="btn btn-sm" href="#/unterricht">Alle</a></div>
           <div class="rel-list">${sessions.slice(0, 4).map(App.relItem).join('') || '<p class="muted">Noch keine Stunde angelegt.</p>'}</div></div>`,
         `<div class="card"><div class="row between"><h3>Zuletzt gespeichert</h3></div>

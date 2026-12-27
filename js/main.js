@@ -23,7 +23,7 @@
   let navHtml = '';
   const renderNav = () => {
     const path = App.parseHash().path;
-    const due = App.dueCount();
+    const due = App.dueToday();
     const html = NAV.map((n) => {
       if (!n) return '<div class="nav-sep"></div>';
       const [ic, label, href, cls, jp] = n;
@@ -49,6 +49,7 @@
     const label = !p ? '' : p === z ? (z.i < z.qs.length ? `Weiter im Quiz · Frage ${z.i + 1} / ${z.qs.length}` : 'Zur Auswertung') : p === c ? `Weiter wiederholen · ${App.parkLogic.label(p)}` : `Weiter üben · Aufgabe ${p.i + 1} / ${p.tasks.length}`;
     bar.innerHTML = show ? `<a class="btn btn-sm btn-primary" href="${esc(p.hash)}">${icon('back')} ${label}</a><button class="icon-btn" data-park-drop="${p === z ? 'quiz' : p === c ? 'card' : 'gram'}" title="Runde nicht fortsetzen" aria-label="Runde nicht fortsetzen">×</button>` : '';
   };
+  App.renderNav = renderNav;
   App.afterRender = () => { drawn = location.hash; renderNav(); renderPark(); App.articleBack.render(); document.body.classList.remove('sidebar-open'); App.emit('route'); };
 
   App.applyTheme = () => {

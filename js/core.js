@@ -350,7 +350,7 @@ if (window.AbortController && window.AbortSignal && !AbortSignal.timeout) {
   ];
   const DEFAULT_SETTINGS = {
     name: '', theme: 'auto', furigana: 'on', course: 'VHS Japanisch A1', level: 12,
-    sources: App.DEFAULT_SOURCES, penOnly: true, ttsRate: 0.9, newPerDay: 15, reviewBrake: 80, checkBatch: 15, tidySeen: {}, sidebarCollapsed: false,
+    sources: App.DEFAULT_SOURCES, penOnly: true, ttsRate: 0.9, newPerDay: 15, reviewBrake: 80, pensum: '', pensumSize: 25, checkBatch: 15, tidySeen: {}, sidebarCollapsed: false,
     tourAsked: false,   // Frage „Rundgang?“ beim ersten Start schon gestellt
     vacation: null, // Urlaubsmodus { since, until, upTo } (js/pause-logic.js)
     srsAnchor: 0, // bis zu diesem Tag sind verpasste Tage schon übersprungen (Rückspul-Symbol, Urlaub)
