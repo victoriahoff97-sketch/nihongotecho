@@ -7,6 +7,12 @@
 (function (App) {
   App.NEWS = [
     {
+      id: '2026-12-27-nomen-verb', date: '27. Dezember',
+      items: [
+        { t: 'Welches Verb gehört dazu?', d: 'Auch bei rund 260 Nomen steht jetzt „So verwendet man es“: 傘をさす, 風邪をひく, 薬を飲む (Medizin „trinkt“ man). Du siehst es im Eintrag und auf der Karteikarte.' },
+      ],
+    },
+    {
       id: '2026-12-27-satzsuche', date: '27. Dezember',
       items: [
         { t: 'Beispielsätze passen besser', d: 'Satzvorschläge beim Eintragen enthalten jetzt wirklich dein Wort. Bei 舞う (wirbeln) kommt also kein お見舞い (Krankenbesuch) mehr.' },
