@@ -271,6 +271,8 @@
     });
     return out;
   };
+  // Hat die Person (Eintrag aus mergeMembers, also alle ihre Geräte) an dem Tag den Satz des Tages geschrieben?
+  F.wroteOn = (person, date) => !!(person && person.streak && person.streak.days.includes(date));
   // alle uids der eigenen Person (mindestens die eigene)
   F.myUids = (merged, myUid) => {
     if (!myUid) return [];

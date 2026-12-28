@@ -279,9 +279,9 @@
   };
   // Abhaken für das Datum des Satzes (ctx.today) – nur solange das noch heute ist: ein Satz von gestern (kurz nach
   // Mitternacht abgeschickt) darf das dayLog von heute nicht auf gestern zurücksetzen
-  const markDay = async (mm) => {
+  const markDay = (mm) => markDate(mm && mm.ctx.today);
+  const markDate = async (date) => {
     const S = App.store;
-    const date = mm && mm.ctx.today;
     if (!S.settings || !date || date !== App.today()) return;
     if (App.dayCheck && App.dayCheck.closeDay) await App.dayCheck.closeDay(); // gestern zuerst festhalten
     const next = App.dayCheckLogic.mark(S.settings.dayLog, date, 'forum');
@@ -508,6 +508,8 @@
 
   App.forumDaily = {
     mount, unmount, check, flush,
+    // Der Satz von heute steht schon im Forum (auch von einem anderen eigenen Gerät): in 今日 abhaken, ohne dass das Forum offen sein muss
+    wroteToday: () => { const S = App.store; if (S.settings && !App.dayCheckLogic.isDone(S.settings.dayLog, App.today(), 'forum')) markDate(App.today()); },
     // neue Mitgliederliste (Namen, Avatare, Flammen)
     members: (members) => {
       if (!m) return;

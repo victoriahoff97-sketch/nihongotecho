@@ -7,6 +7,12 @@
 (function (App) {
   App.NEWS = [
     {
+      id: '2026-12-28-forum-satz', date: '28. Dezember',
+      items: [
+        { t: 'Forum-Satz zählt auf allen Geräten', d: 'Satz des Tages am Handy geschrieben? Dann ist „Japanisch angewendet“ auch am Tablet abgehakt. Verbinden: Forum › „⋯“ › „Meine anderen Geräte“.' },
+      ],
+    },
+    {
       id: '2026-12-27-nomen-verb', date: '27. Dezember',
       items: [
         { t: 'Welches Verb gehört dazu?', d: 'Auch bei rund 260 Nomen steht jetzt „So verwendet man es“: 傘をさす, 風邪をひく, 薬を飲む (Medizin „trinkt“ man). Du siehst es im Eintrag und auf der Karteikarte.' },

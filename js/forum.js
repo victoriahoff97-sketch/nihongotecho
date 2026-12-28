@@ -60,6 +60,7 @@
       unsub = D.watchPosts(st.code, mine(onPosts), mine(onError));
       if (!unsubM) unsubM = D.watchMembers(st.code, mine((m) => {
         rawMembers = m; members = F.mergeMembers(m, App.today()); keepAvatar(); refreshDot(); seedManhole();
+        if (F.wroteOn(members[D.uid()], App.today())) App.forumDaily.wroteToday(); // auf einem anderen eigenen Gerät geschrieben
         if (ui && ui.onMembers) ui.onMembers();
         askSamePerson();
       }));

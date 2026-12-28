@@ -121,7 +121,7 @@
   const title = (x) => (x.own ? esc(x.title) : TITLE[x.key]);
   const sub = (key, g) => ({
     review: `${g.reviews} Karten – oder alle, wenn es weniger sind`,
-    apply: 'Tagebuch oder Smalltalk',
+    apply: 'Tagebuch, Smalltalk oder Satz des Tages im Forum',
     listen: `${mins(g.listenMin)} gehört – Hör-Kette, Shun oder Anderes selbst abhaken`,
     new: 'Ein neues Wort ins Lernen genommen',
     kanji: 'Mit dem Stift geübt',
@@ -242,6 +242,12 @@
     if (document.querySelector('[data-day-strip]')) { App.render(true); return; }
     const el = document.querySelector('[data-day-check]'); if (el) el.outerHTML = card();
   };
+  // Liegt ein Fenster über der Startseite (Forum, Kalender …), zeichnet main.js sie nicht neu: dann wenigstens die Leiste auffrischen
+  App.onChange((w) => {
+    if (w !== 'settings' || !document.querySelector('.modal-back')) return;
+    const el = document.querySelector('[data-day-strip]');
+    if (el) el.outerHTML = strip();
+  });
   const saveGoals = (g) => App.saveSettings({ dayGoals: g }); // die Startseite zeichnet sich danach selbst neu (js/main.js)
 
   const addOwn = async () => {
