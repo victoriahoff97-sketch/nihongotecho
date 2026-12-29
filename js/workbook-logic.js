@@ -1,10 +1,11 @@
-/* Nihongo Techō – Workbooks (Kanji Look and Learn, Genki II): Paket, Abschnitte, Versuche. Nur Logik, kein DOM. */
+/* Nihongo Techō – Workbooks (Kanji Look and Learn, Genki I + II): Paket, Abschnitte, Versuche. Nur Logik, kein DOM. */
 'use strict';
 (function (App) {
   // Die Bücher. off = PDF-Seite − Buchseite (Titelei); enc = Name des Hinweises, den build-web.mjs für die verschlüsselte Web-Fassung setzt.
   // Abschnitts-IDs tragen die Vorsilbe des Buchs (kll-…, gwb2-…), darum teilen sich alle Bücher die Blob-Schlüssel wb:/wbk:.
   const BOOKS = [
     { id: 'kll', pack: 'kll-workbook', title: 'Kanji Look and Learn – Workbook', name: 'Kanji-Workbook', dirKey: '__wbdir', off: 10, source: 'Kanji Look and Learn', route: '/ueben/workbook', enc: 'KLL_ENC', jp: '練', cls: 'sec-kanji', kanji: true },
+    { id: 'gwb1', pack: 'genki1-workbook', title: 'Genki I – Workbook', name: 'Genki I Workbook', dirKey: '__wbdir:gwb1', off: 4, source: 'Genki I', route: '/ueben/genki1-workbook', enc: 'GWB1_ENC', jp: '帳', cls: 'sec-grammar', kanji: false },
     { id: 'gwb2', pack: 'genki2-workbook', title: 'Genki II – Workbook', name: 'Genki II Workbook', dirKey: '__wbdir:gwb2', off: 4, source: 'Genki II', route: '/ueben/genki-workbook', enc: 'GWB2_ENC', jp: '帳', cls: 'sec-grammar', kanji: false },
   ];
   const book = (id) => BOOKS.find((b) => b.id === id);

@@ -54,7 +54,7 @@
       n = await App.exercises.load(file);
     } catch (e) {
       if (isQuota(e)) throw fail('VOLL');
-      // anderes Paket im selben Behälter: eins der Workbooks (Kanji Look and Learn, Genki II)
+      // anderes Paket im selben Behälter: eins der Workbooks (Kanji Look and Learn, Genki I + II)
       if (e && e.code === 'pack' && App.workbook) {
         let k;
         try { k = await App.workbook.load(file); } catch (e2) { if (isQuota(e2)) throw fail('VOLL'); if (e2 && e2.code && e2.message) throw e2; throw fail('KAPUTT'); }

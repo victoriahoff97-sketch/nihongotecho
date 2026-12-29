@@ -1,4 +1,4 @@
-/* Nihongo Techō – Workbooks (Kanji Look and Learn, Genki II): Paket einlesen, Abschnitte zeigen, Seiten mit dem Stift beschreiben, Lösung daneben.
+/* Nihongo Techō – Workbooks (Kanji Look and Learn, Genki I + II): Paket einlesen, Abschnitte zeigen, Seiten mit dem Stift beschreiben, Lösung daneben.
    Je Buch (App.workbookLogic.BOOKS) eine eigene Instanz mit eigenem Verzeichnis, eigener Seite und eigener Paket-Karte;
    App.workbook fasst sie für den Rest der App zusammen (init, autoload, Blätter, Karten, Einlesen). */
 'use strict';
@@ -139,7 +139,7 @@
     // ---------- Paket-Karte (Seite „Pakete“) ----------
     const open = `<a class="btn" href="#${B.route}">${icon('edit')} Öffnen</a>`;
     const about = B.kanji ? 'Die Seiten des Kanji-Workbooks zum Beschreiben mit dem Stift, mit dem Lösungsheft zum Vergleichen.'
-      : 'Die Arbeitsblätter des Genki-II-Workbooks zum Ausfüllen mit dem Stift, mit dem Lösungsheft zum Vergleichen.';
+      : `Die Arbeitsblätter des Workbooks zu ${B.source} zum Ausfüllen mit dem Stift, mit dem Lösungsheft zum Vergleichen.`;
     // Web-Version: kommt mit der Genki-Freischaltung, keine Datei zum Einlesen
     const encCard = () => `<div class="card" data-wb-pack="${B.id}">
         <div class="row between"><h3>${esc(B.title)}</h3>${dir ? '<span class="pack-status ok">Geladen</span>' : ''}</div>
@@ -178,7 +178,7 @@
       if (!B.kanji) {
         // Genki: erst Gespräch und Grammatik, dann Lesen und Schreiben (読み書き) mit eigener Zwischenzeile
         const yk = own.filter((s) => / 読み書き /.test(s.label)), kw = own.filter((s) => !yk.includes(s));
-        return `<section class="card wb-lesson wb-lesson-g${done ? ' wb-done' : ''}" data-wb-lesson="${l}">${num}<div class="wb-exs wb-exs-g">${kw.map(exRow).join('')}${yk.length ? `<div class="wb-sub" lang="ja">読み書き · Kanji</div>${yk.map(exRow).join('')}` : ''}</div></section>`;
+        return `<section class="card wb-lesson wb-lesson-g${done ? ' wb-done' : ''}" data-wb-lesson="${l}">${num}<div class="wb-exs wb-exs-g">${kw.map(exRow).join('')}${yk.length ? `<div class="wb-sub" lang="ja">読み書き · ${yk.some((s) => /Kanji/.test(s.label)) ? 'Kanji' : 'Kana'}</div>${yk.map(exRow).join('')}` : ''}</div></section>`;
       }
       const kj = L.lessonKanji(own);
       const extra = +l === L.EXTRA;
@@ -194,7 +194,7 @@
       return s ? s.lesson : null;
     };
     const intro = B.kanji ? 'Kanji Look and Learn: Seiten mit dem Stift bearbeiten, dann im Blatt mit „Lösung“ das Lösungsheft daneben aufklappen.'
-      : 'Genki II: Arbeitsblätter mit dem Stift ausfüllen, dann im Blatt mit „Lösung“ das Lösungsheft daneben aufklappen.';
+      : `${B.source}: Arbeitsblätter mit dem Stift ausfüllen, dann im Blatt mit „Lösung“ das Lösungsheft daneben aufklappen.`;
     App.route(B.route, (view, p, q) => {
       const secs = W.sections();
       const jump = q && q.l && L.lessons(secs).some((l) => String(l) === String(q.l)) ? +q.l : lastLesson(secs);
@@ -326,5 +326,6 @@
 })(window.App);
 window.GKA_ENC = {"url":"packs/genki-aufgaben.bin?v=39ba86b90f4a","v":"39ba86b90f4a"}; // Web-Version: Genki-Buchaufgaben verschlüsselt (build-web.mjs)
 window.KLL_ENC = {"url":"packs/kll-workbook.bin?v=483b173704c8","v":"483b173704c8"}; // Web-Version: Kanji-Workbook verschlüsselt (build-web.mjs)
+window.GWB1_ENC = {"url":"packs/genki1-workbook.bin?v=bcb60c5b945d","v":"bcb60c5b945d"}; // Web-Version: Genki I Workbook verschlüsselt (build-web.mjs)
 window.GWB2_ENC = {"url":"packs/genki2-workbook.bin?v=8d6c2a5754d6","v":"8d6c2a5754d6"}; // Web-Version: Genki II Workbook verschlüsselt (build-web.mjs)
 window.GKL_ENC = {"url":"packs/genki-loesungen.bin?v=33f3f11cb1f4","v":"33f3f11cb1f4"}; // Web-Version: Genki-Lösungen verschlüsselt (build-web.mjs)

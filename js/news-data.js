@@ -7,6 +7,12 @@
 (function (App) {
   App.NEWS = [
     {
+      id: '2026-12-29-genki1-workbook', date: '29. Dezember',
+      items: [
+        { t: 'Genki I Workbook', d: 'Alle Arbeitsblätter der Lektionen 1–12 zum Ausfüllen mit dem Stift, „Lösung“ klappt das Lösungsheft daneben auf. Unter Üben › Workbooks, mit dem Genki-Code.' },
+      ],
+    },
+    {
       id: '2026-12-28-forum-satz', date: '28. Dezember',
       items: [
         { t: 'Forum-Satz zählt auf allen Geräten', d: 'Satz des Tages am Handy geschrieben? Dann ist „Japanisch angewendet“ auch am Tablet abgehakt. Verbinden: Forum › „⋯“ › „Meine anderen Geräte“.' },
