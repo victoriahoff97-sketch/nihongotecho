@@ -56,7 +56,8 @@ KanjiVG
   Lizenz: CC-BY-SA 3.0
   Link:   https://kanjivg.tagaini.net
   Verwendet für: Strichfolgen-Grafiken und die ähnlich aussehenden Kanji im
-  Kanji-Quiz (packs/lookalike-index.js, aus Bauteilen + Strichverlauf berechnet).
+  Kanji-Quiz (packs/lookalike-index.js, aus Bauteilen + Strichverlauf berechnet)
+  und die Bausteine im Kanji-Sudoku (js/sudoku-parts.js, packs/sudoku-parts-more.js).
   Bereits vor diesem Vorhaben in der App verwendet (Strichfolgen-Grafiken),
   unverändert.
 

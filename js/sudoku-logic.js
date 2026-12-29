@@ -27,6 +27,66 @@
     return g.from > 0 && g.from <= upto;
   });
 
+  // ---------- Eigene Sets: selbst ausgesucht oder gewürfelt ----------
+  // Gespeichert in state.own als { id, title, chars: "neun Kanji", at }. Kennungen beginnen mit „eigen-“, damit sie nie einem fertigen Set gleichen.
+  K.isKanji = (c) => typeof c === 'string' && Array.from(c).length === 1 && /[㐀-䶿一-鿿豈-﫿]/.test(c);
+  const ownSet = (o) => {
+    const chars = o && typeof o.chars === 'string' ? Array.from(o.chars) : [];
+    return o && /^eigen-/.test(o.id || '') && chars.length === 9 && new Set(chars).size === 9 && chars.every(K.isKanji)
+      ? { id: o.id, own: true, level: '', theme: '', title: o.title || K.ownTitle(chars), part: '', chars, tip: '' } : null;
+  };
+  K.ownTitle = (chars) => chars.slice(0, 3).join('・') + ' …';
+  K.ownSets = (state) => ((state && state.own) || []).map(ownSet).filter(Boolean);
+  K.find = (state, id) => K.set(id) || K.ownSets(state).find((s) => s.id === id) || null;
+  // Speichern: dieselben neun Kanji (egal in welcher Reihenfolge) gibt es nur einmal → { state, id, fresh }
+  K.addOwn = (state, chars, now) => {
+    const key = (a) => Array.from(a).sort().join(''), list = (state.own || []), old = list.find((o) => ownSet(o) && key(o.chars) === key(chars));
+    if (old) return { state, id: old.id, fresh: false };
+    let id = 'eigen-' + now.toString(36);
+    while (list.some((o) => o.id === id)) id += 'x';
+    return { state: Object.assign({}, state, { own: [{ id, title: '', chars: chars.join(''), at: now }].concat(list) }), id, fresh: true };
+  };
+  K.renameOwn = (state, id, title) => Object.assign({}, state, { own: (state.own || []).map((o) => (o.id === id ? Object.assign({}, o, { title: String(title || '').trim().slice(0, 34) }) : o)) });
+  K.removeOwn = (state, id) => {
+    const sets = Object.assign({}, state.sets); delete sets[id];
+    return Object.assign({}, state, { own: (state.own || []).filter((o) => o.id !== id), sets });
+  };
+
+  // Auf neun auffüllen: keep bleibt stehen, der Rest kommt aus pool (ohne Doppelte).
+  // kind 'aehnlich': immer das Zeichen, das den schon gewählten am ähnlichsten sieht (look = packs/lookalike-index.js), unter den
+  // besten drei gewürfelt; sonst rein zufällig. → { chars, loose } – loose = wie viele mangels Ähnlichkeit irgendwelche sind.
+  K.fill = (keep, pool, kind, look = {}, rnd = Math.random) => {
+    const out = [...new Set(keep)].slice(0, 9), free = new Set(pool.filter((c) => !out.includes(c)));
+    const near = new Map(); let loose = 0;
+    const rank = (a, b) => { const i = Array.from(look[a] || '').indexOf(b); return i < 0 ? 0 : 1 / (i + 2); };
+    const learn = (c) => free.forEach((f) => { const s = rank(c, f) + rank(f, c); if (s) near.set(f, (near.get(f) || 0) + s); });
+    const take = (c) => { out.push(c); free.delete(c); near.delete(c); if (kind === 'aehnlich') learn(c); };
+    const any = () => { const a = [...free]; return a[Math.floor(rnd() * a.length)]; };
+    if (kind === 'aehnlich') out.forEach(learn);
+    while (out.length < 9 && free.size) {
+      const best = [...near].sort((a, b) => b[1] - a[1]).slice(0, 3);
+      if (kind === 'aehnlich' && best.length) take(best[Math.floor(rnd() * best.length)][0]);
+      else { if (kind === 'aehnlich' && out.length) loose++; take(any()); }
+    }
+    return { chars: out, loose };
+  };
+  // Neun neue würfeln. Bei „ähnlich“ mehrere Anläufe mit verschiedenen Anfängen: der mit den wenigsten Lückenfüllern gewinnt.
+  K.roll = (pool, kind, look, rnd = Math.random) => {
+    let best = null;
+    for (let i = 0; i < (kind === 'aehnlich' ? 12 : 1); i++) {
+      const r = K.fill([], pool, kind, look, rnd);
+      if (!best || r.loose < best.loose) best = r;
+      if (!best.loose) break;
+    }
+    return best;
+  };
+  // Bausteine, die in mindestens zwei der neun stecken: [{ name, de, chars }], häufigste zuerst. partsOf(c) → [[Zeichen, Deutsch], …]
+  K.shared = (chars, partsOf) => {
+    const m = new Map();
+    chars.forEach((c) => new Map(partsOf(c).concat([[c, '']])).forEach((de, g) => { const e = m.get(g) || { name: g, de: '', chars: [] }; e.de = e.de || de; e.chars.push(c); m.set(g, e); }));
+    return [...m.values()].filter((e) => e.chars.length > 1).sort((a, b) => b.chars.length - a.chars.length);
+  };
+
   // ---------- Rätsel ----------
   const rowOf = (i) => Math.floor(i / 9), colOf = (i) => i % 9, boxOf = (i) => Math.floor(rowOf(i) / 3) * 3 + Math.floor(colOf(i) / 3);
   const PEERS = Array.from({ length: N }, (_, i) => Array.from({ length: N }, (_x, j) => j).filter((j) => j !== i && (rowOf(i) === rowOf(j) || colOf(i) === colOf(j) || boxOf(i) === boxOf(j))));

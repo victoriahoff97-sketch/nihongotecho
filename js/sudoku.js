@@ -1,5 +1,6 @@
 /* Nihongo Techō – Kanji-Sudoku 数独 (#/ueben/sudoku): neun ähnlich aussehende Kanji lernen, dann damit ein Sudoku lösen
    Übersicht · ?set=<Kennung> = Set lernen · ?set=…&spiel=1 = spielen. Sets: sudoku-data.js, Logik: sudoku-logic.js.
+   Eigene Sets (selbst ausgesucht oder gewürfelt) stehen im Spielstand unter „own“, die noch offene Auswahl unter „draft“.
    Freies Üben: der Lernstand der Kanji bleibt, wie er ist. Spielstand im Speicherbereich meta, Schlüssel „sudoku“. */
 'use strict';
 (function (App) {
@@ -48,7 +49,16 @@
     return { char: c, it, de: (it && App.meaning(it).text) || App.SUDOKU_DE[c] || e.de || e.en, on: e.on.length ? e.on : (it && it.on) || [], kun: e.kun.length ? e.kun : (it && it.kun) || [], lesson: K.genkiLesson(it) };
   };
   const readText = (e) => e.kun.slice(0, 2).map(App.kanjiLogic.kunText).concat(e.on.slice(0, 2)).join('、');
-  const partsHtml = (c) => { const p = ((etym || {})[c] || {}).p; return p && p.length > 1 ? p.map(([g, de]) => `<span lang="ja">${esc(g)}</span> ${esc(String(de).split(',')[0])}`).join(' + ') : ''; };
+  const partHtml = ([g, de]) => `<span lang="ja">${esc(g)}</span> ${esc(String(de).split(',')[0])}`;
+  const partList = (c) => { const p = ((etym || {})[c] || {}).p; return p && p.length > 1 ? p : []; };
+  const partsHtml = (c) => partList(c).map(partHtml).join(' + ');
+  // Für eigene Sets: fehlt die Herkunft, helfen die Bausteine zum Zusammensetzen (nur wenn jeder einen Namen hat)
+  const ownParts = (c) => {
+    const l = partList(c), p = l.length ? [] : K.partsOf(c);
+    return p.length > 1 && p.every((x) => App.SUDOKU_PART_DE[x.name]) ? p.map((x) => [x.name, App.SUDOKU_PART_DE[x.name]]) : l;
+  };
+  // Fertige Sets haben einen Merksatz, eigene stattdessen die Bausteine ihrer Kanji
+  const tipHtml = (set) => (set.own ? set.chars.filter((c) => ownParts(c).length).map((c) => `<b lang="ja">${esc(c)}</b> = ${ownParts(c).map(partHtml).join(' + ')}`).join('<br>') || 'Diese Kanji bestehen nicht aus mehreren Teilen.' : App.etymText(set.tip));
   const ready = async () => { const [st, ix, et] = await Promise.all([load(), App.kanjiIndex(), App.etymLoad ? App.etymLoad() : null]); index = ix || {}; etym = et || {}; return st; };
 
   // Strichdaten: mitgeliefert, schon gespeichert – oder aus den Paketdateien der App (auch ohne freigeschaltetes Paket, ohne Internet)
@@ -68,6 +78,22 @@
     return out;
   };
 
+  // Bausteine der Kanji, die in keinem fertigen Set vorkommen: eigene Datei, nur für eigene Sets
+  let more = null;
+  const partsFor = (chars) => {
+    if (chars.every((c) => App.SUDOKU_PARTS[c])) return Promise.resolve();
+    more = more || App.loadScript('packs/sudoku-parts-more.js').then(() => {
+      const m = window.SUDOKU_PARTS_MORE || {};
+      App.SUDOKU_PARTS = Object.assign({}, m.parts, App.SUDOKU_PARTS); App.SUDOKU_PART_DE = Object.assign({}, m.de, App.SUDOKU_PART_DE);
+    }).catch((e) => { console.error('Bausteine:', e); more = null; }); // ohne sie bleibt „Schreiben“
+    return more;
+  };
+  let look = null;
+  const lookLoad = async () => {
+    if (!look) try { await App.loadScript('packs/lookalike-index.js'); look = window.KANJI_LOOKALIKE || null; } catch (e) { console.error('Ähnliche Kanji:', e); }
+    return look || {};
+  };
+
   const DOT = { learn: 'learn', known: 'known' };
   const statusCls = (it) => (it ? DOT[App.vocabStatus(it.id)] || '' : '');
 
@@ -75,9 +101,10 @@
     let gone = false;
     App.onLeave(() => { gone = true; });
     view.innerHTML = '<div class="muted">Lade …</div>';
-    ready().then(() => {
+    ready().then(async () => {
+      const set = q.set && K.find(state, q.set);
+      if (set && set.own) await partsFor(set.chars);
       if (gone) return;
-      const set = q.set && K.set(q.set);
       if (!set) return overview(view, q);
       if (q.spiel) return game(view, set);
       learn(view, set);
@@ -94,7 +121,7 @@
     const lessons = [...new Set([...items.values()].map(K.genkiLesson).filter(Boolean))].sort((a, b) => a - b);
     const upto = lessons.includes(+q.bis) ? +q.bis : 0;
     const all = K.sets(), list = K.filter(all, { level, upto }, lessonOf);
-    const open = all.filter((s) => K.validGame(K.of(state, s.id).game));
+    const open = K.ownSets(state).concat(all).filter((s) => K.validGame(K.of(state, s.id).game));
     const wins = all.filter((s) => K.of(state, s.id).wins).length;
     const card = (s) => {
       const r = K.of(state, s.id), g = K.genkiOf(s, lessonOf);
@@ -108,6 +135,8 @@
     view.innerHTML = `<div class="${sec.cls}"><div class="crumbs">${App.backCrumb()} › Kanji-Sudoku</div>
       <div class="page-head"><div class="titles"><h1>Kanji-Sudoku <span class="jp-title" lang="ja">数独</span></h1><p>Neun Kanji, die sich ähnlich sehen: erst lernen, dann damit ein Sudoku lösen. ${wins} von ${all.length} Sets geschafft.</p></div></div>
       ${open.length ? `<div class="card sdk-open"><b>Angefangen</b> ${open.slice(0, 4).map((s) => { const n = K.missing(K.of(state, s.id).game).reduce((a, b) => a + b, 0); return `<a class="btn btn-sm" href="${link(s.id, 1)}">${icon('play')} ${esc(s.title)} <span class="small muted">noch ${n}</span></a>`; }).join('')}</div>` : ''}
+      <div data-own></div>
+      <div class="section-title">Fertige Sets</div>
       <div class="row sdk-filter"><div class="seg">${[['N5', 'N5'], ['N4', 'N4 + Genki'], ['N3', 'N3'], ['alle', 'Alle']].map(([k, l]) => `<button type="button" class="${(level || 'alle') === k ? 'on' : ''}" data-lvl="${k}">${l}</button>`).join('')}</div>
         ${lessons.length ? `<select class="input" data-bis aria-label="Genki-Lektion"><option value="">Genki: egal</option>${lessons.map((l) => `<option value="${l}" ${l === upto ? 'selected' : ''}>nur bis ${K.genkiLabel(l)}</option>`).join('')}</select>` : ''}
         <span class="kana-legend small muted"><span class="kana-cell known"></span> kann ich <span class="kana-cell learn"></span> Lernschlange</span></div>
@@ -117,11 +146,103 @@
     if (bis) bis.onchange = () => App.setQuery({ bis: bis.value });
     const reset = view.querySelector('[data-all]');
     if (reset) reset.onclick = () => App.setQuery({ bis: '' });
+    ownBlock(view.querySelector('[data-own]'), items);
+  }
+
+  // Eigenes Sudoku: neun Kanji würfeln oder antippen, darunter die gespeicherten eigenen Sets
+  const SRC = { learn: 'Lernschlange', known: 'Kann ich', alle: 'Alle meine Kanji' };
+  const KIND = { aehnlich: 'Ähnliche', gemischt: 'Gemischt' };
+  const FEW = 40; // so viele Kanji zeigt „Selbst aussuchen“, bevor man alle aufklappt
+  function ownBlock(host, items) {
+    const mine = [...items.keys()].filter(K.isKanji), stat = new Map(mine.map((c) => [c, App.vocabStatus(items.get(c).id)]));
+    const count = { alle: mine.length, learn: 0, known: 0 };
+    stat.forEach((s) => { if (s === 'learn' || s === 'known') count[s]++; });
+    const d = Object.assign({ chars: '', src: ['learn', 'known'], kind: 'aehnlich' }, state.draft);
+    let picked = [...new Set(Array.from(d.chars))].filter(K.isKanji).slice(0, 9), src = d.src.filter((k) => SRC[k]), kind = KIND[d.kind] ? d.kind : 'aehnlich', all = false, query = '';
+    if (!src.length) src = ['alle'];
+    const pool = () => (src.includes('alle') ? mine : mine.filter((c) => src.includes(stat.get(c))));
+    const keep = () => { state.draft = { chars: picked.join(''), src, kind }; write(); };
+    const deOf = (c) => info(c, items).de;
+
+    host.innerHTML = `<div class="card sdk-own"><div class="row between"><h3>Eigenes Sudoku</h3><span class="small muted" data-n aria-live="polite"></span></div>
+        <div class="sdk-slots9" data-nine lang="ja"></div>
+        <div class="row"><span class="small muted sdk-l">Kanji aus</span>${Object.entries(SRC).map(([k, l]) => `<button type="button" class="chip" data-src="${k}">${l} ${count[k]}</button>`).join('')}</div>
+        <div class="row"><span class="small muted sdk-l">Zufall</span>${Object.entries(KIND).map(([k, l]) => `<button type="button" class="chip" data-kind="${k}" title="${k === 'aehnlich' ? 'Kanji, die sich ähnlich sehen' : 'Irgendwelche neun'}">${l}</button>`).join('')}</div>
+        <div class="small muted" data-info aria-live="polite" hidden></div>
+        <div class="row"><button type="button" class="btn" data-roll>${icon('shuffle')} Neu würfeln</button><button type="button" class="btn" data-fill>Rest auffüllen</button><button type="button" class="btn btn-primary" data-go>Set lernen</button></div></div>
+      <div class="card sdk-own"><div class="row between"><div><h3>Selbst aussuchen</h3><span class="small muted">antippen = dazu oder weg</span></div>
+        <span class="sdk-q"><input class="input" type="search" data-q placeholder="Kanji, Deutsch oder Lesung" aria-label="Eigene Kanji suchen"></span></div>
+        <div class="sdk-pick" data-pick></div></div>
+      <div data-mine></div>`;
+    const el = (s) => host.querySelector(s), info9 = el('[data-info]');
+    const tell = (t) => { info9.textContent = t; info9.hidden = !t; };
+    const top = () => {
+      const p = pool(), rest = p.filter((c) => !picked.includes(c)).length;
+      el('[data-n]').textContent = `${picked.length} von 9 Kanji`;
+      el('[data-nine]').innerHTML = Array.from({ length: 9 }, (_, i) => (picked[i]
+        ? `<button type="button" class="sdk-c on" data-c="${esc(picked[i])}" title="${esc(deOf(picked[i]))} – antippen nimmt es heraus">${esc(picked[i])}</button>` : '<span class="sdk-c none" aria-hidden="true">+</span>')).join('');
+      host.querySelectorAll('[data-src]').forEach((b) => { b.classList.toggle('on', src.includes(b.dataset.src)); b.setAttribute('aria-pressed', src.includes(b.dataset.src)); });
+      host.querySelectorAll('[data-kind]').forEach((b) => { b.classList.toggle('on', b.dataset.kind === kind); b.setAttribute('aria-pressed', b.dataset.kind === kind); });
+      el('[data-roll]').disabled = p.length < 9;
+      el('[data-fill]').disabled = picked.length > 8 || picked.length + rest < 9;
+      el('[data-go]').disabled = picked.length < 9;
+      if (picked.length < 9 && picked.length + rest < 9) tell('Hier stehen zu wenige Kanji zur Auswahl. Nimm weitere dazu, zum Beispiel „Alle meine Kanji“.');
+    };
+    // Suche läuft über alle eigenen Kanji, sonst zeigt das Feld nur die gewählte Quelle
+    const grid = () => {
+      const hit = query ? [...new Set(App.search(query, { types: ['kanji'], limit: 200 }).map((x) => x.char))].filter((c) => stat.has(c)) : pool();
+      const show = all || query ? hit : hit.slice(0, FEW);
+      el('[data-pick]').innerHTML = show.map((c) => `<button type="button" class="sdk-c ${picked.includes(c) ? 'on' : ''}" data-c="${esc(c)}" lang="ja" title="${esc(deOf(c))}" aria-pressed="${picked.includes(c)}">${esc(c)}</button>`).join('')
+        + (show.length < hit.length ? `<button type="button" class="btn btn-sm" data-more>Alle ${hit.length} zeigen</button>` : '')
+        || `<span class="small muted">${query ? 'Kein eigenes Kanji gefunden.' : 'Hier steht noch kein Kanji.'}</span>`;
+    };
+    const change = (next, text = '') => { picked = next; keep(); tell(text); top(); host.querySelectorAll('[data-pick] [data-c]').forEach((b) => { const on = picked.includes(b.dataset.c); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }); };
+    const loose = (r) => (r.loose ? `${r.loose === 1 ? 'Eins sieht' : r.loose + ' sehen'} den anderen nicht ähnlich, mehr ähnliche gibt es in dieser Auswahl nicht.` : '');
+
+    host.addEventListener('click', async (e) => {
+      const b = e.target.closest('button'); if (!b || !host.contains(b)) return;
+      const t = b.dataset;
+      if (t.c) {
+        if (picked.includes(t.c)) change(picked.filter((c) => c !== t.c));
+        else if (picked.length > 8) App.toast('Neun sind voll. Tippe oben eins an, um es herauszunehmen.');
+        else change(picked.concat(t.c));
+      } else if (t.src) {
+        if (t.src === 'alle') src = ['alle'];
+        else { const s = src.filter((k) => k !== 'alle' && k !== t.src); src = src.includes(t.src) ? (s.length ? s : src) : s.concat(t.src); }
+        all = false; keep(); tell(''); top(); grid();
+      } else if (t.kind) { kind = t.kind; keep(); top(); }
+      else if ('more' in t) { all = true; grid(); }
+      else if ('roll' in t || 'fill' in t) {
+        const L = kind === 'aehnlich' ? await lookLoad() : {}, was = picked;
+        if (!host.isConnected) return;
+        const r = 'roll' in t ? K.roll(pool(), kind, L) : K.fill(picked, pool(), kind, L);
+        change(r.chars, loose(r));
+        if ('roll' in t && was.length) App.toast('Neu gewürfelt', { label: 'Rückgängig', id: 'sudoku-roll', fn: () => { if (host.isConnected) change(was); } });
+      } else if ('go' in t) {
+        if (picked.length !== 9) return;
+        const r = K.addOwn(state, picked, Date.now());
+        state = r.state; state.draft = { chars: '', src, kind };
+        await write();
+        location.hash = link(r.id);
+      }
+    });
+    el('[data-q]').addEventListener('input', (e) => { query = e.target.value.trim(); grid(); });
+    const own = K.ownSets(state);
+    el('[data-mine]').innerHTML = own.length ? `<div class="section-title">Meine Sets</div><div class="sdk-list">${own.map((s) => {
+      const r = K.of(state, s.id);
+      return `<a class="sdk-card" href="${link(s.id)}"><span class="sdk-mini" lang="ja">${s.chars.map((c) => `<i class="${statusCls(items.get(c))}">${esc(c)}</i>`).join('')}</span><span class="sdk-card-t"><b>${esc(s.title)}</b><span class="row sdk-tags">${r.wins ? `<span class="badge sdk-won">✓ ${r.wins}× gelöst</span>` : ''}${K.validGame(r.game) ? '<span class="badge count">angefangen</span>' : ''}</span></span></a>`;
+    }).join('')}</div>` : '';
+    top(); grid();
   }
 
   // =========================================================
   // Set lernen: neun Karten, Merksatz, Schreiben Schritt für Schritt
   // =========================================================
+  // Eigenes Set: welche Bausteine mehrere der neun gemeinsam haben (was sie unterscheidet, steht auf den Karten)
+  const sharedCard = (set) => {
+    const l = K.shared(set.chars, ownParts).slice(0, 5);
+    return l.length ? `<div class="card sdk-tip"><b>Gemeinsame Bausteine</b>${l.map((s) => `<p>${partHtml([s.name, s.de])}: <span lang="ja">${s.chars.map(esc).join('、')}</span></p>`).join('')}</div>` : '';
+  };
   function learn(view, set) {
     const sec = App.SECTIONS.kanji, items = itemMap(), es = set.chars.map((c) => info(c, items)), rec = K.of(state, set.id);
     const running = K.validGame(rec.game) ? rec.game : null;
@@ -132,8 +253,8 @@
         <span class="t"><b>${esc(e.de)}</b><span class="small" lang="ja">${esc(readText(e))}</span>${parts ? `<span class="small muted">${parts}</span>` : ''}${e.lesson ? `<span class="small sdk-g">${K.genkiLabel(e.lesson)}</span>` : ''}</span></button>`;
     };
     view.innerHTML = `<div class="${sec.cls}"><div class="crumbs">${App.backCrumb()} › <a href="${BASE}">Kanji-Sudoku</a> › ${App.selfCrumb(esc(set.title))}</div>
-      <div data-setup><div class="page-head"><div class="titles"><h1>${esc(set.title)} <span class="jp-title" lang="ja">${esc(set.part)}</span></h1><p>${set.level} · ${esc(App.SUDOKU_THEMES[set.theme])}${rec.wins ? ` · ${rec.wins}× gelöst` : ''}</p></div></div>
-        <div class="card sdk-tip"><b>So hältst du sie auseinander</b><p>${App.etymText(set.tip)}</p></div>
+      <div data-setup><div class="page-head"><div class="titles"><h1>${esc(set.title)} <span class="jp-title" lang="ja">${esc(set.part)}</span></h1><p>${set.own ? 'Eigenes Set' : `${set.level} · ${esc(App.SUDOKU_THEMES[set.theme])}`}${rec.wins ? ` · ${rec.wins}× gelöst` : ''}</p></div>${set.own ? `<div class="row"><button type="button" class="btn btn-sm" data-name>${icon('edit')} Umbenennen</button><button type="button" class="btn btn-sm" data-del>${icon('trash')} Löschen</button></div>` : ''}</div>
+        ${set.own ? sharedCard(set) : `<div class="card sdk-tip"><b>So hältst du sie auseinander</b><p>${App.etymText(set.tip)}</p></div>`}
         <div class="sdk-nine">${es.map(tile).join('')}</div>
         <div class="card sdk-start"><div class="row"><button type="button" class="btn ${rec.wrote || running ? '' : 'btn-primary'}" data-write>${icon('edit')} ${rec.wrote ? 'Noch einmal schreiben' : 'Alle neun schreiben lernen'}</button>
             ${running ? `<a class="btn btn-primary" href="${link(set.id, 1)}">${icon('play')} Sudoku weiterspielen</a>` : ''}</div>
@@ -150,7 +271,27 @@
     paint();
     view.querySelectorAll('[data-mode]').forEach((b) => (b.onclick = () => { mode = state.mode = b.dataset.mode; write(); paint(); }));
     view.querySelectorAll('[data-size]').forEach((b) => (b.onclick = () => { size = state.size = b.dataset.size; write(); paint(); }));
+    if (set.own) {
+      view.querySelector('[data-name]').onclick = async () => {
+        const r = await App.ask('Set umbenennen', [{ label: 'Name', value: set.title }]);
+        if (!r) return;
+        state = K.renameOwn(state, set.id, r[0]); await write(); App.render(true);
+      };
+      view.querySelector('[data-del]').onclick = async () => {
+        if (!(await App.confirm(`„${set.title}“ löschen? Auch der Spielstand dieses Sets geht verloren. Deine Kanji bleiben.`, { title: 'Set löschen' }))) return;
+        state = K.removeOwn(state, set.id); await write(); location.hash = BASE;
+      };
+    }
+    // Eigene Sets können Kanji enthalten, deren Striche noch nie geladen wurden: einmal aus dem Internet holen, sonst erkennt der Stift sie nicht
+    const strokesReady = async () => {
+      const have = await strokesFor(set.chars), miss = set.chars.filter((_, i) => !have[i]);
+      if (!miss.length) return true;
+      const got = await Promise.all(miss.map((c) => App.stroke.download(c))), bad = miss.filter((_, i) => !got[i].ok);
+      if (bad.length) App.toast(`Für ${bad.join('、')} fehlen die Strichdaten. Die App braucht dafür einmal Internet.`);
+      return !bad.length;
+    };
     const start = async () => {
+      if (!(await strokesReady()) || !view.isConnected) return;
       if (running && !(await App.confirm(`Das angefangene Sudoku „${set.title}“ verwerfen und ein neues beginnen?`, { ok: 'Neu beginnen', title: 'Neues Sudoku' }))) return;
       await setRec(set.id, Object.assign({}, K.of(state, set.id), { game: K.newGame(mode, size) }));
       location.hash = link(set.id, 1);
@@ -208,7 +349,7 @@
         <div class="sdk-msg" data-msg aria-live="polite">${pen ? 'Feld antippen, das fehlende Kanji schreiben und eintragen.' : 'Feld antippen, die Bausteine des fehlenden Kanji wählen und eintragen.'}</div>
         ${pen ? '<div class="sdk-pad" data-pad></div>' : `<div class="sdk-build"><div class="sdk-slots" data-slots aria-live="polite"></div><button type="button" class="btn btn-primary" data-enter>${icon('check')} Eintragen</button></div><div class="sdk-tiles" data-tiles></div>`}
         <div class="row sdk-tools"><button type="button" class="btn btn-sm" data-clear title="Feld leeren">${icon('trash')} Leeren</button><button type="button" class="btn btn-sm" data-solve title="Zeigt, welches Kanji in dieses Feld gehört">${icon('eye')} Lösung</button>
-          <button type="button" class="btn btn-sm btn-ghost" data-tip>${icon('help')} Merksatz</button></div></div></div>`;
+          <button type="button" class="btn btn-sm btn-ghost" data-tip>${icon('help')} ${set.own ? 'Bausteine' : 'Merksatz'}</button></div></div></div>`;
     const root = view.firstElementChild, board = view.querySelector('.sdk-board'), side = view.querySelector('.sdk-side'), msg = view.querySelector('[data-msg]');
     const cellEls = [...board.children];
 
@@ -309,7 +450,7 @@
       else if ('misread' in b.dataset && before) { g = before.g; sel = before.sel; before = null; paint(); save(); choose(es.map((_, v) => v), 'Was hast du geschrieben?'); }
       else if ('clear' in b.dataset) put(-1);
       else if ('solve' in b.dataset) put(K.unpack(g.sol)[sel], { hint: true });
-      else if ('tip' in b.dataset) say(App.etymText(set.tip));
+      else if ('tip' in b.dataset) say(tipHtml(set));
       else if ('enter' in b.dataset) go();
     });
     const onKey = (e) => {
@@ -348,12 +489,12 @@
       await setRec(set.id, K.finish(K.of(state, set.id), res, Date.now()));
       if (!root.isConnected) return;
       const min = Math.floor(res.ms / 60000), sek = Math.round((res.ms % 60000) / 1000), mix = K.mixups(res.mix);
-      const all = K.sets(), same = all.filter((s) => s.level === set.level), next = same[(same.indexOf(set) + 1) % same.length];
+      const all = K.sets(), same = all.filter((s) => s.level === set.level), next = set.own ? null : same[(same.indexOf(set) + 1) % same.length];
       const who = (v) => `<div class="sdk-pair"><span class="c" lang="ja">${esc(es[v].char)}</span><b>${esc(es[v].de)}</b><span class="small muted">${partsHtml(es[v].char)}</span></div>`;
       view.innerHTML = `<div class="${sec.cls}"><div class="card pad-lg sdk-end"><div class="score-ring" lang="ja">完成</div><h2>${res.errors <= 2 && !res.hints ? 'すごい！' : 'よくできました！'}</h2>
         <p class="muted">${esc(set.title)} gelöst in ${min ? `${min} Min ` : ''}${sek} Sek · ${res.errors ? `${res.errors} Fehler` : 'ohne Fehler'}${res.hints ? ` · ${res.hints}× Lösung gezeigt` : ''}</p>
-        ${mix.length ? `<div class="section-title">Das hast du verwechselt</div>${mix.map(([a, b]) => `<div class="sdk-mix">${who(a)}<span class="muted">↔</span>${who(b)}</div>`).join('')}<p class="sdk-endtip">${App.etymText(set.tip)}</p>` : ''}
-        <div class="row" style="justify-content:center"><a class="btn" href="${BASE}">Alle Sets</a><a class="btn" href="${link(set.id)}">Noch einmal</a><a class="btn btn-primary" href="${link(next.id)}">${icon('next')} ${esc(next.title)}</a></div></div></div>`;
+        ${mix.length ? `<div class="section-title">Das hast du verwechselt</div>${mix.map(([a, b]) => `<div class="sdk-mix">${who(a)}<span class="muted">↔</span>${who(b)}</div>`).join('')}${set.own ? '' : `<p class="sdk-endtip">${App.etymText(set.tip)}</p>`}` : ''}
+        <div class="row" style="justify-content:center"><a class="btn ${next ? '' : 'btn-primary'}" href="${BASE}">Alle Sets</a><a class="btn" href="${link(set.id)}">Noch einmal</a>${next ? `<a class="btn btn-primary" href="${link(next.id)}">${icon('next')} ${esc(next.title)}</a>` : ''}</div></div></div>`;
       window.scrollTo(0, 0);
       if (App.backup && App.backup.nudge) App.backup.nudge();
     }

@@ -7,6 +7,12 @@
 (function (App) {
   App.NEWS = [
     {
+      id: '2026-12-29-eigenes-sudoku', date: '29. Dezember',
+      items: [
+        { t: 'Eigenes Kanji-Sudoku', d: 'Such dir neun Kanji selbst aus oder lass sie aus deiner Lernschlange würfeln, ähnliche oder gemischt. Unter Üben › Kanji-Sudoku, deine Sets bleiben gespeichert.' },
+      ],
+    },
+    {
       id: '2026-12-29-genki1-workbook', date: '29. Dezember',
       items: [
         { t: 'Genki I Workbook', d: 'Alle Arbeitsblätter der Lektionen 1–12 zum Ausfüllen mit dem Stift, „Lösung“ klappt das Lösungsheft daneben auf. Unter Üben › Workbooks, mit dem Genki-Code.' },
