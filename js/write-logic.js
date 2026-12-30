@@ -197,14 +197,16 @@
         return;
       }
       const it = items.get(s.id);
-      // Grammatik-Lernschlange (js/grammar-srs-logic.js): fällige Punkte mit Aufgaben – ein Punkt zählt einmal
+      // Grammatik-Lernschlange (js/grammar-srs-logic.js): fällige Punkte mit Aufgaben – each kommt je Punkt einmal, dueCount zählt seine 1–2 Karten
       if (it && it.type === 'grammar') { if (W.gramDue(s, now)) each(s, 'gram'); return; }
       if (!it || it.char === '々' || !W.readAsked(it, s) || s.due > now) return;
       if (focus === 'write' && it.type === 'kanji') return;
       each(s, 'read');
     });
   };
-  W.dueCount = (srs, items, focus, now) => { let n = 0; W.eachDue(srs, items, focus, now, () => { n++; }); return n; };
+  // Wie viele Karten der Runde das werden: ein Grammatikpunkt bringt zwei Aufgaben mit (js/grammar-mix-logic.js), alles andere eine
+  W.cardsOf = (s, kind) => (kind === 'gram' ? App.grammarMix.cards(s, App.grammarTasks) : 1);
+  W.dueCount = (srs, items, focus, now) => { let n = 0; W.eachDue(srs, items, focus, now, (s, kind) => { n += W.cardsOf(s, kind); }); return n; };
 
   // Was pro Tag auf einen zukommt: jede Karte in der Lernschlange zählt nach ihrem Abstand (1 Tag = voll, 10 Tage = ein Zehntel).
   // Anders als „gerade offen“ bleibt die Zahl hoch, wenn man viel Frisches lernt und heute schon alles wiederholt hat.

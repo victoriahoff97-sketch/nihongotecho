@@ -490,7 +490,7 @@
     // „25 Wörter · dazu 8 Zeichen schreiben · 文 4 Grammatik“
     const pLine = () => {
       const l = pst.left, w = l.word ? `<b>${l.word} ${l.word === 1 ? 'Wort' : 'Wörter'}</b>` : '';
-      const more = [l.write ? `${l.write} Zeichen schreiben` : '', l.gram ? `<span lang="ja">文</span> ${l.gram} Grammatik` : ''].filter(Boolean).join(' · ');
+      const more = [l.write ? `${l.write} Zeichen schreiben` : '', l.gram ? `<span lang="ja">文</span> ${pst.gramCards} Grammatik` : ''].filter(Boolean).join(' · ');
       return `Heute: ${w}${w && more ? ' · dazu ' : ''}${more}`;
     };
     const pDoneLine = () => { const w = PL.words(pst.done); return w.length ? `${PL.list(w)} wiederholt.` : 'Dein Tagespensum ist erledigt.'; };

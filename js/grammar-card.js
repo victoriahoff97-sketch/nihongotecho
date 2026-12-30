@@ -32,11 +32,11 @@
   App.grammarHasTasks = (id) => M.hasTasks(tasks(), id);
   App.grammarOff = (id) => { const s = get(id); return !!(s && s.off); };
 
-  // Startseite: Chip neben „Jetzt wiederholen“ – heute fällige Grammatikpunkte, Tipp = Runde nur mit Grammatik; bei 0 nichts
+  // Startseite: Chip neben „Jetzt wiederholen“ – heute fällige Grammatik-Karten (Aufgaben), Tipp = Runde nur mit Grammatik; bei 0 nichts
   App.grammarChip = () => {
-    const st = App.pensum && App.pensum.state(), n = st ? st.left.gram : App.grammarDue().length;
+    const st = App.pensum && App.pensum.state(), n = st ? st.gramCards : App.grammarEntries(App.grammarDue()).length;
     if (!n) return '';
-    return `<a class="btn" href="#/ueben/heute?only=grammar&auto=1" title="Heute fällige Grammatikpunkte – eine Runde nur mit Grammatik"><span lang="ja">文</span> Grammatik <span class="badge">${n}</span></a>`;
+    return `<a class="btn" href="#/ueben/heute?only=grammar&auto=1" title="Heute fällige Grammatik-Aufgaben, meist zwei je Grammatikpunkt – eine Runde nur mit Grammatik"><span lang="ja">文</span> Grammatik <span class="badge">${n}</span></a>`;
   };
 
   // Lernstand speichern (Liste neuer Einträge) – wie die übrige Lernstand-Logik: S.srs + db + Sicherung

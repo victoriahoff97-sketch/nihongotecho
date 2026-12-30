@@ -7,6 +7,12 @@
 (function (App) {
   App.NEWS = [
     {
+      id: '2026-12-30-grammatik-zahl', date: '30. Dezember',
+      items: [
+        { t: 'Grammatik-Zahl stimmt wieder', d: 'Jeder Grammatikpunkt bringt zwei Aufgaben mit. Die Zahl bei „Jetzt wiederholen“ zählt jetzt diese Aufgaben, also genau das, was in der Runde kommt.' },
+      ],
+    },
+    {
       id: '2026-12-30-ordner', date: '30. Dezember',
       items: [
         { t: 'Lektionen zuklappen', d: 'Unter Vokabeln lässt sich jede Lektion wie ein Ordner zuklappen: Überschrift antippen oder rechts oben „Alle zuklappen“. Die App merkt sich, was zu ist.' },

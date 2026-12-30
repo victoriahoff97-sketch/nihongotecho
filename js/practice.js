@@ -28,7 +28,10 @@
         recs.push({ s, kind: !W.isId(s.id) ? (it.type === 'grammar' ? 'gram' : 'read') : it && W.direct(it.type) ? 'active' : 'write' });
       });
       const done = PL.done(recs, now);
-      return Object.assign({ size, done }, PL.pick(cands, more ? { word: 0, write: 0, gram: 0 } : done, PL.limits(size), now));
+      const sel = PL.pick(cands, more ? { word: 0, write: 0, gram: 0 } : done, PL.limits(size), now);
+      // Grenzen gelten je Grammatikpunkt; angezeigt werden die Karten, die daraus werden
+      const gramCards = cands.reduce((n, c) => n + (c.kind === 'gram' && sel.keys.has(c.key) ? W.cardsOf(c.s, c.kind) : 0), 0);
+      return Object.assign({ size, done, gramCards }, sel);
     },
     // Für heute geschafft, aber es wartet noch etwas (st = state())
     finished: (st) => !!st && !PL.sum(st.left) && !!PL.sum(st.rest),
@@ -40,7 +43,7 @@
     if (location.hash === h) App.render(); else location.hash = h;
   });
   // Was heute noch dran ist (Startseite, Menü): mit Tagespensum nur dessen Rest
-  App.dueToday = () => { const st = App.pensum.state(); return st ? PL.sum(st.left) : App.dueCount(); };
+  App.dueToday = () => { const st = App.pensum.state(); return st ? st.left.word + st.left.write + st.gramCards : App.dueCount(); };
 
   // Neues bremsen (write-logic.js): Tagesgrenze für alle neuen Karten zusammen + Stopp, wenn mehr Wiederholungen am Tag zusammenkämen als eingestellt
   const brakeAt = () => (S.settings.reviewBrake == null ? 80 : +S.settings.reviewBrake);
@@ -104,7 +107,7 @@
       <div class="prac-list">${r.list.map((x) => `<a class="prac-item ${x.cls}" href="${x.href}"><span class="k" lang="ja">${x.k}</span><span class="grow"><b>${App.esc(x.name)}</b><span class="muted">${x.d}</span></span>${x.badge || ''}</a>`).join('')}</div></details>`;
   App.route('/ueben', (view) => {
     const sec = App.SECTIONS.practice;
-    const pst = App.pensum.state(), due = pst ? PL.sum(pst.left) : App.dueCount();
+    const pst = App.pensum.state(), due = App.dueToday();
     const wDue = kanjiFocus() === 'read' ? 0 : App.writeQueue().due.length;
     const kanaDue = App.kanaQueue().due.length;
     const demons = App.kimon ? App.kimon.count() : 0;
@@ -237,7 +240,7 @@
   };
   // Karteikarten › „Alles“: Vokabeln, Kanji, Ausdrücke und Grammatik der Auswahl zusammen, in einer Richtung (jp = lesen · de = auf Japanisch antworten, Kanji mit dem Stift).
   // Der Kanji-Schwerpunkt aus den Einstellungen gilt wie bei „Jetzt wiederholen“. Wortart und Gruppe passen nur zu einer Art und zählen hier nicht.
-  // Alle Listen enthalten Einträge { it, kind, dir | pad }; Grammatik steht je Punkt einmal drin, ihre Aufgaben kommen erst beim Start dazu (allEntries).
+  // Alle Listen enthalten Einträge { it, kind, dir | pad }; Grammatik steht mit ihren 1–2 Aufgaben je Punkt drin, damit die Zahlen stimmen; beim Start werden die Aufgaben frisch gewählt (allEntries).
   const ALL_TYPES = ['vocab', 'kanji', 'phrase', 'grammar'];
   const allQueue = (q) => {
     const de = cardDir(q) === 'de', focus = kanjiFocus();
@@ -245,7 +248,7 @@
       const tq = Object.assign({}, q, { type, dir: de ? 'de' : 'jp', pos: '', g: '' });
       if (type === 'grammar') {
         const items = cardFilter(tq), ids = new Set(items.map((i) => i.id));
-        const own = (list) => list.filter((i) => ids.has(i.id)).map((it) => ({ it, kind: 'gram' }));
+        const own = (list) => App.grammarEntries(list.filter((i) => ids.has(i.id)));
         return { type, items: items.map((it) => ({ it, kind: 'read', dir: tq.dir })), due: own(App.grammarDue()), fresh: [], learning: own(App.grammarLearning()) };
       }
       const kind = !de ? 'read' : type === 'kanji' ? 'write' : 'active';
@@ -256,14 +259,14 @@
     const join = (k) => parts.flatMap((p) => p[k]);
     return { parts, items: join('items'), due: join('due'), learning: join('learning'), fresh: W.mixFresh(parts.map((p) => p.fresh), (it) => lessonNum(it) ?? 99) };
   };
-  const allEntries = (list) => W.mixRound(list.filter((e) => e.kind !== 'gram').concat(App.grammarEntries(list.filter((e) => e.kind === 'gram').map((e) => e.it))), App.shuffle);
+  const allEntries = (list) => W.mixRound(list.filter((e) => e.kind !== 'gram').concat(App.grammarEntries(Array.from(new Set(list.filter((e) => e.kind === 'gram').map((e) => e.it))))), App.shuffle);
   // „Jetzt wiederholen“ (Startseite): alles, was heute fällig ist, in einer gemischten Runde – Lesen, Aktiv, Ausdrücke, Kanji schreiben und Grammatik (eigene Lernschlange).
   // Der Kanji-Schwerpunkt aus den Einstellungen blendet wie überall die jeweils andere Seite aus. Neues kommt hier nie dazu.
   // pick(queue, kind): welche Einträge einer Art in die Runde kommen
   const mixParts = (pick) => {
     const focus = kanjiFocus();
-    // make(list): eigene Einträge (Grammatik: 1–2 Aufgaben je Punkt) – n zählt dann Punkte, nicht Karten
-    const part = (label, one, kind, q, extra, make) => { const list = pick(q, kind); return { label, one, kind, n: list.length, entries: make ? make(list) : list.map((it) => Object.assign({ it, kind }, extra)) }; };
+    // make(list): eigene Einträge (Grammatik: 1–2 Aufgaben je Punkt) – n zählt immer die Karten, die in der Runde kommen
+    const part = (label, one, kind, q, extra, make) => { const list = pick(q, kind), entries = make ? make(list) : list.map((it) => Object.assign({ it, kind }, extra)); return { label, one, kind, n: entries.length, entries }; };
     return [
       part('Vokabeln', 'Vokabel', 'read', App.cardQueue({ dir: 'jp' }), { dir: 'jp' }),
       part('Vokabeln aktiv', 'Vokabel aktiv', 'active', App.activeQueue(), { dir: 'de' }),

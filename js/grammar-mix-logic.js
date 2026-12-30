@@ -21,6 +21,9 @@
     return list.map((task, part) => ({ it, kind: 'gram', task, part, of: list.length }));
   });
 
+  // So viele Karten wird ein Punkt (s = sein Lernstand) – Zahlen in der App zählen Karten, also das, was in der Runde wirklich kommt
+  M.cards = (s, tasks) => Math.min(G().tasksNeeded(s), T().forPoint(tasks, s.id).length);
+
   // Ergebnis-Sammler: add(ent, ok) → Ergebnisse des Punkts (alle Teile beantwortet) oder null.
   // dump()/collector(stand): Stand fürs Parken und fürs Rückgängig
   M.collector = (state) => {
