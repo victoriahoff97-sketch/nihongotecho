@@ -622,18 +622,29 @@
       const rowHtml = (it) => `<a class="list-row" href="${App.link(it)}"><span class="k" lang="ja">${esc(it.kanji || it.kana)}</span><span class="r" lang="ja">${esc(it.kanji ? it.kana : '')}</span><span>${App.meaningHtml(it)}</span><span class="row" style="gap:4px">${App.levelBadge(it)}${App.statusBadge(it.id)}${it.star ? icon('starFill') : ''}<span class="badge">${esc(App.POS[it.pos] || '')}</span></span></a>`;
       const chunkCls = mode === 'list' ? 'list-chunk lazy-chunk' : 'grid cols-4 lazy-chunk';
       const inner = (c) => c.map(mode === 'list' ? rowHtml : App.vocabCard).join('');
+      // Lektionen zuklappen wie Ordner (js/fold-logic.js); zugeklappte Wörter werden gar nicht erst gezeichnet
+      const FL = App.foldLogic, keys = Array.from(groups.keys()), foldOn = FL.on(keys, q.f);
+      let closed = foldOn ? FL.parse(App.lsGet('vocabClosed')) : new Set();
       const later = [];
-      let html = '', n = 0;
-      groups.forEach((list, key) => {
-        html += `<div class="group-head"><h2>${esc(key)}</h2><span class="badge">${list.length}</span><span class="line"></span></div>`;
+      let n = 0;
+      const groupHtml = (list) => {
         const cs = chunks(list, 60).map((c) => {
           if (n++ < 2) return `<div class="${chunkCls}">${inner(c)}</div>`;
           later.push(c);
           return `<div class="${chunkCls}" data-fill="${later.length - 1}" style="height:${c.length === 60 ? 'var(--chunk-h, 1400px)' : `calc(var(--chunk-h, 1400px) * ${(c.length / 60).toFixed(3)})`}"></div>`;
         }).join('');
-        html += mode === 'list' ? `<div class="list">${cs}</div>` : cs;
-      });
-      body.innerHTML = html;
+        return mode === 'list' ? `<div class="list">${cs}</div>` : cs;
+      };
+      const headHtml = (key, i) => {
+        const list = groups.get(key), badge = `<span class="badge">${list.length}</span>`;
+        if (!foldOn) return `<div class="group-head"><h2>${esc(key)}</h2>${badge}<span class="line"></span></div>`;
+        const open = !closed.has(key);
+        return `<div class="group-head fold${open ? '' : ' closed'}" data-gi="${i}"><h2><button type="button" class="fold-btn" data-fold-group aria-expanded="${open}"><span class="chev" aria-hidden="true"></span>${esc(key)}</button></h2>${badge}<span class="line"></span>${i ? '' : '<button type="button" class="btn btn-sm btn-ghost" data-fold-all></button>'}</div>`;
+      };
+      body.innerHTML = keys.map((key, i) => `<section>${headHtml(key, i)}<div data-gbody>${closed.has(key) ? '' : groupHtml(groups.get(key))}</div></section>`).join('');
+      const allBtn = body.querySelector('[data-fold-all]');
+      const allLabel = () => { if (allBtn) allBtn.textContent = FL.allClosed(closed, keys) ? 'Alle aufklappen' : 'Alle zuklappen'; };
+      allLabel();
       // Platzhalter-Höhe = echte Höhe eines vollen Blocks (einmal je Ansicht + Fensterbreite gemessen), damit die
       // Scrollposition beim Neuzeichnen stimmt
       const hKey = mode + ':' + window.innerWidth;
@@ -644,7 +655,8 @@
         full.style.contentVisibility = '';
       }
       if (chunkH[hKey]) body.style.setProperty('--chunk-h', chunkH[hKey] + 'px');
-      if (later.length) {
+      const fillLater = () => {
+        if (!body.querySelector('[data-fill]')) return;
         let first = true;
         const fill = (el) => { el.innerHTML = inner(later[+el.dataset.fill]); el.removeAttribute('data-fill'); el.removeAttribute('style'); App.hydrateThumbs(el); };
         const step = () => {
@@ -659,7 +671,25 @@
           if (el) setTimeout(step, 0);
         };
         setTimeout(step, 0);
-      }
+      };
+      fillLater();
+      if (foldOn) body.addEventListener('click', (e) => {
+        const one = e.target.closest('.group-head.fold'), all = e.target.closest('[data-fold-all]');
+        if (!one) return;
+        closed = all ? FL.toggleAll(closed, keys) : FL.toggle(closed, keys[+one.dataset.gi]);
+        App.lsSet('vocabClosed', FL.text(closed));
+        n = 0;
+        body.querySelectorAll('.group-head.fold').forEach((h) => {
+          const key = keys[+h.dataset.gi], open = !closed.has(key), gb = h.nextElementSibling;
+          if (h.classList.contains('closed') !== open) return; // unverändert
+          h.classList.toggle('closed', !open);
+          h.querySelector('[data-fold-group]').setAttribute('aria-expanded', String(open));
+          gb.innerHTML = open ? groupHtml(groups.get(key)) : '';
+          if (open) App.hydrateThumbs(gb);
+        });
+        allLabel();
+        fillLater();
+      });
     }
     App.hydrateThumbs(body);
     bindFilter(view);
@@ -746,6 +776,7 @@
           <dt>Aktiv <small class="muted" style="font-weight:400">Deutsch → Japanisch</small></dt><dd>${(() => { const ast = App.activeStatus(it); return `<div class="seg" data-ast>${App.statusChoices(it).map(([k, s]) => `<button class="${ast === k ? 'on' : ''}" data-v="${k}" style="color:${s.color}">${s.dot} ${s.label}</button>`).join('')}</div>
             <div class="small muted" style="margin-top:4px">${App.activeNote(it)}</div>`; })()}</dd></dl></div>
         ${(it.contexts || []).length ? `<div class="section-title">Kontext – wo du das Wort gefunden hast</div>${it.contexts.map((c) => { const s = c.sessionId && App.item(c.sessionId); const o = !s && c.itemId && App.item(c.itemId); const x = !s && !o && c.exerciseId; return `<div class="ctx"><div class="small"><b>${s ? `<a href="${App.link(s)}">授業 ${esc(s.number ? 'Stunde ' + s.number : s.title || 'Unterricht')}</a>` : o ? `<a href="${App.link(o)}">${esc(c.label || 'Anwenden')}</a>` : x ? `<a href="#/aufgabe/${encodeURIComponent(x)}">${esc(c.label || 'Buchaufgabe')}</a>` : esc(c.label || 'Notiz')}</b> · ${App.fmtDate(c.date)}</div>${c.text ? `<div class="jp-s" lang="ja">${App.highlightWord(c.text, it)}</div>` : ''}</div>`; }).join('')}` : ''}
+        ${App.wordPics.box(it)}
         ${App.nuanceBox(it)}
         ${App.useHtml(it)}
         ${it.examples && it.examples.length ? `<div class="section-title">Beispielsätze</div><div data-exs>${it.examples.map((ex, i) => App.exampleHtml(ex, i, null, `<button class="btn btn-sm btn-ghost" data-ex-phrase="${i}" title="Diesen Satz unter Ausdrücke übernehmen – die Gruppe wählst du gleich">${icon('plus')} Ausdruck</button>`)).join('')}</div>` : ''}
@@ -915,6 +946,10 @@
     const onoG = q.g === ONO;
     const onoAll = App.itemsOf('vocab').filter(App.ono.has);
     const onoList = (!q.g || onoG) && !q.src && !q.l && !q.star && !q.st ? (q.f ? filterItems(onoAll, { f: q.f }) : onoAll) : [];
+    // Reiter „Adventskalender“: Sätze + Wörter aller Türchen, die schon aufgehen durften (js/advent-list.js); erst beim Übernehmen
+    // werden daraus eigene Einträge. In „Alle Gruppen“ tauchen sie nur bei einer Suche auf.
+    const ADV = App.adventList.NAME, advG = q.g === ADV, advHas = App.adventList.count() > 0;
+    const advCard = (advG || (!q.g && q.f)) && !q.src && !q.l && !q.star && !q.st ? App.adventList.card({ f: q.f, fresh: !advG }) : '';
     let items = filterItems(all, q);
     if (q.g) items = items.filter((i) => i.group === q.g);
     if (q.st) items = items.filter((i) => App.vocabStatus(i.id) === q.st);
@@ -923,11 +958,12 @@
     // im Reiter Onomatopoesie gehen Einstufen/Karteikarten auf diese Vokabeln
     const roundQ = onoG ? 'type=vocab&pos=ono' : 'type=phrase' + (q.g ? '&g=' + encodeURIComponent(q.g) : '');
     const uncheckedN = pOpen.n;
+    const noRound = advG && !items.length; // im Kalender-Reiter gibt es selbst nichts abzufragen
     view.innerHTML = `<div class="${sec.cls} ${App.furiClass()}">${pageHead(sec, 'Floskeln, Zeitangaben, Zahlen, Zähler & Satzbausteine – alles, was man einfach auswendig lernen muss.',
-      `<a class="btn" href="#/ueben/einstufen?${roundQ}${pOpen.dir ? '&dir=de' : ''}">${icon('check')} Einstufen${uncheckedN ? ` <span class="badge">${uncheckedN}</span>` : ''}</a><a class="btn" href="#/ueben/karten?${roundQ}">${icon('practice')} Karteikarten</a><button class="btn" data-new-group>${icon('plus')} Neue Gruppe</button><button class="btn btn-sec" data-new="phrase">${icon('plus')} Ausdruck</button>`)}
-      ${tabsHtml(q, onoG ? onoList.length : items.length, files.length)}
+      `${noRound ? '' : `<a class="btn" href="#/ueben/einstufen?${roundQ}${pOpen.dir ? '&dir=de' : ''}">${icon('check')} Einstufen${uncheckedN ? ` <span class="badge">${uncheckedN}</span>` : ''}</a><a class="btn" href="#/ueben/karten?${roundQ}">${icon('practice')} Karteikarten</a>`}<button class="btn" data-new-group>${icon('plus')} Neue Gruppe</button><button class="btn btn-sec" data-new="phrase">${icon('plus')} Ausdruck</button>`)}
+      ${tabsHtml(q, onoG ? onoList.length : noRound ? App.adventList.count() : items.length, files.length)}
       <div class="toolbar">${filterInput(q, 'Suchen, z. B. Montag, 3 Uhr, ひとつ …')}<select class="input" data-q-select="st"><option value="">Lernstand</option>${App.statusFilter(q.st, 'phrase')}</select></div>
-      <div class="chips scroll" data-g-row style="margin-bottom:16px"><button class="chip ${!q.g ? 'on' : ''}" data-q-g="">Alle Gruppen</button>${groupsOrder.map((g) => `<button class="chip ${q.g === g ? 'on' : ''}" data-q-g="${esc(g)}">${esc(g)}</button>`).join('')}<button class="chip ${onoG ? 'on' : ''}" data-q-g="${esc(ONO)}" title="${esc(App.ono.LABEL)}: Lautwörter wie ドキドキ, わくわく – aus deinen Vokabeln">${esc(ONO)}</button><button class="chip" data-new-group>${icon('plus')} Gruppe</button></div>
+      <div class="chips scroll" data-g-row style="margin-bottom:16px"><button class="chip ${!q.g ? 'on' : ''}" data-q-g="">Alle Gruppen</button>${groupsOrder.map((g) => `<button class="chip ${q.g === g ? 'on' : ''}" data-q-g="${esc(g)}">${esc(g)}</button>`).join('')}<button class="chip ${onoG ? 'on' : ''}" data-q-g="${esc(ONO)}" title="${esc(App.ono.LABEL)}: Lautwörter wie ドキドキ, わくわく – aus deinen Vokabeln">${esc(ONO)}</button>${advHas && !groupsOrder.includes(ADV) ? `<button class="chip ${advG ? 'on' : ''}" data-q-g="${esc(ADV)}" title="Alle Sätze und Wörter aus dem Adventskalender">${esc(ADV)}</button>` : ''}<button class="chip" data-new-group>${icon('plus')} Gruppe</button></div>
       <div data-body></div></div>`;
     const body = view.querySelector('[data-body]');
     if (q.tab === 'files') body.innerHTML = filesTab('phrase', q);
@@ -952,8 +988,9 @@
           <div class="row">${onoList.length ? `<a class="btn btn-sm" href="#/ueben/karten?type=vocab&pos=ono">${icon('practice')} Lernen</a>` : ''}<a class="btn btn-sm btn-ghost" href="#/vokabeln?pos=ono" title="Vokabeln mit Filter Wortart „${esc(ONO)}“">Bei Vokabeln</a></div></div>
           <p class="small muted" style="margin:0 0 10px">Lautwörter für Geräusche, Gefühle und Zustände (ドキドキ = Herzklopfen). Sie sind Vokabeln und haben dort ihren Lernstand – hier stehen sie gesammelt.</p>
           ${onoRows ? `<div class="list" style="box-shadow:none">${onoRows}</div>` : '<div class="empty-state" style="padding:18px"><p style="margin:0">Noch keine Lautwörter bei deinen Vokabeln – das N5-Paket bringt zehn bekannte mit (ドキドキ, わくわく …).</p></div>'}</div>`;
-      body.innerHTML = (onoG ? onoCard : body.innerHTML + onoCard) || '<div class="empty-state"><div class="big">表</div><h3>Nichts gefunden</h3></div>';
+      body.innerHTML = (onoG ? onoCard : body.innerHTML + onoCard + advCard) || '<div class="empty-state"><div class="big">表</div><h3>Nichts gefunden</h3></div>';
       App.counterBind(body);
+      App.adventList.bind(body);
     }
     App.hydrateThumbs(body);
     bindFilter(view);

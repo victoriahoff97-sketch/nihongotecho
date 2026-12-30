@@ -68,6 +68,9 @@
     canOpen: (n, d) => L.today(d) >= n,
     // so viele Türchen hängen gerade: im Advent 24, ab dem 25. Dezember kommen die Neujahrs-Türchen dazu
     count: (d) => (L.lastDays(d) ? ALL : ADVENT),
+    // Liste unter Ausdrücke: so viele Türchen dürfen dort schon stehen. In der ersten Saison (2026/27) kommt jeden Tag
+    // eins dazu, damit nichts verraten wird; ab dem 7. Januar 2027 stehen alle für immer da.
+    listed: (d) => (d >= new Date(2027, 0, 7) ? ALL : L.today(d)),
     label: (n) => (n <= DEC ? String(n) : `${n - DEC}.1.`),
     dateText: (n) => (n <= DEC ? `${n}. Dezember` : `${n - DEC}. Januar`),
     // Merker pro Gerät: { intro: Jahr der großen Eröffnung, open: [geöffnete Nummern], year }

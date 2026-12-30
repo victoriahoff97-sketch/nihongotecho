@@ -7,6 +7,15 @@
 (function (App) {
   App.NEWS = [
     {
+      id: '2026-12-30-ordner', date: '30. Dezember',
+      items: [
+        { t: 'Lektionen zuklappen', d: 'Unter Vokabeln lässt sich jede Lektion wie ein Ordner zuklappen: Überschrift antippen oder rechts oben „Alle zuklappen“. Die App merkt sich, was zu ist.' },
+        { t: 'Adventskalender zum Nachlesen', d: 'Alle Sätze und Wörter aus den Türchen stehen jetzt unter Ausdrücke im Reiter „Adventskalender“. Von dort übernimmst du sie in deine Sammlung.' },
+        { t: 'Eingefügter Text ist lesbar', d: 'Text aus dem Netz übernimmt beim Einfügen in „Getippt“ keine fremden Farben mehr. Im Dunkelmodus ist er jetzt hell, auch in älteren Einträgen.' },
+        { t: 'Merkbild zur Möhre', d: 'Warum steckt in 人参 ein Mensch? Das zeigt eine kleine Zeichnung beim Wort にんじん, zu finden unter Vokabeln.' },
+      ],
+    },
+    {
       id: '2026-12-29-eigenes-sudoku', date: '29. Dezember',
       items: [
         { t: 'Eigenes Kanji-Sudoku', d: 'Such dir neun Kanji selbst aus oder lass sie aus deiner Lernschlange würfeln, ähnliche oder gemischt. Unter Üben › Kanji-Sudoku, deine Sets bleiben gespeichert.' },

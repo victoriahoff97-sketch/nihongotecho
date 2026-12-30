@@ -974,6 +974,7 @@
       const n = a.name.toLowerCase();
       if (n.startsWith('on') || (/^(href|src|xlink:href|action|formaction|data)$/.test(n) && /^javascript:/i.test(a.value.replace(/[\s\u0000-\u001f]+/g, '')))) el.removeAttribute(a.name);
     }));
+    App.pasteLogic.strip(t.content); // mitkopierte Farben fremder Seiten, auch in älteren Einträgen
     return t.innerHTML;
   };
   App.cleanHtml = cleanHtml;
@@ -1016,6 +1017,19 @@
     App.onLeave(() => { document.removeEventListener('selectionchange', keepSel); if (dictate) App.dictate.stopFor(ed); });
     const restore = () => { ed.focus(); if (savedRange) { const s = getSelection(); s.removeAllRanges(); s.addRange(savedRange); } };
     const insertHtml = (h) => { restore(); document.execCommand('insertHTML', false, h); doSave(); };
+    // Kopiertes aus dem Netz ohne fremde Farben und Schriften einfügen (js/paste-logic.js); reinen Text und Bilder fügt der Browser selbst ein
+    ed.addEventListener('paste', (e) => {
+      const src = e.clipboardData && e.clipboardData.getData('text/html');
+      if (!src) return;
+      const t = document.createElement('template');
+      t.innerHTML = src.replace(/<!--[\s\S]*?-->/g, '');
+      const out = App.pasteLogic.tidy(t.content);
+      if (!out.textContent.trim() && !out.querySelector('img')) return;
+      e.preventDefault();
+      document.execCommand('insertHTML', false, cleanHtml(t.innerHTML).trim());
+      App.pasteLogic.strip(ed); // manche Browser hängen beim Einfügen selbst wieder Farben an
+      keepSel(); doSave();
+    });
     host.querySelector('.editor-toolbar').addEventListener('pointerdown', (e) => { if (e.target.closest('button')) e.preventDefault(); });
     host.querySelector('.editor-toolbar').addEventListener('click', async (e) => {
       const b = e.target.closest('[data-cmd]'); if (!b) return;

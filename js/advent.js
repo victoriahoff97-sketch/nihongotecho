@@ -96,8 +96,7 @@
       aria-label="Türchen ${n > L.ADVENT ? L.dateText(n) : n}${open ? ' (offen)' : can ? '' : ' (noch zu)'}"><span class="adv-in" lang="ja">${esc(glyph)}</span><span class="adv-flap"><b>${L.label(n)}</b></span></button>`;
   };
 
-  const hasVocab = (w) => App.itemsOf('vocab').find((v) => (v.kana || '') === w.kana && (v.kanji || '') === (w.kanji || ''));
-  const hasPhrase = (D) => App.itemsOf('phrase').find((p) => L.plain(p.jp || '') === L.plain(D.jp));
+  const { hasVocab, hasPhrase } = App.adventList;
 
   const cardHtml = (n) => {
     const D = L.DOORS[n - 1], w = D.word, v = hasVocab(w), p = hasPhrase(D);
@@ -163,12 +162,12 @@
       if (e.target.closest('[data-adv-go]')) { md && md.close(); return; }
       if (e.target.closest('[data-adv-x]') || e.target === below) { hide(); return; }
       if (wb) {
-        const n = +wb.dataset.advWord, D = L.DOORS[n - 1], w = D.word;
-        App.editItem({ type: 'vocab', single: true, title: 'Aus dem Adventskalender', defaults: { kana: w.kana, kanji: w.kanji, de: w.de, pos: w.pos, source: 'Adventskalender', tags: ['adventskalender'], examples: [{ jp: D.jp, de: D.de }] }, onSaved: () => show(n) });
+        const n = +wb.dataset.advWord;
+        App.adventList.takeWord(n, () => show(n));
       }
       if (pb) {
-        const n = +pb.dataset.advPhrase, D = L.DOORS[n - 1];
-        App.editItem({ type: 'phrase', single: true, title: 'Aus dem Adventskalender', defaults: { jp: D.jp, de: D.de, note: D.note, group: D.proverb ? 'Sprichwörter' : 'Redewendungen', source: 'Adventskalender', tags: ['adventskalender'] }, onSaved: () => show(n) });
+        const n = +pb.dataset.advPhrase;
+        App.adventList.takePhrase(n, () => show(n));
       }
     }));
     if (intro) {

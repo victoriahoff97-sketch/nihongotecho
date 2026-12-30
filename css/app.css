@@ -3525,3 +3525,40 @@ html.kb-open #toasts { bottom: auto; top: calc(var(--vvh) - 16px); transform: tr
 .sdk-pair { display: flex; flex-direction: column; align-items: center; flex: 0 1 220px; }
 .sdk-pair .c { font-family: var(--font-kanji); font-size: 64px; line-height: 1.15; }
 .sdk-endtip { max-width: 56ch; margin: 12px auto 18px; line-height: 1.6; }
+
+/* Vokabeln: Lektionen zuklappen wie Ordner (js/fold-logic.js) */
+.group-head.fold { cursor: pointer; }
+.group-head.fold h2 { min-width: 0; }
+.group-head.fold .badge { flex: none; }
+.group-head.fold.closed { margin: 8px 0; padding: 8px 14px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; }
+.group-head.fold.closed h2 { font-size: 17px; }
+.group-head.fold.closed > .line { background: none; }
+section:first-child > .group-head.fold { margin-top: 4px; }
+.group-head.fold > .line { min-width: 0; }
+.group-head.fold > [data-fold-all] { flex: none; white-space: nowrap; }
+@media (max-width: 640px) { .group-head.fold { gap: 8px; } .group-head.fold > [data-fold-all] { padding: 0 6px; } }
+
+/* Merkbild zu einem Wort (js/word-pics.js) */
+.word-pic { display: flex; align-items: center; gap: 28px; }
+.word-pic-art { flex: none; width: 170px; }
+.word-pic-art svg { display: block; width: 100%; height: auto; }
+.word-pic-txt { min-width: 0; max-width: 52ch; }
+.word-pic-txt p { margin: 6px 0 0; line-height: 1.6; }
+.word-pic-big { font-family: var(--font-kanji); font-size: 64px; line-height: 1.1; color: var(--sec); }
+@media (max-width: 640px) { .word-pic { gap: 16px; align-items: flex-start; } .word-pic-art { width: 112px; } .word-pic-big { font-size: 44px; } }
+
+/* Ausdrücke › Adventskalender (js/advent-list.js) */
+.adv-li { display: grid; grid-template-columns: 44px minmax(0, 1.7fr) minmax(0, 1fr) auto; gap: 6px 16px; align-items: center; padding: 12px 0; border-top: 1px solid var(--line); }
+.adv-li-n { display: grid; place-items: center; height: 34px; border-radius: 10px; background: var(--shu-soft); color: var(--shu); font-weight: 800; font-size: 14px; }
+.adv-li-jp { font-family: var(--font-jp); font-size: 19px; }
+.adv-li-word { display: flex; flex-direction: column; }
+.adv-li-word [lang] { font-family: var(--font-jp); font-size: 18px; }
+.adv-li-acts { display: flex; flex-direction: column; gap: 6px; }
+.adv-li-acts .btn { justify-content: flex-start; }
+@media (max-width: 860px) {
+  .adv-li { grid-template-columns: 44px minmax(0, 1fr); align-items: start; }
+  .adv-li-word, .adv-li-acts { grid-column: 2; }
+  .adv-li-word { flex-direction: row; align-items: baseline; gap: 10px; }
+  .adv-li-acts { flex-direction: row; flex-wrap: wrap; }
+  .adv-li-acts .btn { padding: 0 10px; }
+}
